@@ -1,6 +1,6 @@
-// Costanti della stazione. Unita': metri. La risoluzione interna e' quella di
-// una console a 32 bit, non quella dello schermo: 320x240 ingranditi con i
-// pixel quadrati, cosi' il gioco ha lo stesso peso visivo su ogni monitor.
+// Costanti del negozio. Unita': metri. La risoluzione interna e' quella di una
+// console a 32 bit, non quella dello schermo: 320x240 ingranditi con i pixel
+// quadrati, cosi' il gioco ha lo stesso peso visivo su ogni monitor.
 export const RES = { w: 320, h: 240 };
 export const ASPECT = RES.w / RES.h;
 
@@ -17,16 +17,26 @@ export const TURN = 0.0022;     // radianti per pixel di mouse
 
 export const FOCUS = 3.4;       // distanza massima per leggere un terminale
 export const FOCUS_DOT = 0.66;  // ampiezza del cono di puntamento
-export const FOG_DENSITY = 0.075;
+export const FOG_DENSITY = 0.058;
 
+// L'insegna del negozio: la usano la scena, la pagina e i pannelli.
+export const SHOP = {
+  name: 'DISCHI NOTTURNI',
+  tagline: 'ascolto libero, tutta la notte',
+};
+
+// Palette: violetto quasi nero, neon magenta e ciano, tungsteno caldo sul banco.
 export const COLORS = {
-  fog: 0x0a1a1d,
-  concrete: 0x6f7a76,
-  ceiling: 0x2b3a3a,
-  metal: 0x4a5a58,
-  lamp: 0xffd7a0,
-  screen: 0x8ff0c0,
-  water: 0x0e2c34,
+  fog: 0x140c1c,
+  floor: 0x1b1526,
+  wall: 0x2b2336,
+  ceiling: 0x120d19,
+  metal: 0x3b3348,
+  neon: 0xff4fa3,
+  neonAlt: 0x53e8ff,
+  lamp: 0xffc27a,
+  screen: 0x9ff0ff,
+  street: 0x0b0812,
 };
 
 // Tasti: coerenti con il resto del sito, senza inventare comandi.
