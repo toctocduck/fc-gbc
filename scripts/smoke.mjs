@@ -34,7 +34,7 @@ import {
 } from '../js/station/sim.js';
 import { createHud } from '../js/station/hud.js';
 import { createStationAudio } from '../js/station/audio.js';
-import { RES as STATION_RES, CELL as STATION_CELL, FOCUS, SHOP, KEYS as STATION_KEYS, WALK, RUN } from '../js/station/config.js';
+import { RES as STATION_RES, CELL as STATION_CELL, FOCUS, SHOP, KEYS as STATION_KEYS, WALK, RUN, OPENING_TRACK } from '../js/station/config.js';
 
 let passed = 0;
 const failures = [];
@@ -956,6 +956,55 @@ test('gli arredi stanno dentro la stanza e non sui punti di lettura', () => {
       );
     });
   });
+});
+
+await testAsync('il brano di apertura e uno stream vero del catalogo', async () => {
+  const raw = JSON.parse(await readFile('data/catalog.json', 'utf8'));
+  const streams = raw.releases
+    .flatMap((release) => (release.tracks || []).map((track) => track.stream))
+    .filter(Boolean);
+  assert(streams.includes(OPENING_TRACK.url), 'l URL del brano di apertura non e nel catalogo');
+  assert(OPENING_TRACK.url.startsWith('https://tommasocroce.it/'), 'il brano arriva dal sito');
+  assertEqual(OPENING_TRACK.loop, true, 'il brano di apertura va in loop');
+  assert(OPENING_TRACK.label.includes('Paper Tide'), 'etichetta del brano di apertura');
+});
+
+test('il brano di apertura passa loop e volume all elemento audio, e il mute lo ferma', () => {
+  const created = [];
+  class FakeAudio {
+    constructor(url) {
+      this.src = url;
+      this.paused = true;
+      this.loop = false;
+      this.volume = 1;
+      created.push(this);
+    }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+    addEventListener() {}
+  }
+  const audio = createStationAudio({ Audio: FakeAudio });
+  assertEqual(audio.play(OPENING_TRACK.url, { loop: true, volume: 0.7 }), true, 'play accettato');
+  assertEqual(created[0].loop, true, 'il loop arriva all elemento audio');
+  assertEqual(created[0].volume, 0.7, 'il volume arriva all elemento audio');
+  assertEqual(audio.paused, false, 'la traccia risulta in riproduzione');
+
+  audio.setMuted(true);
+  assertEqual(audio.paused, true, 'il mute ferma la traccia');
+  assertEqual(audio.play(OPENING_TRACK.url, { loop: true }), false, 'da muto non riparte');
+});
+
+await testAsync('la scena riceve three da main.js, che prova due CDN e dice cosa e fallito', async () => {
+  const scene = await readFile('js/station/scene.js', 'utf8');
+  assert(!/from 'three'/.test(scene), 'scene.js importa ancora three come modulo nudo');
+  assert(scene.includes('installThree'), 'manca il punto in cui la scena riceve three');
+
+  const main = await readFile('js/station/main.js', 'utf8');
+  assert(main.includes('unpkg.com/three'), 'manca il primo CDN');
+  assert(main.includes('cdn.jsdelivr.net/npm/three'), 'manca il secondo CDN');
+  assert(main.includes('createScene(canvas, { bySlot, three })'), 'three non viene passato a createScene');
+  assert(main.includes('describe('), 'gli errori non vengono mostrati per esteso');
+  assert(main.includes('OPENING_TRACK'), 'main.js non conosce il brano di apertura');
 });
 
 test('i pannelli del negozio mostrano il catalogo', () => {

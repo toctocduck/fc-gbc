@@ -28,6 +28,11 @@ Non e' una scusa per fare meno: e' un vincolo che rende il tutto verificabile. N
 nessun motore preconfezionato, nessun asset da scaricare. Geometria, texture e suono sono generati nel browser
 alla prima esecuzione.
 
+three.js e' l'unica dipendenza esterna, e non si importa piu' come modulo nudo: `js/station/main.js` lo carica da
+unpkg e, se il primo tentativo fallisce, da jsdelivr. Se falliscono tutti e due il fallback scrive l'errore vero
+invece di dare la colpa a WebGL, che era il messaggio unico di prima e mandava fuori strada. Il fallback distingue
+tre casi: nessun WebGL, three.js non scaricato, scena non costruita.
+
 ## Stato
 
 Funziona: movimento a piedi con scivolamento sui muri, corsa tenendo Shift (1.9 volte il passo, circa 3.2 m/s,
@@ -35,6 +40,11 @@ con campo visivo che si allarga appena), puntamento con il mouse (pointer lock) 
 degli scaffali a distanza e in cono visivo, pannelli con tracklist e durate, giradischi,
 targa dei credits, ronzio ambientale sintetico, mute, memoria degli scaffali gia' letti, nome del locale corrente
 in alto, fallback testuale se WebGL o three.js non arrivano.
+
+All'apertura parte "Paper Tide" (primo brano di Backwards) in loop, a volume 0,7: e' l'URL dello stream preso dal
+catalogo, non un file aggiunto a mano. I browser bloccano l'audio prima di un gesto dell'utente, quindi la traccia
+parte al primo clic o tasto, che il gioco chiede comunque per il pointer lock. Il ronzio sintetico resta spento
+finche' suona la traccia e torna quando non suona piu' niente.
 
 Limiti noti: gli arredi non sono solidi, si attraversano. La nebbia chiude l'orizzonte a pochi metri e le stanze
 lontane non si vedono: e' voluto, ma vuol dire che la pianta si scopre camminando, non guardandola.
