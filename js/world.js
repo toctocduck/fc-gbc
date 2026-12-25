@@ -95,6 +95,12 @@ const SCREENS = [
 export const WORLD_COLS = SCREEN_W * 2;
 export const WORLD_ROWS = SCREEN_H * 2;
 
+export function screenIndexOf(gridX, gridY) {
+  const sx = Math.min(1, Math.max(0, Math.floor(gridX / SCREEN_W)));
+  const sy = Math.min(1, Math.max(0, Math.floor(gridY / SCREEN_H)));
+  return sy * 2 + sx;
+}
+
 export function screenRowsFor(gridX, gridY) {
   const sx = Math.min(1, Math.floor(gridX / SCREEN_W));
   const sy = Math.min(1, Math.floor(gridY / SCREEN_H));
@@ -114,6 +120,8 @@ export function isWalkable(gridX, gridY) {
   return WALKABLE.has(char) && !SOLID.has(char);
 }
 
+export const SCREEN_LABELS = ['VIL', 'PAR', 'BOS', 'RIV'];
+
 export const NPCS = [
   {
     x: 9,
@@ -123,7 +131,7 @@ export const NPCS = [
     lines: [
       'QUESTA E UNA MAPPA DEL CATALOGO, NON UN GIOCO.',
       'OGNI PORTA E UNA RELEASE. PREMI Z PER ENTRARE.',
-      'CON ESC TORNI AL SITO VERO, SE TI SERVE LEGGERE.',
+      'CON ESC TORNI AL TITOLO. IL SITO VERO E QUELLO HTML.',
     ],
   },
   {
@@ -143,13 +151,6 @@ export const SIGN_TEXTS = {
   '23,11': ['TOMMASOCROCE.IT', 'IL SITO VERO E QUELLO HTML.'],
   '3,28': ['BOSCO', 'LE ALTRE RELEASE ARRIVANO DOPO IL POC.'],
   '23,26': ['RIVA', 'ACQUA A EST. NULLA DI PIU.'],
-};
-
-export const DOOR_SLOTS = {
-  1: 0,
-  2: 1,
-  3: 2,
-  4: 3,
 };
 
 export function signTextAt(gridX, gridY) {

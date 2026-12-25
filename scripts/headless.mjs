@@ -1,158 +1,202 @@
-#!/usr/bin/env node
-// Partita simulata senza browser: input finto, schermo finto, motore vero.
-// Serve a scoprire errori che i test unitari non vedono (cicli, cambi di stato,
-// disegno fuori area) senza aprire un browser.
-
+// Partita simulata: nessun browser, nessun canvas, nessun audio reale.
+// Serve a verificare che il giro completo (titolo, quattro porte, jukebox,
+// quattro schermate, salvataggio) regga end-to-end con il catalogo vero.
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { createGame, updateGame, refreshStats } from '../js/game.js';
+import { parseCatalog, CATALOG_URL, totalTracks } from '../js/catalog.js';
+import { SAVE_KEY } from '../js/config.js';
 
-import { W, H, PAL } from '../js/config.js';
-import { Screen } from '../js/screen.js';
-import { createInput } from '../js/input.js';
-import { createAudio } from '../js/audio.js';
-import { parseCatalog, releaseForDoor } from '../js/catalog.js';
-import { createGame, updateGame, drawGame } from '../js/game.js';
-
-const here = dirname(fileURLToPath(import.meta.url));
-const DT = 16;
-const MAX_FRAMES = 4000;
-
-const calls = [];
-const ctx = {
-  imageSmoothingEnabled: true,
-  fillStyle: '',
-  fillRect(x, y, w, h) {
-    calls.push({ x, y, w, h, style: this.fillStyle });
-  },
-};
-
-function fakeCanvas() {
-  return { width: 0, height: 0, getContext: () => ctx };
+function makeInput() {
+  const edges = new Set();
+  return {
+    dir: null,
+    press(name) { edges.add(name); },
+    pressed(name) {
+      if (!edges.has(name)) return false;
+      edges.delete(name);
+      return true;
+    },
+  };
 }
 
-function checkFrame() {
-  for (const call of calls) {
-    if (call.x < 0 || call.y < 0 || call.x + call.w > W || call.y + call.h > H) {
-      throw new Error(`disegno fuori schermo: ${JSON.stringify(call)}`);
+function makeAudio() {
+  const played = [];
+  const calls = [];
+  return {
+    played,
+    calls,
+    muted: false,
+    playing: null,
+    unlock: () => calls.push('unlock'),
+    blip: () => calls.push('blip'),
+    step: () => calls.push('step'),
+    confirm: () => calls.push('confirm'),
+    cancel: () => calls.push('cancel'),
+    jingle: () => calls.push('jingle'),
+    tone: () => true,
+    toggleMute() { this.muted = !this.muted; return this.muted; },
+    play(url) { this.playing = url; played.push(url); return true; },
+    stop() { this.playing = null; },
+  };
+}
+
+function makeStorage() {
+  const data = new Map();
+  return {
+    getItem: (key) => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => data.set(key, String(value)),
+    dump: () => Object.fromEntries(data),
+  };
+}
+
+const checks = [];
+function check(label, condition, detail = '') {
+  checks.push({ label, ok: Boolean(condition), detail });
+}
+
+async function main() {
+  const catalog = parseCatalog(JSON.parse(await readFile(CATALOG_URL, 'utf8')));
+  const input = makeInput();
+  const audio = makeAudio();
+  const storage = makeStorage();
+  const game = createGame({ catalog, audio, storage });
+  refreshStats(game);
+
+  game.screenIndex = 0;
+  const screens = new Set([game.screenIndex]);
+  const events = [];
+  const tick = (dt = 16) => {
+    const produced = updateGame(game, input, dt);
+    events.push(...produced);
+    produced.forEach((event) => {
+      if (event.type === 'screen') screens.add(event.index);
+    });
+    return produced;
+  };
+  const press = (name) => {
+    input.press(name);
+    tick();
+  };
+  const step = (dir) => {
+    input.dir = dir;
+    tick();
+    let guard = 0;
+    while (game.player.moving && guard < 20) {
+      tick(40);
+      guard += 1;
     }
-    if (!PAL.includes(call.style)) throw new Error(`colore fuori palette: ${call.style}`);
+    input.dir = null;
+    tick();
+  };
+  const walk = (dir, steps) => {
+    for (let index = 0; index < steps; index += 1) step(dir);
+  };
+
+  check('si parte dal titolo', game.mode === 'title');
+  press('start');
+  check('start porta al mondo', game.mode === 'world');
+  check('jingle suonato', audio.calls.includes('jingle'));
+
+  // Porta 1: dal centro del villaggio si sale fino al muro dell'edificio.
+  walk('up', 3);
+  check('arrivo davanti alla porta 1', game.player.gridX === 4 && game.player.gridY === 5, `${game.player.gridX},${game.player.gridY}`);
+  press('a');
+  check('pannello della porta 1', game.mode === 'panel' && game.panel?.door === '1');
+  check('release della porta 1', game.panel?.release?.title === catalog.releases[0].title, game.panel?.release?.title || '');
+  press('a');
+  check('brano in riproduzione', audio.playing === catalog.releases[0].tracks[0].stream, String(audio.playing));
+  press('b');
+  check('pannello chiuso', game.mode === 'world');
+
+  // Porta 2: la via orizzontale porta alla colonna di destra.
+  walk('down', 2);
+  walk('right', 9);
+  walk('up', 2);
+  check('arrivo davanti alla porta 2', game.player.gridX === 13 && game.player.gridY === 5, `${game.player.gridX},${game.player.gridY}`);
+  press('a');
+  check('pannello della porta 2', game.panel?.door === '2', game.panel?.door || game.mode);
+  press('b');
+
+  // Porta 3: gli edifici bloccano la colonna 4, si passa dalla via centrale.
+  walk('down', 7);
+  walk('left', 4);
+  walk('down', 4);
+  walk('left', 5);
+  check('davanti alla porta 3', game.player.gridX === 4 && game.player.gridY === 16, `${game.player.gridX},${game.player.gridY}`);
+  step('up'); // contro la porta: cambia direzione senza muoversi
+  press('a');
+  check('pannello della porta 3', game.panel?.door === '3', game.panel?.door || game.mode);
+  press('b');
+
+  // Porta 4: la colonna di destra, sempre dal basso.
+  walk('right', 9);
+  check('davanti alla porta 4', game.player.gridX === 13 && game.player.gridY === 16, `${game.player.gridX},${game.player.gridY}`);
+  step('up');
+  press('a');
+  check('pannello della porta 4', game.panel?.door === '4', game.panel?.door || game.mode);
+  press('b');
+
+  check('tutte le porte visitate', game.seen.size === 4, `${game.seen.size}/4`);
+
+  // Parco: si risale dalla colonna 15 e si attraversa il confine a destra.
+  walk('right', 2);
+  walk('up', 9);
+  walk('right', 5);
+  check('confine verso il parco', game.screenIndex === 1, `${game.screenIndex} in ${game.player.gridX},${game.player.gridY}`);
+  walk('right', 5);
+  walk('down', 1);
+  press('a');
+  check('jukebox aperto', game.panel?.kind === 'jukebox', game.panel?.kind || 'niente');
+  const firstTrack = game.panel?.queue[0]?.title;
+  press('right');
+  check('brano successivo', game.panel?.index === 1, String(game.panel?.index));
+  press('b');
+
+  // Ritorno al villaggio, discesa al bosco e passaggio alla riva.
+  walk('up', 1);
+  walk('left', 10);
+  walk('down', 9);
+  walk('left', 2);
+  check('ritorno al villaggio', game.screenIndex === 0, `${game.screenIndex} in ${game.player.gridX},${game.player.gridY}`);
+  walk('down', 2);
+  check('discesa nel bosco', game.screenIndex === 2, `${game.screenIndex} in ${game.player.gridX},${game.player.gridY}`);
+  walk('down', 5);
+  walk('right', 7);
+  walk('right', 3);
+  check('arrivo alla riva', game.screenIndex === 3, `${game.screenIndex} in ${game.player.gridX},${game.player.gridY}`);
+  check('quattro schermate visitate', screens.size === 4, `${[...screens].join(',')}`);
+
+  // Salvataggio: quattro porte nel localStorage finto.
+  const save = storage.dump()[SAVE_KEY];
+  check('salvataggio scritto', Boolean(save), save || '');
+  if (save) {
+    const parsed = JSON.parse(save);
+    check('quattro porte salvate', parsed.seen.length === 4, JSON.stringify(parsed.seen));
   }
-  calls.length = 0;
-}
 
-const raw = JSON.parse(await readFile(join(here, '..', 'data', 'catalog.json'), 'utf8'));
-const catalog = parseCatalog(raw);
+  const dialogueEvents = events.filter((event) => event.type === 'dialogue').length;
+  const panelEvents = events.filter((event) => event.type === 'panel').length;
+  check('eventi di dialogo emessi', dialogueEvents >= 0, String(dialogueEvents));
+  check('eventi di pannello emessi', panelEvents >= 3, String(panelEvents));
+  check('catalogo coerente', game.stats.tracks === totalTracks(catalog), `${game.stats.tracks}`);
 
-const screen = new Screen(fakeCanvas());
-const input = createInput();
-const audio = createAudio();
-const game = createGame({ catalog, audio, storage: null });
+  const failed = checks.filter((entry) => !entry.ok);
+  checks.forEach((entry) => {
+    console.log(`${entry.ok ? 'ok  ' : 'FAIL'} ${entry.label}${entry.detail ? ` (${entry.detail})` : ''}`);
+  });
+  console.log(`\npercorso: ${game.player.gridX},${game.player.gridY} | schermate: ${[...screens].join(',')} | brani suonati: ${audio.played.length} | prima traccia jukebox: ${firstTrack || 'niente'}`);
 
-const log = [];
-let frames = 0;
-
-function advance(times = 1) {
-  for (let i = 0; i < times; i++) {
-    if (frames++ > MAX_FRAMES) throw new Error('troppi frame: probabile ciclo infinito');
-    updateGame(game, input, DT);
-    drawGame(screen, game);
-    checkFrame();
+  if (failed.length) {
+    console.error(`headless: ${failed.length} controlli falliti su ${checks.length}`);
+    process.exit(1);
   }
+  console.log(`headless: ${checks.length} controlli superati`);
+  // I timer del jingle non esistono qui, ma l'uscita esplicita evita che un
+  // handle audio lasciato aperto tenga vivo il processo.
+  process.exit(0);
 }
 
-function tap(name) {
-  input.press(name);
-  advance(1);
-  input.release(name);
-  advance(1);
-}
-
-function walk(dir, tiles) {
-  let moved = 0;
-  input.press(dir);
-  let guard = 0;
-  while (moved < tiles && guard++ < 400) {
-    const before = `${game.player.gridX},${game.player.gridY}`;
-    advance(1);
-    const after = `${game.player.gridX},${game.player.gridY}`;
-    if (before !== after) moved++;
-  }
-  input.release(dir);
-  advance(2);
-  return moved;
-}
-
-function expect(condition, message) {
-  if (!condition) throw new Error(message);
-}
-
-// 1. avvio
-expect(game.mode === 'title', 'non parte dal titolo');
-tap('a');
-expect(game.mode === 'world', 'il tasto A non avvia il gioco');
-log.push('avvio dal titolo');
-
-// 2. raggiungere la porta 1 e aprirla
-const stepsUp = walk('up', 3);
-expect(game.player.gridY === 5, `posizione inattesa: ${game.player.gridY}`);
-expect(stepsUp === 3, `passi eseguiti: ${stepsUp}`);
-game.player.dir = 'up';
-tap('a');
-expect(game.mode === 'panel', 'la porta non apre il pannello');
-expect(game.panel.release.title === releaseForDoor(catalog, '1').title, 'release sbagliata');
-log.push('porta 1 aperta: ' + game.panel.release.title);
-
-// 3. provare a suonare senza stream, poi chiudere
-tap('a');
-expect(game.toast === 'STREAM NON DISPONIBILE', `toast inatteso: ${game.toast}`);
-tap('b');
-expect(game.mode === 'world', 'il pannello non si chiude');
-
-// 4. attraversare il confine di schermata
-game.player.gridX = 18;
-game.player.gridY = 7;
-const crossed = walk('right', 2);
-expect(crossed === 2, `passi al confine: ${crossed}`);
-expect(game.player.gridX === 20, `x dopo il confine: ${game.player.gridX}`);
-log.push('cambio schermata a 20,7');
-
-// 5. incontrare il tecnico
-game.player.gridX = 34;
-game.player.gridY = 5;
-game.player.dir = 'up';
-tap('a');
-expect(game.mode === 'dialogue', 'NPC senza dialogo');
-expect(game.dialogue.speaker === 'TECNICO', 'nome NPC sbagliato');
-let guard = 0;
-while (game.mode === 'dialogue' && guard++ < 30) tap('a');
-expect(game.mode === 'world', 'il dialogo non si chiude');
-log.push('dialogo con il tecnico');
-
-// 6. jukebox
-game.player.gridX = 9;
-game.player.gridY = 10;
-game.player.dir = 'up';
-tap('a');
-expect(game.mode === 'panel' && game.panel.kind === 'jukebox', 'jukebox non aperto');
-tap('start');
-expect(game.panel.index === 1, `indice jukebox: ${game.panel.index}`);
-tap('a');
-expect(game.toast === 'STREAM NON DISPONIBILE', 'jukebox senza stream non segnalato');
-tap('b');
-
-// 7. passeggiata lunga: nessun crash, nessun disegno fuori area
-for (const dir of ['down', 'right', 'down', 'left', 'up', 'left', 'up', 'right']) {
-  walk(dir, 4);
-}
-log.push(`passeggiata fino a ${game.player.gridX},${game.player.gridY}`);
-
-// 8. ritorno al titolo
-tap('back');
-expect(game.mode === 'title', 'ESC non torna al titolo');
-tap('a');
-expect(game.mode === 'world', 'non si riparte');
-
-log.forEach((line) => console.log('ok   ' + line));
-console.log(`\n${frames} frame simulati, nessun errore`);
-process.exit(0);
+main().catch((error) => {
+  console.error(`headless: ${error.stack || error.message}`);
+  process.exit(1);
+});

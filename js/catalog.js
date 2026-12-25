@@ -14,9 +14,9 @@ export function formatTime(seconds) {
 
 export function formatTotal(seconds) {
   const minutes = Math.round((seconds || 0) / 60);
-  if (minutes < 60) return `${minutes} MIN`;
+  if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);
-  return `${hours}H ${String(minutes % 60).padStart(2, '0')}`;
+  return `${hours} h ${String(minutes % 60).padStart(2, '0')}`;
 }
 
 // Validazione severa: meglio un errore in build che un gioco mezzo vuoto.
@@ -85,8 +85,7 @@ export function findRelease(catalog, permalink) {
   return catalog.releases.find((release) => release.permalink === permalink) || null;
 }
 
-// Un brano per release: e' il disco del jukebox. Nessun ordine casuale qui,
-// cosi' il risultato resta deterministico e testabile.
+// Un brano per release: e' il disco del jukebox. Deterministico, quindi testabile.
 export function jukeboxQueue(catalog) {
   const queue = [];
   catalog.releases.forEach((release) => {
@@ -103,8 +102,8 @@ export function jukeboxQueue(catalog) {
   return queue;
 }
 
-// L'URL che serve se lo stream manca: si manda l'utente sul sito Faircamp.
-export function fallbackUrl(catalog, permalink) {
+// L'URL della pagina Faircamp di una release: e' la via d'uscita verso l'HTML.
+export function releasePageUrl(catalog, permalink) {
   const base = catalog.site || 'https://tommasocroce.it';
   return `${base.replace(/\/$/, '')}${permalink}`;
 }

@@ -1,3 +1,4 @@
 node_modules/
 .DS_Store
-data/catalog.local.json
+*.log
+*.tmp

@@ -1,12 +1,13 @@
-#!/usr/bin/env node
-// Server statico minimo per provare il gioco in locale. Solo loopback.
+// Server statico per lo sviluppo locale. Nessuna dipendenza: solo node.
+// Uso: node scripts/serve.mjs [porta]
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, resolve } from 'node:path';
+import path from 'node:path';
 
-const root = resolve('.');
-const port = Number(process.env.PORT || 8080);
-const TYPES = {
+const ROOT = process.cwd();
+const PORT = Number(process.argv[2] || process.env.PORT || 8080);
+
+const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
@@ -14,24 +15,33 @@ const TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
-  '.ico': 'image/x-icon',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.flac': 'audio/flac',
+  '.md': 'text/markdown; charset=utf-8',
 };
 
-createServer(async (request, response) => {
-  const url = new URL(request.url, 'http://localhost');
-  const path = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');
-  const file = join(root, path === '/' ? 'index.html' : path);
-  if (!file.startsWith(root)) {
-    response.writeHead(403).end('vietato');
-    return;
-  }
+const server = createServer(async (request, response) => {
+  const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
+  const clean = decodeURIComponent(url.pathname).replace(/\.\./g, '');
+  const target = clean.endsWith('/') ? `${clean}index.html` : clean;
+  const file = path.join(ROOT, target);
+
   try {
     const body = await readFile(file);
-    response.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
+    response.writeHead(200, {
+      'content-type': MIME[path.extname(file)] || 'application/octet-stream',
+      'cache-control': 'no-store',
+    });
     response.end(body);
   } catch (error) {
-    response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('non trovato');
+    response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    response.end(`404 ${target}`);
   }
-}).listen(port, '127.0.0.1', () => {
-  console.log(`fc-gbc su http://127.0.0.1:${port}/`);
+});
+
+server.listen(PORT, () => {
+  console.log(`fc-gbc su http://localhost:${PORT}/`);
 });

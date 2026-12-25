@@ -1,5 +1,6 @@
-// Tile 8x8 disegnati come pattern di 4 colori (palette GBC).
-// Sostituibili in blocco con uno spritesheet vero: basta cambiare drawTile.
+// Tile 8x8 come pattern di 4 colori (palette GBC). Diventano una texture
+// procedurale per three.js: nessun file immagine, nessuna licenza da allegare.
+// Per usare un tileset esterno vedi assets/README.md.
 export const TILE_ART = {
   '.': [
     '22222222',
@@ -61,7 +62,7 @@ export const TILE_ART = {
     '02222222',
     '02222222',
   ],
-  1: [
+  '1': [
     '01111110',
     '01222210',
     '01222210',
@@ -71,7 +72,7 @@ export const TILE_ART = {
     '01222210',
     '01111110',
   ],
-  2: [
+  '2': [
     '01111110',
     '01222210',
     '01222210',
@@ -81,7 +82,7 @@ export const TILE_ART = {
     '01222210',
     '01111110',
   ],
-  3: [
+  '3': [
     '01111110',
     '01222210',
     '01222210',
@@ -91,7 +92,7 @@ export const TILE_ART = {
     '01222210',
     '01111110',
   ],
-  4: [
+  '4': [
     '01111110',
     '01222210',
     '01222210',
@@ -180,10 +181,9 @@ export const WALKABLE = new Set(['.', '=', 'f']);
 export const DOORS = new Set(['1', '2', '3', '4']);
 export const INTERACTIVE = new Set(['1', '2', '3', '4', 'S', 'K']);
 
-export function drawTile(screen, px, py, char) {
-  const art = TILE_ART[char] || TILE_ART['.'];
-  screen.pattern(px, py, art);
-}
-
 // NPC disegnati sopra il tile: il tile sotto resta erba.
 export const NPC_TILES = new Set(['a', 'b']);
+
+// Indice dei tile nell'atlante: l'ordine e' la garanzia che le UV restino stabili.
+export const TILE_KEYS = Object.keys(TILE_ART);
+export const TILE_INDEX = Object.fromEntries(TILE_KEYS.map((key, index) => [key, index]));

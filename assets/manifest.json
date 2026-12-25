@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "note": "Componenti ridistribuiti con questo gioco. La musica non e qui: non viene ridistribuita, si riproduce dal sito. Politica delle licenze in js/licenses.js.",
+  "assets": [
+    {
+      "id": "three",
+      "name": "three.js",
+      "kind": "code",
+      "author": "three.js authors",
+      "source": "https://github.com/mrdoob/three.js",
+      "license": "MIT",
+      "file": null,
+      "modified": false,
+      "usedFor": "renderer WebGL con camera ortografica in pixel: una unita tre = un pixel dello schermo"
+    },
+    {
+      "id": "fc-gbc-code",
+      "name": "fc-gbc",
+      "kind": "code",
+      "author": "Tommaso Croce",
+      "source": "https://github.com/toctocduck/fc-gbc",
+      "license": "MIT",
+      "file": null,
+      "modified": false,
+      "usedFor": "logica di gioco, catalogo, input, audio, interfaccia HTML"
+    },
+    {
+      "id": "tile-and-sprite-art",
+      "name": "Tile 8x8 e sprite 8x16",
+      "kind": "art",
+      "author": "Tommaso Croce",
+      "source": "https://github.com/toctocduck/fc-gbc/blob/main/js/tiles.js",
+      "license": "MIT",
+      "file": null,
+      "modified": false,
+      "usedFor": "pattern testuali convertiti a runtime in due texture: nessun file immagine nel repository"
+    }
+  ]
+}

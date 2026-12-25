@@ -59,14 +59,14 @@ export function npcSprite(variant = 0) {
   return [...head, ...NPC_BODY, ...(variant === 1 ? LEGS_B : LEGS_A)];
 }
 
-export function drawSprite(screen, px, py, rows, flip = false) {
-  for (let row = 0; row < rows.length; row++) {
-    const line = rows[row];
-    for (let col = 0; col < line.length; col++) {
-      const ch = line[col];
-      if (ch === '.' || ch === '0') continue;
-      const x = flip ? px + (line.length - 1 - col) : px + col;
-      screen.rect(x, py + row, 1, 1, Number(ch));
-    }
-  }
+// Celle dell'atlante sprite: 4 direzioni x 2 frame per il giocatore,
+// poi 2 varianti di NPC. L'ordine e' la garanzia che le UV restino stabili.
+export const SPRITE_CELLS = ['down0', 'down1', 'up0', 'up1', 'left0', 'left1', 'npc0', 'npc1'];
+
+export function spriteRows(cell) {
+  if (cell === 'npc0') return npcSprite(0);
+  if (cell === 'npc1') return npcSprite(1);
+  const dir = cell.replace(/[01]$/, '');
+  const frame = cell.endsWith('1') ? 1 : 0;
+  return playerSprite(dir, frame);
 }

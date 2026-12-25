@@ -1,5 +1,5 @@
-// Tastiera e, se presente, il pad touch. Nessuna dipendenza dal DOM nei dati:
-// l'oggetto espone solo `dir` e `pressed(nome)`, cosi' i test non servono un browser.
+// Tastiera e, se presente, il pad touch. L'oggetto espone solo `dir` e
+// `pressed(nome)`, cosi' i test non hanno bisogno di un browser.
 
 export const MOVE_KEYS = {
   ArrowUp: 'up',
@@ -117,26 +117,28 @@ export function createInput() {
   // Il pad touch resta opzionale: se gli elementi non ci sono, non succede nulla.
   input.attachPad = (pad) => {
     if (!pad) return input;
-    const bind = (element, name, isMove) => {
+    const bind = (element, name) => {
       if (!element || typeof element.addEventListener !== 'function') return;
       const start = (event) => {
         input.press(name);
         if (typeof event.preventDefault === 'function') event.preventDefault();
       };
+      // Anche le azioni si rilasciano: senza il rilascio `held` resta sporco
+      // e i pulsanti successivi non producono piu' un fronte di salita.
       const end = () => {
-        if (isMove) input.release(name);
+        input.release(name);
       };
       element.addEventListener('pointerdown', start);
       element.addEventListener('pointerup', end);
       element.addEventListener('pointercancel', end);
       element.addEventListener('pointerleave', end);
     };
-    bind(pad.querySelector?.('[data-move="up"]'), 'up', true);
-    bind(pad.querySelector?.('[data-move="down"]'), 'down', true);
-    bind(pad.querySelector?.('[data-move="left"]'), 'left', true);
-    bind(pad.querySelector?.('[data-move="right"]'), 'right', true);
-    bind(pad.querySelector?.('[data-action="a"]'), 'a', false);
-    bind(pad.querySelector?.('[data-action="b"]'), 'b', false);
+    bind(pad.querySelector?.('[data-move="up"]'), 'up');
+    bind(pad.querySelector?.('[data-move="down"]'), 'down');
+    bind(pad.querySelector?.('[data-move="left"]'), 'left');
+    bind(pad.querySelector?.('[data-move="right"]'), 'right');
+    bind(pad.querySelector?.('[data-action="a"]'), 'a');
+    bind(pad.querySelector?.('[data-action="b"]'), 'b');
     return input;
   };
 

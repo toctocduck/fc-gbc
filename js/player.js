@@ -1,47 +1,44 @@
 import { STEP_MS } from './config.js';
 import { isWalkable } from './world.js';
 
-// Movimento su griglia: il personaggio occupa un tile e si muove di 8px per
-// volta, come nei giochi GBC. Nessuna fisica, nessuna velocita' variabile.
-export function createPlayer(gridX = 4, gridY = 8, dir = 'down') {
-  return {
-    gridX,
-    gridY,
-    dir,
-    fromX: gridX,
-    fromY: gridY,
-    toX: gridX,
-    toY: gridY,
-    progress: 1, // 1 = fermo sul tile, 0..1 = passo in corso
-    frame: 0,
-    moveMs: 0,
-  };
-}
-
-export const DIRS = {
+const DELTAS = {
   up: { dx: 0, dy: -1 },
   down: { dx: 0, dy: 1 },
   left: { dx: -1, dy: 0 },
   right: { dx: 1, dy: 0 },
 };
 
-export function facing(px, py, dir) {
-  const d = DIRS[dir] || DIRS.down;
-  return { x: px + d.dx, y: py + d.dy };
+export function createPlayer(gridX, gridY, dir = 'down') {
+  return {
+    gridX,
+    gridY,
+    fromX: gridX,
+    fromY: gridY,
+    dir,
+    frame: 0,
+    progress: 1,
+    moveMs: 0,
+    moving: false,
+  };
 }
 
-// Aggiorna il giocatore. `input` espone dir (null o una direzione) e non
-// conosce il DOM: e' la funzione che i test esercitano direttamente.
+export function facing(gridX, gridY, dir) {
+  const delta = DELTAS[dir] || DELTAS.down;
+  return { x: gridX + delta.dx, y: gridY + delta.dy };
+}
+
+// Un passo per volta, con interpolazione: la logica non sa nulla di rendering.
 export function updatePlayer(player, input, dtMs) {
   const events = [];
-  if (player.progress < 1) {
-    player.moveMs += dtMs;
-    player.progress = Math.min(1, player.moveMs / STEP_MS);
+
+  if (player.moving) {
+    player.progress = Math.min(1, player.progress + dtMs / STEP_MS);
     if (player.progress >= 1) {
-      player.gridX = player.toX;
-      player.gridY = player.toY;
-      player.progress = 1;
+      player.moving = false;
       player.moveMs = 0;
+      player.fromX = player.gridX;
+      player.fromY = player.gridY;
+      player.progress = 1;
     }
     return events;
   }
@@ -49,33 +46,41 @@ export function updatePlayer(player, input, dtMs) {
   const dir = input.dir;
   if (!dir) {
     player.frame = 0;
+    player.moveMs = 0;
     return events;
   }
 
-  player.dir = dir;
-  const d = DIRS[dir];
-  const targetX = player.gridX + d.dx;
-  const targetY = player.gridY + d.dy;
-  if (!isWalkable(targetX, targetY)) {
-    events.push({ type: 'blocked', x: targetX, y: targetY });
+  const delta = DELTAS[dir];
+  if (!delta) return events;
+
+  if (player.dir !== dir) {
+    player.dir = dir;
+    events.push({ type: 'turn', dir });
+  }
+
+  const target = facing(player.gridX, player.gridY, dir);
+  if (!isWalkable(target.x, target.y)) {
+    events.push({ type: 'blocked', dir, x: target.x, y: target.y });
+    player.frame = 0;
     return events;
   }
 
   player.fromX = player.gridX;
   player.fromY = player.gridY;
-  player.toX = targetX;
-  player.toY = targetY;
+  player.gridX = target.x;
+  player.gridY = target.y;
+  player.moving = true;
   player.progress = 0;
   player.moveMs = 0;
-  player.frame = player.frame === 0 ? 1 : 0;
-  events.push({ type: 'step', x: targetX, y: targetY });
+  player.frame = player.frame === 1 ? 0 : 1;
+  events.push({ type: 'step', dir, x: target.x, y: target.y });
   return events;
 }
 
-// Posizione in pixel sullo schermo, interpolata durante il passo.
+// Posizione in pixel dello schermo, con l'angolo in alto a sinistra del tile.
 export function playerPixel(player) {
-  const t = player.progress;
-  const x = (player.fromX + (player.toX - player.fromX) * t) * 8;
-  const y = (player.fromY + (player.toY - player.fromY) * t) * 8;
-  return { x: Math.round(x), y: Math.round(y) };
+  const t = player.moving ? player.progress : 1;
+  const x = (player.fromX + (player.gridX - player.fromX) * t) * 8;
+  const y = (player.fromY + (player.gridY - player.fromY) * t) * 8;
+  return { x, y };
 }

@@ -2,70 +2,70 @@
   "schema": 1,
   "site": "https://tommasocroce.it",
   "generated": "2026-12-25",
-  "note": "seed manuale: titoli reali presi dal sito, durate e slug da rigenerare con npm run catalog",
+  "note": "Quattro release reali lette dalle pagine di tommasocroce.it il 25 dicembre 2026. Gli URL degli stream non sono inventati: restano null finche scripts/build-catalog.mjs non legge un build Faircamp.",
   "releases": [
     {
       "title": "Voyages",
       "artist": "Tommaso Croce",
-      "year": null,
+      "year": 2026,
       "permalink": "/voyages/",
       "cover": null,
       "stream": null,
-      "description": "",
+      "description": "Album elettronico campionato, registrato dal vivo su Teenage Engineering EP-133 KO II.",
       "tracks": [
         {
           "title": "Nature Design",
-          "duration": null,
+          "duration": 318,
           "stream": null
         },
         {
           "title": "Blip Blop Blues",
-          "duration": null,
+          "duration": 326,
           "stream": null
         },
         {
           "title": "Summertime Forever",
-          "duration": null,
+          "duration": 584,
           "stream": null
         },
         {
           "title": "Salami",
-          "duration": null,
+          "duration": 417,
           "stream": null
         },
         {
           "title": "sand potato",
-          "duration": null,
+          "duration": 366,
           "stream": null
         },
         {
           "title": "Ragazzetta Beach",
-          "duration": null,
+          "duration": 558,
           "stream": null
         },
         {
           "title": "Calculator Stomp",
-          "duration": null,
+          "duration": 295,
           "stream": null
         },
         {
           "title": "Generic Sloppy Dub",
-          "duration": null,
+          "duration": 316,
           "stream": null
         },
         {
           "title": "Sleep Deprivation",
-          "duration": null,
+          "duration": 452,
           "stream": null
         },
         {
           "title": "Hybrid",
-          "duration": null,
+          "duration": 308,
           "stream": null
         },
         {
           "title": "Street Fairies",
-          "duration": null,
+          "duration": 319,
           "stream": null
         }
       ]
@@ -73,142 +73,127 @@
     {
       "title": "Backwards",
       "artist": "Tommaso Croce",
-      "year": null,
+      "year": 2026,
       "permalink": "/backwards/",
       "cover": null,
       "stream": null,
-      "description": "",
+      "description": "Quattro brani ambient registrati dal vivo su Korg Volca Sample e M-VAVE FM-1 con firmware alternativo.",
       "tracks": [
         {
           "title": "Paper Tide",
-          "duration": null,
+          "duration": 284,
           "stream": null
         },
         {
           "title": "Sampledelic",
-          "duration": null,
+          "duration": 182,
           "stream": null
         },
         {
           "title": "Dissonant Memories",
-          "duration": null,
+          "duration": 607,
           "stream": null
         },
         {
           "title": "Empty Theater",
-          "duration": null,
+          "duration": 855,
           "stream": null
         }
       ]
     },
     {
-      "title": "Cycles Trax vol. 10 - Colossus?",
+      "title": "teenage furious",
       "artist": "Tommaso Croce",
       "year": null,
-      "permalink": "/cycles-trax-vol-10-colossus/",
+      "permalink": "/teenage-furious/",
       "cover": null,
       "stream": null,
-      "description": "",
+      "description": "Jam improvvisate sul campionatore EP-133: techno, house e hip-hop lo-fi.",
       "tracks": [
         {
-          "title": "CLADE Industries",
-          "duration": null,
+          "title": "i need to declutter",
+          "duration": 105,
           "stream": null
         },
         {
-          "title": "Supercharged",
-          "duration": null,
+          "title": "rush-hour pigeon",
+          "duration": 189,
           "stream": null
         },
         {
-          "title": "t0nio cart0nio is dead",
-          "duration": null,
+          "title": "slop is the norm",
+          "duration": 316,
           "stream": null
         },
         {
-          "title": "Acid Test",
-          "duration": null,
+          "title": "stock beat",
+          "duration": 148,
           "stream": null
         },
         {
-          "title": "Alkaline Autumn",
-          "duration": null,
-          "stream": null
-        },
-        {
-          "title": "Don't Snooze",
-          "duration": null,
-          "stream": null
-        },
-        {
-          "title": "Rombo Di Tuono",
-          "duration": null,
-          "stream": null
-        },
-        {
-          "title": "All Saints' Afternoon Rain",
-          "duration": null,
-          "stream": null
-        },
-        {
-          "title": "Supercharged (alt take)",
-          "duration": null,
-          "stream": null
-        },
-        {
-          "title": "Cuore D'Uomo",
-          "duration": null,
-          "stream": null
-        },
-        {
-          "title": "All Saints' Afternoon Rain (Dilating Times take)",
-          "duration": null,
+          "title": "the infinite flu",
+          "duration": 254,
           "stream": null
         }
       ]
     },
     {
-      "title": "K:O=EM:C",
+      "title": "Ambients",
       "artist": "Tommaso Croce",
       "year": null,
-      "permalink": "/koemc/",
+      "permalink": "/ambients/",
       "cover": null,
       "stream": null,
-      "description": "",
+      "description": "Collezione strumentale ispirata alla kosmische musik con elementi elettronici.",
       "tracks": [
         {
-          "title": "Isola Bella",
-          "duration": null,
+          "title": "Krasis",
+          "duration": 131,
           "stream": null
         },
         {
-          "title": "ferraghost",
-          "duration": null,
+          "title": "Frumento",
+          "duration": 107,
           "stream": null
         },
         {
-          "title": "Untitled #3",
-          "duration": null,
+          "title": "Termination Land",
+          "duration": 168,
           "stream": null
         },
         {
-          "title": "untitled #4",
-          "duration": null,
+          "title": "Distressed",
+          "duration": 316,
           "stream": null
         },
         {
-          "title": "K:O=EM:C2",
-          "duration": null,
+          "title": "Cosmic Breath",
+          "duration": 367,
           "stream": null
         },
         {
-          "title": "Go To Sleep",
-          "duration": null,
+          "title": "Snail Summer",
+          "duration": 284,
           "stream": null
         },
         {
-          "title": "Isola Bella (Rough Mix)",
-          "duration": null,
+          "title": "Stalagmites",
+          "duration": 346,
+          "stream": null
+        },
+        {
+          "title": "Inner City",
+          "duration": 436,
+          "stream": null
+        },
+        {
+          "title": "Murder On A Solitary Beach",
+          "duration": 620,
+          "stream": null
+        },
+        {
+          "title": "November Sky",
+          "duration": 315,
           "stream": null
         }
       ]

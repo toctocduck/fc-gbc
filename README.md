@@ -1,123 +1,101 @@
 # fc-gbc
 
-Il catalogo Faircamp di [tommasocroce.it](https://tommasocroce.it) trasformato in
-una mappa da esplorare a piedi, con i vincoli di un Game Boy Color: 160x144
-pixel, tile da 8x8, quattro colori, nessuna rotazione, nessun filtro.
+Il catalogo di [tommasocroce.it](https://tommasocroce.it) sotto forma di gioco: una mappa top-down in
+stile Game Boy Color, dove ogni edificio e' una release. Cammini, entri, leggi la tracklist, ascolti, e se
+vuoi aprire la pagina vera del sito c'e' il link.
 
-Questo repository e' una prova di fattibilita' funzionante, non un gioco finito.
-Serve a rispondere a una domanda sola: il catalogo di un sito Faircamp puo'
-diventare l'interfaccia di un gioco senza riscrivere il sito? La risposta che il
-codice dimostra e' si', a condizione di tenere il gioco su un percorso separato e
-di generare un indice dei contenuti dai sorgenti del sito.
+Il gioco e' l'interfaccia. Non e' una demo di un motore: e' la pagina che si pubblica.
 
-Anteprima: <https://toctocduck.github.io/fc-gbc/>
+## Stato
 
-## Cosa c'e' dentro
+Funziona: movimento, quattro schermate, quattro porte collegate al catalogo, dialogo con due NPC, cartelli,
+jukebox, salvataggio delle porte visitate in `localStorage`, pannello di release con tracklist e durate,
+pagina credits generata dal manifest delle licenze, pad touch su mobile.
 
-- motore 2D scritto a mano, senza dipendenze, canvas 2D a 160x144 con scala
-  intera (i pixel restano quadrati);
-- mondo di quattro schermate da 20x18 tile: villaggio, parco, bosco, riva;
-- movimento su griglia con passo interpolato, collisioni, cambio schermata
-  istantaneo come su Game Boy;
-- NPC con dialoghi a pagine, targhe, panchina, jukebox;
-- quattro porte che aprono le prime quattro release del catalogo, con elenco
-  brani;
-- suoni generati con oscillatori (nessun file audio nel repository);
-- catalogo letto da `data/catalog.json`, generato dai sorgenti Faircamp;
-- salvataggio delle porte visitate in `localStorage`;
-- 36 test unitari e una partita simulata che girano con Node, senza browser.
+Non funziona ancora: la riproduzione audio. Gli URL degli stream Faircamp non sono indovinabili (gli slug
+delle release non seguono il titolo) e non vengono inventati: `data/catalog.json` li tiene a `null` finche'
+non si rigenera dai sorgenti del sito. Vedi sotto.
 
-## Come si gioca
+## Vederlo
 
-| tasto | azione |
-| --- | --- |
-| frecce | cammina |
-| Z o Invio | agisci, parla, apri |
-| X | esci dal pannello |
-| M | audio on/off |
-| Esc | torna al titolo |
+```
+npm run serve
+```
 
-Su touch compaiono il pad direzionale e i due tasti; sono nascosti quando il
-puntatore e' un mouse.
+poi `http://localhost:8080/`. Serve un server statico: con `file://` i moduli ES e il catalogo non si caricano.
+
+Online: <https://toctocduck.github.io/fc-gbc/>, pubblicato dal branch `main`, cartella radice, con `.nojekyll`.
 
 ## Comandi
 
-```sh
-npm test              # 36 test, nessuna dipendenza
-npm run test:headless # partita simulata, 1000+ frame
-npm run serve         # http://127.0.0.1:8080/
-npm run catalog -- --root ../tommasocroce.it   # rigenera data/catalog.json
-```
+| comando | cosa fa |
+| --- | --- |
+| `npm test` | 34 test senza browser: vincoli GBC, mappa, porte raggiungibili, catalogo, licenze, macchina a stati |
+| `npm run test:headless` | partita simulata completa: quattro porte, jukebox, quattro schermate, salvataggio |
+| `npm run licences` | valida `assets/manifest.json` e rifiuta licenze non ammesse o file non dichiarati |
+| `npm run check` | tutti e tre, in fila |
+| `npm run catalog -- <cartella-build>` | rigenera `data/catalog.json` leggendo un build Faircamp |
+| `npm run serve` | server statico locale sulla porta 8080 |
 
 ## Struttura
 
 ```
-index.html           pagina unica, canvas piu' il pad touch
-css/style.css        cornice da console portatile
-js/config.js         dimensioni, palette, tempi
-js/screen.js         superficie 160x144 con ritaglio ai bordi
-js/font.js           font 5x7 esadecimale, 24 colonne di testo
-js/tiles.js          disegno dei tile 8x8 e regole di collisione
-js/sprites.js        sprite 8x16 del giocatore e degli NPC
-js/world.js          le quattro schermate, gli NPC, le targhe
-js/player.js         movimento a griglia, testabile senza DOM
-js/dialogue.js       box di testo, linguetta del nome, pagine
-js/catalog.js        parse e validazione del catalogo
-js/audio.js          oscillatori e lettore degli stream
-js/input.js          tastiera e pad touch, con fronti di salita
-js/game.js           macchina a stati e disegno
-js/main.js           avvio, loop, caricamento del catalogo
-scripts/             generatore del catalogo, test, partita simulata, server
+index.html            pagina gioco: canvas, overlay HTML, pad touch
+credits.html          credits e licenze, generate dal manifest
+js/config.js          costanti GBC: 160x144, tile 8x8, palette, camera ortografica in pixel
+js/tiles.js           tile 8x8 come pattern testuali di quattro colori
+js/sprites.js         sprite 8x16 del giocatore e degli NPC
+js/world.js           quattro schermate 20x18, NPC, cartelli, validazione della mappa
+js/player.js          passo interpolato, collisioni, direzione
+js/catalog.js         lettura e validazione del catalogo, URL verso il sito
+js/licenses.js        politica delle licenze, in codice
+js/game.js            macchina a stati: titolo, mondo, dialogo, pannello. Non tocca il DOM
+js/render3d.js        three.js: camera ortografica in pixel, atlanti generati a runtime
+js/render2d.js        renderer di riserva in canvas 2D, usato se three.js o WebGL non ci sono
+js/ui.js              livello HTML: dialoghi, pannello release, jukebox, toast, HUD
+js/input.js           tastiera e pad touch
+js/audio.js           suoni sintetici e riproduzione degli stream
+js/main.js            bootstrap, loop, collegamento fra stato, DOM e renderer
+data/catalog.json     il catalogo (quattro release reali, stream da completare)
+assets/manifest.json  cosa viene ridistribuito, con licenza e fonte
+scripts/              test, build del catalogo, controllo licenze, server locale
+docs/INTEGRAZIONE.md  come si collega a Faircamp e come si pubblica
 ```
 
 ## Il catalogo
 
-`data/catalog.json` e' l'unico contratto tra sito e gioco. Il formato e' questo:
+Il gioco non conosce Faircamp: legge `data/catalog.json`. Faircamp non ha API, non ha sitemap e gli slug delle
+release non derivano dal titolo, quindi l'unico dato affidabile e' l'output di build del sito.
 
-```json
-{
-  "schema": 1,
-  "site": "https://tommasocroce.it",
-  "releases": [
-    {
-      "title": "Voyages",
-      "permalink": "/voyages/",
-      "stream": null,
-      "tracks": [{ "title": "Nature Design", "duration": 213, "stream": null }]
-    }
-  ]
-}
+```
+npm run catalog -- /percorso/del/build
 ```
 
-Lo script `scripts/build-catalog.mjs` legge le cartelle delle release dal
-progetto Faircamp (non l'HTML generato), prende titoli e durate, e scrive il
-JSON. Il file attualmente nel repository e' un seed scritto a mano con i titoli
-reali delle prime quattro release: le durate e gli URL degli stream mancano.
+Lo script percorre il build, riconosce le pagine release, estrae titolo, anno, tracklist, durate e link ai
+file audio, e riscrive `data/catalog.json` con URL assoluti. Il parser e' in `scripts/parse-faircamp.mjs` ed e'
+coperto da test con un fixture: se il markup di Faircamp cambia, il test lo dice prima del sito.
 
-## Limiti noti, senza giri di parole
+Le quattro release attuali sono state lette dalle pagine vere il 25 dicembre 2026: Voyages (11 brani),
+Backwards (4), teenage furious (5), Ambients (10). Titoli e durate sono reali; gli stream sono `null` perche'
+il build non e' disponibile qui, e non sono stati inventati.
 
-1. Gli stream non partono. Faircamp non espone una API e i nomi dei file audio
-   pubblicati non sono ricavabili dai sorgenti: vanno letti da una build reale.
-   Finche' `stream` e' `null` il pannello della release mostra i brani e dice
-   "stream non disponibile". Il gioco resta giocabile, ma non e' ancora un
-   lettore.
-2. Le durate mancano nello stesso modo: `ffprobe` sui sorgenti le ricava, il seed
-   no.
-3. Quattro porte, non 59 release. Il mondo e' una mappa disegnata a mano, non
-   generata: aggiungere release significa disegnare altri edifici o aggiungere
-   un menu.
-4. Gli slug dei permalink sono ipotesi. Vanno verificati sulla build pubblicata.
-5. Nessuna copertina: gli sprite sono disegnati in pixel, le immagini del sito
-   non entrano nel quadro senza conversione a palette GBC.
-6. Il font 5x7 copre ASCII stampabile, non le accentate: "citta'" invece di
-   "città". Scelta volutamente da console.
+## Licenze
 
-## Deploy
+Il codice e la grafica procedurale sono MIT. Gli asset di terzi passano da `assets/manifest.json` e da
+`js/licenses.js`: ammesse MIT, ISC, BSD-3-Clause, Apache-2.0, CC0, Unlicense, CC BY 3.0/4.0, OFL 1.1; rifiutate
+GPL, AGPL, LGPL, CC BY-SA, CC BY-NC, CC BY-ND e le licenze proprietarie, ognuna con il motivo scritto.
+Le attribuzioni obbligatorie finiscono in `credits.html`.
 
-GitHub Pages dal branch `main`, cartella radice. Il file `.nojekyll` evita che
-Jekyll scarti i moduli ES. Dopo ogni push: Settings > Pages > Deploy from a
-branch > `main` / `/ (root)`.
+La musica non e' ridistribuita: si riproducono gli stream pubblicati dal sito, e le pagine delle release
+restano la fonte autorevole.
 
-## Licenza
+## Limiti noti
 
-MIT, vedi [LICENSE](LICENSE).
+- three.js arriva da `unpkg.com` con import map, versione 0.160.0. Non e' vendorizzato: se il CDN cambia, il
+  gioco passa al renderer 2D di riserva (`js/render2d.js`, stesso risultato a 160x144, nessuna dipendenza).
+  Per tornare al 3D senza CDN va copiato `three.module.js` in `vendor/` e cambiata la mappa.
+- Il gioco disegna 160x144 pixel reali, ma su schermi grandi la scala intera piu' vicina e' 3x o 4x: e'
+  un ingrandimento a pixel quadrati, non un ridisegno.
+- Nessun asset grafico di terzi: tile e sprite sono pattern testuali convertiti in texture a runtime. Un
+  tileset esterno entra da `assets/`, con licenza dichiarata, quando serve.
+- Senza WebGL il gioco mostra un messaggio e il catalogo resta consultabile solo dal sito.

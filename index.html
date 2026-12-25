@@ -3,17 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>fc-gbc - il catalogo di tommasocroce.it a piedi</title>
-<meta name="description" content="Prova di fattibilita: il catalogo Faircamp di Tommaso Croce come mappa di un gioco Game Boy Color.">
+<title>fc-gbc - il catalogo di tommasocroce.it come mappa da giocare</title>
+<meta name="description" content="Il catalogo Faircamp di Tommaso Croce come mappa esplorabile: quattro edifici, quattro release, resa in stile Game Boy Color con three.js.">
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%23081820'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%2388c070'/%3E%3C/svg%3E">
 </head>
-<body>
-<main class="shell">
-  <h1 class="title">fc-gbc</h1>
-  <canvas id="screen" width="160" height="144" aria-label="Gioco: mappa del catalogo"></canvas>
+<body data-mode="title">
+<main class="machine">
+  <header class="machine-top">
+    <h1>fc-gbc</h1>
+    <p class="hud"><span id="hud-label">VIL</span><span id="hud-seen" class="dim"></span></p>
+  </header>
 
-  <div class="pad" id="pad" aria-hidden="true">
+  <div class="stage" id="stage">
+    <canvas id="screen" width="160" height="144" aria-label="Mappa del catalogo, disegnata su canvas"></canvas>
+
+    <section id="title-screen" class="overlay title-overlay">
+      <p class="kicker">tommasocroce.it</p>
+      <h2>FC-GBC</h2>
+      <p class="lede">Il catalogo come mappa: quattro edifici, ognuno una release. Cammina, entra, leggi la tracklist, apri la pagina vera.</p>
+      <p id="title-stats" class="stats">catalogo in caricamento</p>
+      <button type="button" class="key primary big" data-key="start">Inizia</button>
+      <p class="hint">Frecce per camminare, Z per agire, X per uscire.</p>
+    </section>
+
+    <section id="dialogue" class="overlay dialogue" hidden>
+      <p id="dialogue-speaker" class="speaker" hidden></p>
+      <div id="dialogue-text"></div>
+      <p class="hint"><span id="dialogue-page"></span>Z per continuare</p>
+    </section>
+
+    <aside id="panel" class="overlay panel" hidden aria-live="polite">
+      <p id="panel-kicker" class="kicker"></p>
+      <h2 id="panel-title"></h2>
+      <p id="panel-meta" class="meta"></p>
+      <div id="panel-body" class="panel-body"></div>
+      <div id="panel-actions" class="actions"></div>
+    </aside>
+
+    <p id="toast" class="toast" role="status" hidden></p>
+  </div>
+
+  <div class="pad" id="pad">
     <div class="dpad">
       <button type="button" data-move="up" aria-label="su">&#9650;</button>
       <button type="button" data-move="left" aria-label="sinistra">&#9664;</button>
@@ -26,13 +57,28 @@
     </div>
   </div>
 
-  <p class="keys">Frecce: cammina. Z: agisci. X: esci. Invio: inizia. M: audio. Esc: titolo.</p>
-  <p class="status" id="status">caricamento catalogo...</p>
-  <p class="foot">
-    Il sito vero e <a href="https://tommasocroce.it">tommasocroce.it</a>.
-    Codice sotto licenza MIT, sorgenti su <a href="https://github.com/toctocduck/fc-gbc">GitHub</a>.
-  </p>
+  <footer class="machine-bottom">
+    <p id="status" class="status">avvio del motore...</p>
+    <p id="now-playing" class="now-playing" hidden></p>
+    <nav class="links">
+      <a href="credits.html">Credits e licenze</a>
+      <a href="https://tommasocroce.it">Sito</a>
+      <a href="https://github.com/toctocduck/fc-gbc">Codice</a>
+    </nav>
+    <noscript>
+      <p class="status">Questo gioco ha bisogno di JavaScript e WebGL. Il catalogo completo, con ascolto e download, e su
+        <a href="https://tommasocroce.it">tommasocroce.it</a>.</p>
+    </noscript>
+  </footer>
 </main>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

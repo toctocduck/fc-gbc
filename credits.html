@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credits e licenze - fc-gbc</title>
+<meta name="description" content="Chi ha fatto cosa in fc-gbc, con licenza, autore e fonte di ogni componente.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-mode="credits" class="credits-page">
+<main class="sheet">
+  <p class="kicker"><a href="index.html">torna al gioco</a></p>
+  <h1>Credits e licenze</h1>
+  <p class="lede">Ogni componente di questa pagina dichiara autore, fonte e licenza. La lista e' generata da
+    <code>assets/manifest.json</code>, lo stesso file che <code>npm run licences</code> controlla: se un asset non ha
+    licenza ammessa o attribuzione, la build non passa.</p>
+
+  <div id="manifest-status" class="status-block">lettura del manifest...</div>
+  <div id="credits"></div>
+
+  <h2>Strumenti usati ma non ridistribuiti</h2>
+  <p>Il sito canonico e' costruito con <a href="https://faircamp.org/" rel="noopener" target="_blank">Faircamp</a>,
+    che e' GPL-3.0. Faircamp e' uno strumento di build: non viene copiato dentro questo repository ne'
+    distribuito con il gioco, quindi non impone obblighi di copyleft a queste pagine. Il gioco legge solo il
+    file <code>data/catalog.json</code> generato dai sorgenti del sito. three.js (MIT) e' invece ridistribuito
+    dal CDN e per questo compare nella tabella qui sopra.</p>
+
+  <h2>Come sono fatti i disegni</h2>
+  <p>Tile e sprite sono generati a runtime da pattern testuali di quattro colori (<code>js/tiles.js</code>,
+    <code>js/sprites.js</code>) e diventano due texture per three.js. Non c'e' nessun file immagine nel repository,
+    quindi non c'e' nessun pacchetto grafico di terzi da attribuire. Se in futuro entra un tileset esterno, va
+    dichiarato nel manifest con la sua licenza, altrimenti i test di licenza falliscono.</p>
+
+  <h2>Perche' alcune licenze sono escluse</h2>
+  <p>Il progetto e' distribuito con licenza MIT. Le licenze con copyleft forte (GPL, AGPL, LGPL) o con clausola
+    share-alike (CC BY-SA) imporrebbero obblighi di ridistribuzione su tutto il gioco o sugli adattamenti; le licenze
+    non commerciali (CC BY-NC) sono incompatibili con un sito che accetta donazioni; le licenze no-derivati (CC BY-ND)
+    vietano la conversione a palette GBC, che e' un adattamento. La politica completa e' in
+    <code>js/licenses.js</code> e viene applicata dai test.</p>
+
+  <h2>Musica</h2>
+  <p>I brani sono di Tommaso Croce. Questa pagina non li ridistribuisce: se il catalogo contiene URL di stream,
+    il gioco riproduce quelli pubblicati da Faircamp sul sito, e ogni release ha la sua licenza sulla propria pagina.
+    Le pagine delle release restano la fonte autorevole.</p>
+
+  <h2>Contatti e codice</h2>
+  <p>Codice su <a href="https://github.com/toctocduck/fc-gbc">github.com/toctocduck/fc-gbc</a>, licenza MIT.
+    Sito e musica su <a href="https://tommasocroce.it">tommasocroce.it</a>.</p>
+</main>
+
+<script type="module">
+import { validateManifest, creditsByKind, describeLicense, attributionLines, creditLine } from './js/licenses.js';
+
+const KIND_LABELS = { code: 'Codice e motore', art: 'Grafica', audio: 'Audio', font: 'Font', data: 'Dati' };
+const statusNode = document.getElementById('manifest-status');
+const root = document.getElementById('credits');
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function renderTable(assets) {
+  const table = el('table', 'credits');
+  const head = el('tr');
+  ['Componente', 'Autore', 'Licenza', 'Stato', 'Fonte'].forEach((label) => head.append(el('th', null, label)));
+  table.append(head);
+
+  assets.forEach((asset) => {
+    const license = describeLicense(asset.license);
+    const row = el('tr');
+    const name = el('td');
+    name.append(el('strong', null, asset.name));
+    if (asset.usedFor) name.append(el('span', 'note', asset.usedFor));
+    row.append(name);
+
+    row.append(el('td', null, asset.author));
+
+    const licenseCell = el('td');
+    if (license.url) {
+      const link = el('a', null, license.name);
+      link.href = license.url;
+      link.rel = 'noopener';
+      link.target = '_blank';
+      licenseCell.append(link);
+    } else {
+      licenseCell.append(el('span', null, license.name));
+    }
+    licenseCell.append(el('span', 'note', asset.license));
+    row.append(licenseCell);
+
+    row.append(el('td', 'note', asset.modified ? `modificato: ${asset.changes || 'si'}` : 'non modificato'));
+
+    const source = el('td');
+    if (asset.source) {
+      const link = el('a', 'note', asset.source.replace(/^https?:\/\//, ''));
+      link.href = asset.source;
+      link.rel = 'noopener';
+      link.target = '_blank';
+      source.append(link);
+    }
+    row.append(source);
+    table.append(row);
+  });
+  return table;
+}
+
+try {
+  const response = await fetch('assets/manifest.json', { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const manifest = await response.json();
+  const problems = validateManifest(manifest);
+
+  if (problems.length) {
+    statusNode.className = 'status-block bad';
+    statusNode.textContent = `manifest non valido: ${problems.length} problemi. ${problems.join(' | ')}`;
+  } else {
+    statusNode.className = 'status-block good';
+    statusNode.textContent = `manifest valido: ${manifest.assets.length} componenti dichiarati, tutti con licenza ammessa.`;
+  }
+
+  const groups = creditsByKind(manifest);
+  ['code', 'art', 'font', 'audio', 'data'].forEach((kind) => {
+    if (!groups[kind]?.length) return;
+    const section = el('section');
+    section.append(el('h2', null, KIND_LABELS[kind] || kind));
+    section.append(renderTable(groups[kind]));
+    root.append(section);
+  });
+
+  const attributions = attributionLines(manifest);
+  if (attributions.length) {
+    const section = el('section');
+    section.append(el('h2', null, 'Attribuzioni obbligatorie'));
+    const list = el('ul', 'attributions');
+    attributions.forEach((entry) => {
+      const item = el('li');
+      item.append(el('span', null, entry.text));
+      const link = el('a', 'note', entry.license);
+      link.href = entry.licenseUrl;
+      link.rel = 'noopener';
+      link.target = '_blank';
+      item.append(link);
+      list.append(item);
+    });
+    section.append(list);
+    root.append(section);
+  }
+
+  root.append(el('p', 'note', manifest.assets.map(creditLine).join(' | ')));
+} catch (error) {
+  statusNode.className = 'status-block bad';
+  statusNode.textContent = `manifest non leggibile (${error.message}). Se stai aprendo il file con file://, servi la cartella con un server statico.`;
+}
+</script>
+</body>
+</html>

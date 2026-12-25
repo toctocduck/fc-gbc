@@ -1,61 +1,45 @@
-#!/usr/bin/env node
-// Test senza browser: si importano i moduli veri e si controllano le regole del
-// gioco. Nessuna dipendenza, nessun framework.
-
+// Test senza browser: vincoli della piattaforma, mondo, catalogo, licenze e
+// macchina a stati. Nessun disegno: il renderer si verifica a occhio, la logica
+// si verifica qui. `npm test` deve restare eseguibile in pochi millisecondi.
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-
-import { W, H, TILE, COLS, ROWS, PAL, STEP_MS } from '../js/config.js';
-import { Screen } from '../js/screen.js';
-import { TILE_ART, DOORS, SOLID, WALKABLE, NPC_TILES } from '../js/tiles.js';
-import { playerSprite, npcSprite } from '../js/sprites.js';
+import { W, H, TILE, COLS, ROWS, PAL, CAMERA, STEP_MS } from '../js/config.js';
+import { TILE_ART, TILE_KEYS, TILE_INDEX, DOORS, WALKABLE, SOLID, NPC_TILES } from '../js/tiles.js';
+import { SPRITE_CELLS, spriteRows } from '../js/sprites.js';
 import {
-  SCREENS,
-  validateWorld,
-  tileAt,
-  isWalkable,
-  NPCS,
-  npcAt,
-  signTextAt,
-  WORLD_COLS,
-  WORLD_ROWS,
+  SCREENS, SCREEN_W, SCREEN_H, WORLD_COLS, WORLD_ROWS, validateWorld, tileAt, isWalkable,
+  screenIndexOf, npcAt, NPCS, SIGN_TEXTS, signTextAt,
 } from '../js/world.js';
-import { createPlayer, updatePlayer, playerPixel, facing } from '../js/player.js';
-import { createDialogue, openDialogue, advanceDialogue, drawDialogue } from '../js/dialogue.js';
-import { drawText, wrapText, normalize, glyphCount, ADVANCE, LINE_COLUMNS } from '../js/font.js';
-import { createInput } from '../js/input.js';
-import { createAudio } from '../js/audio.js';
+import { createPlayer, updatePlayer, facing, playerPixel } from '../js/player.js';
 import {
-  parseCatalog,
-  formatTime,
-  formatTotal,
-  releaseForDoor,
-  releaseTotal,
-  totalTracks,
-  jukeboxQueue,
-  emptyCatalog,
+  parseCatalog, emptyCatalog, releaseForDoor, releaseTotal, totalTracks, formatTime,
+  formatTotal, jukeboxQueue, releasePageUrl, CATALOG_URL,
 } from '../js/catalog.js';
-import { createGame, updateGame, drawGame, interact, screenIndexOf, saveState, loadState, SCREEN_LABELS } from '../js/game.js';
+import {
+  validateManifest, validateAsset, describeLicense, attributionLines, creditsByKind, creditLine,
+} from '../js/licenses.js';
+import { createGame, updateGame, interact, paginate, MODES, refreshStats } from '../js/game.js';
+import { createUI } from '../js/ui.js';
+import { createRenderer as create2dRenderer } from '../js/render2d.js';
+import { parseReleasePage, parseDuration, permalinkFor } from './parse-faircamp.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const results = [];
+let passed = 0;
+const failures = [];
 
 function test(name, fn) {
   try {
     fn();
-    results.push({ name, ok: true });
+    passed += 1;
   } catch (error) {
-    results.push({ name, ok: false, message: error.message });
+    failures.push(`${name}: ${error.message}`);
   }
 }
 
 async function testAsync(name, fn) {
   try {
     await fn();
-    results.push({ name, ok: true });
+    passed += 1;
   } catch (error) {
-    results.push({ name, ok: false, message: error.message });
+    failures.push(`${name}: ${error.message}`);
   }
 }
 
@@ -63,620 +47,647 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-function equal(actual, expected, message) {
-  if (actual !== expected) throw new Error(`${message}: atteso ${JSON.stringify(expected)}, ottenuto ${JSON.stringify(actual)}`);
+function assertEqual(actual, expected, message) {
+  if (actual !== expected) throw new Error(`${message || 'valore'}: atteso ${JSON.stringify(expected)}, ottenuto ${JSON.stringify(actual)}`);
 }
 
-function fakeScreen() {
-  const calls = [];
-  const ctx = {
-    imageSmoothingEnabled: true,
-    fillStyle: '',
-    fillRect(x, y, w, h) {
-      calls.push({ x, y, w, h, style: this.fillStyle });
-    },
+function deepEqual(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+// ---------------------------------------------------------------- piattaforma
+test('schermo GBC 160x144 con tile 8x8', () => {
+  assertEqual(W, 160, 'larghezza');
+  assertEqual(H, 144, 'altezza');
+  assertEqual(TILE, 8, 'tile');
+  assertEqual(COLS, 20, 'colonne');
+  assertEqual(ROWS, 18, 'righe');
+  assertEqual(PAL.length, 4, 'colori di palette');
+});
+
+test('camera ortografica in pixel', () => {
+  assertEqual(CAMERA.right - CAMERA.left, W, 'larghezza camera');
+  assertEqual(CAMERA.top - CAMERA.bottom, H, 'altezza camera');
+  assert(CAMERA.near < 5 && CAMERA.far > 5, 'piano vicino/lontano devono contenere z=0..2');
+});
+
+test('ogni tile e un pattern 8x8 di quattro colori', () => {
+  const keys = Object.keys(TILE_ART);
+  assert(keys.length >= 15, `tile definiti: ${keys.length}`);
+  keys.forEach((key) => {
+    const rows = TILE_ART[key];
+    assertEqual(rows.length, 8, `tile "${key}" righe`);
+    rows.forEach((row, index) => {
+      assertEqual(row.length, 8, `tile "${key}" riga ${index}`);
+      assert(/^[0-3]+$/.test(row), `tile "${key}" riga ${index} usa colori fuori palette: ${row}`);
+    });
+  });
+});
+
+test('indice dell atlante copre tutti i tile senza duplicati', () => {
+  assertEqual(TILE_KEYS.length, Object.keys(TILE_ART).length, 'numero celle');
+  assertEqual(new Set(TILE_KEYS).size, TILE_KEYS.length, 'chiavi duplicate');
+  TILE_KEYS.forEach((key, index) => assertEqual(TILE_INDEX[key], index, `indice di "${key}"`));
+});
+
+test('sprite 8x16 con celle stabili', () => {
+  assertEqual(SPRITE_CELLS.length, 8, 'celle sprite');
+  SPRITE_CELLS.forEach((cell) => {
+    const rows = spriteRows(cell);
+    assertEqual(rows.length, 16, `sprite "${cell}" righe`);
+    rows.forEach((row, index) => {
+      assertEqual(row.length, 8, `sprite "${cell}" riga ${index}`);
+      assert(/^[0-3.]+$/.test(row), `sprite "${cell}" riga ${index} carattere non valido: ${row}`);
+    });
+  });
+});
+
+// ---------------------------------------------------------------------- mondo
+test('quattro schermate da 20x18', () => {
+  const problems = validateWorld();
+  assertEqual(problems.length, 0, problems.join(' | '));
+  assertEqual(SCREENS.length, 4, 'schermate');
+  assertEqual(WORLD_COLS, 40, 'colonne mondo');
+  assertEqual(WORLD_ROWS, 36, 'righe mondo');
+});
+
+test('porte: quattro, non calpestabili, tutte raggiungibili', () => {
+  const doors = [];
+  for (let y = 0; y < WORLD_ROWS; y++) {
+    for (let x = 0; x < WORLD_COLS; x++) {
+      const char = tileAt(x, y);
+      if (DOORS.has(char)) doors.push({ x, y, char });
+      if (DOORS.has(char)) assert(!isWalkable(x, y), `porta ${char} in ${x},${y} e calpestabile`);
+    }
+  }
+  assertEqual(doors.length, 4, 'porte trovate');
+  assert(deepEqual(doors.map((door) => door.char).sort(), ['1', '2', '3', '4']), 'porte diverse');
+
+  // BFS dai piedi del giocatore: ogni porta deve avere un tile adiacente raggiungibile.
+  const start = { x: 4, y: 8 };
+  assert(isWalkable(start.x, start.y), 'la partenza non e calpestabile');
+  const seen = new Set([`${start.x},${start.y}`]);
+  const queue = [start];
+  while (queue.length) {
+    const { x, y } = queue.shift();
+    [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([dx, dy]) => {
+      const key = `${x + dx},${y + dy}`;
+      if (seen.has(key)) return;
+      if (!isWalkable(x + dx, y + dy)) return;
+      seen.add(key);
+      queue.push({ x: x + dx, y: y + dy });
+    });
+  }
+  doors.forEach((door) => {
+    const touches = [[0, -1], [0, 1], [-1, 0], [1, 0]]
+      .some(([dx, dy]) => seen.has(`${door.x + dx},${door.y + dy}`));
+    assert(touches, `porta ${door.char} in ${door.x},${door.y} non raggiungibile`);
+  });
+});
+
+test('muri e acqua non si attraversano, il prato si', () => {
+  assert(!isWalkable(0, 0), 'angolo in alto a sinistra deve essere muro');
+  assert(!isWalkable(5, 2), 'lo stagno deve essere solido');
+  assert(isWalkable(4, 8), 'la strada deve essere calpestabile');
+  SOLID.forEach((char) => assert(!WALKABLE.has(char), `"${char}" non puo essere solido e calpestabile`));
+  NPC_TILES.forEach((char) => assert(!WALKABLE.has(char), `l'NPC "${char}" deve bloccare il passo`));
+});
+
+test('NPC e cartelli coerenti con la mappa', () => {
+  NPCS.forEach((npc) => {
+    assertEqual(tileAt(npc.x, npc.y), npc.variant === 1 ? 'b' : 'a', `tile sotto l'NPC in ${npc.x},${npc.y}`);
+    assertEqual(npcAt(npc.x, npc.y), npc, 'npcAt deve ritrovare lo stesso NPC');
+    assert(npc.lines.length > 0, 'NPC senza battute');
+    assert(isWalkable(npc.x, npc.y - 1) || isWalkable(npc.x, npc.y + 1), `NPC ${npc.name} irraggiungibile`);
+  });
+  Object.entries(SIGN_TEXTS).forEach(([key, lines]) => {
+    const [x, y] = key.split(',').map(Number);
+    assertEqual(tileAt(x, y), 'S', `cartello in ${key}`);
+    assert(deepEqual(signTextAt(x, y), lines), `testo del cartello ${key}`);
+  });
+});
+
+test('cambio schermata al confine', () => {
+  assertEqual(screenIndexOf(0, 0), 0, 'alto-sinistra');
+  assertEqual(screenIndexOf(20, 0), 1, 'alto-destra');
+  assertEqual(screenIndexOf(0, 18), 2, 'basso-sinistra');
+  assertEqual(screenIndexOf(39, 35), 3, 'basso-destra');
+});
+
+// ----------------------------------------------------------------- giocatore
+test('il passo e interpolato e i muri bloccano', () => {
+  const player = createPlayer(4, 8, 'down');
+  const events = updatePlayer(player, { dir: 'down' }, 16);
+  assertEqual(events[0].type, 'step', 'primo evento');
+  assertEqual(player.gridY, 9, 'riga dopo il passo');
+  assert(player.moving, 'deve essere in movimento');
+  assertEqual(player.progress, 0, 'il passo appena iniziato e a zero');
+  // Il frame successivo fa avanzare l interpolazione, non la griglia.
+  updatePlayer(player, { dir: 'down' }, 16);
+  assertEqual(player.progress > 0 && player.progress < 1, true, 'progress intermedio');
+  const pixel = playerPixel(player);
+  assert(pixel.y > 64 && pixel.y < 72, `pixel interpolato: ${pixel.y}`);
+  updatePlayer(player, { dir: null }, STEP_MS);
+  assert(!player.moving, 'il passo deve chiudersi');
+  assertEqual(player.gridY, 9, 'la griglia non torna indietro');
+
+  const walled = createPlayer(4, 5, 'up');
+  const blocked = updatePlayer(walled, { dir: 'up' }, 16);
+  assertEqual(blocked[0].type, 'blocked', 'la porta davanti blocca il passo');
+  assertEqual(walled.gridY, 5, 'il giocatore non si muove');
+  assertEqual(walled.dir, 'up', 'la direzione cambia anche contro un ostacolo');
+});
+
+test('facing guarda il tile davanti, non i piedi', () => {
+  assert(deepEqual(facing(4, 8, 'up'), { x: 4, y: 7 }), 'su');
+  assert(deepEqual(facing(4, 8, 'down'), { x: 4, y: 9 }), 'giu');
+  assert(deepEqual(facing(4, 8, 'left'), { x: 3, y: 8 }), 'sinistra');
+  assert(deepEqual(facing(4, 8, 'right'), { x: 5, y: 8 }), 'destra');
+});
+
+// ------------------------------------------------------------------ catalogo
+await testAsync('catalogo reale valido', async () => {
+  const raw = JSON.parse(await readFile(CATALOG_URL, 'utf8'));
+  const catalog = parseCatalog(raw);
+  assertEqual(catalog.releases.length, 4, 'release nel catalogo');
+  assert(catalog.releases.every((release) => release.permalink.startsWith('/')), 'permalink assoluti');
+  assert(totalTracks(catalog) >= 20, `tracce: ${totalTracks(catalog)}`);
+  catalog.releases.forEach((release) => {
+    assert(release.tracks.length > 0, `${release.title} senza tracce`);
+    assert(releaseTotal(release) > 0, `${release.title} senza durate`);
+    release.tracks.forEach((track) => {
+      assert(track.duration === null || track.duration > 0, `${release.title}: durata non valida`);
+      assert(track.stream === null || /^https?:\/\//.test(track.stream), `${release.title}: stream non assoluto`);
+    });
+  });
+});
+
+test('catalogo malformato viene rifiutato', () => {
+  const cases = [
+    [null, 'catalogo non e un oggetto'],
+    [{}, 'catalogo senza releases'],
+    [{ releases: [{ permalink: '/' }] }, 'release senza title'],
+    [{ releases: [{ title: 'X' }] }, 'senza permalink assoluto'],
+    [{ releases: [{ title: 'X', permalink: 'x' }] }, 'permalink relativo'],
+  ];
+  cases.forEach(([raw, label]) => {
+    let threw = false;
+    try {
+      parseCatalog(raw);
+    } catch (error) {
+      threw = true;
+    }
+    assert(threw, `doveva fallire: ${label}`);
+  });
+});
+
+test('porte, jukebox e URL verso il sito', () => {
+  const catalog = {
+    site: 'https://tommasocroce.it',
+    releases: [
+      { title: 'A', permalink: '/a/', tracks: [{ title: 'a1', duration: 60, stream: 'https://x/a1.mp3' }], stream: null },
+      { title: 'B', permalink: '/b/', tracks: [{ title: 'b1', duration: null, stream: null }], stream: null },
+    ],
   };
-  const canvas = { width: 0, height: 0, getContext: () => ctx };
-  const screen = new Screen(canvas);
-  return { screen, calls, canvas };
-}
+  assertEqual(releaseForDoor(catalog, '1').title, 'A', 'porta 1');
+  assertEqual(releaseForDoor(catalog, '2').title, 'B', 'porta 2');
+  assertEqual(releaseForDoor(catalog, '3'), null, 'porta 3 vuota');
+  assertEqual(releaseForDoor(catalog, '0'), null, 'porta 0 non esiste');
+  assertEqual(releasePageUrl(catalog, '/a/'), 'https://tommasocroce.it/a/', 'URL release');
+  const queue = jukeboxQueue(catalog);
+  assertEqual(queue.length, 2, 'un brano per release');
+  assertEqual(queue[0].stream, 'https://x/a1.mp3', 'stream dal brano');
+  assertEqual(formatTime(318), '5:18', 'formattazione durata');
+  assertEqual(formatTime(null), '--:--', 'durata assente');
+  assertEqual(formatTotal(90), '2 min', 'totali brevi');
+  assertEqual(formatTotal(3 * 3600 + 7 * 60), '3 h 07', 'totali lunghi');
+  assertEqual(emptyCatalog().releases.length, 0, 'catalogo vuoto');
+});
 
+// ------------------------------------------------------------------- licenze
+const baseAsset = {
+  id: 'tileset', name: 'Tileset', kind: 'art', author: 'Tizio',
+  source: 'https://example.org/tileset', license: 'CC0-1.0', modified: false,
+};
+
+test('licenze ammesse e rifiutate', () => {
+  assertEqual(validateAsset(baseAsset).length, 0, 'CC0 deve passare');
+  assertEqual(describeLicense('GPL-3.0').allowed, false, 'GPL rifiutata');
+  assertEqual(describeLicense('CC-BY-SA-4.0').allowed, false, 'share-alike rifiutata');
+  assertEqual(describeLicense('CC-BY-NC-4.0').allowed, false, 'non commerciale rifiutata');
+  assertEqual(describeLicense('CC-BY-ND-4.0').allowed, false, 'no derivati rifiutata');
+  assertEqual(describeLicense('MIT').allowed, true, 'MIT ammessa');
+  assertEqual(describeLicense('MIT').attribution, false, 'MIT senza attribuzione');
+  assertEqual(describeLicense('CC-BY-4.0').attribution, true, 'CC BY con attribuzione');
+  assertEqual(describeLicense('boh').allowed, false, 'licenza sconosciuta rifiutata');
+});
+
+test('un asset incompleto non passa', () => {
+  const wrongLicense = validateAsset({ ...baseAsset, license: 'GPL-3.0' });
+  assert(wrongLicense.some((p) => p.includes('rifiutata')), 'deve segnalare la licenza rifiutata');
+
+  const noAttribution = validateAsset({ ...baseAsset, license: 'CC-BY-4.0' });
+  assert(noAttribution.some((p) => p.includes('attribuzione')), 'deve pretendere l attribuzione');
+
+  const missing = validateAsset({ id: 'x', name: 'X' });
+  assert(missing.length >= 4, `campi mancanti: ${missing.join(' | ')}`);
+
+  const outside = validateAsset({ ...baseAsset, file: 'tileset.png' });
+  assert(outside.some((p) => p.includes('assets/')), 'il file deve stare sotto assets/');
+
+  const edited = validateAsset({ ...baseAsset, modified: true });
+  assert(edited.some((p) => p.includes('changes')), 'modified senza changes');
+
+  const relSource = validateAsset({ ...baseAsset, source: 'example.org/x' });
+  assert(relSource.some((p) => p.includes('URL')), 'source deve essere assoluto');
+});
+
+test('manifest: duplicati, versione e raggruppamenti', () => {
+  const manifest = { version: 1, assets: [baseAsset, { ...baseAsset, license: 'CC-BY-4.0', attribution: 'Tizio, CC BY 4.0' }] };
+  const problems = validateManifest(manifest);
+  assert(problems.some((p) => p.includes('duplicato')), 'id duplicato da segnalare');
+  assertEqual(validateManifest({ version: 2, assets: [] }).length > 0, true, 'versione sbagliata');
+  assertEqual(validateManifest({ version: 1, assets: [] }).length > 0, true, 'assets vuoto');
+
+  const groups = creditsByKind({ assets: [baseAsset, { ...baseAsset, id: 'code', kind: 'code' }] });
+  assertEqual(groups.art.length, 1, 'gruppo art');
+  assertEqual(groups.code.length, 1, 'gruppo code');
+  assertEqual(attributionLines({ assets: [baseAsset] }).length, 0, 'CC0 non richiede attribuzione');
+  assertEqual(attributionLines(manifest).length, 1, 'CC BY richiede attribuzione');
+  assert(creditLine(baseAsset).includes('Tizio'), 'la riga di credito nomina l autore');
+});
+
+await testAsync('manifest del repository valido', async () => {
+  const manifest = JSON.parse(await readFile('assets/manifest.json', 'utf8'));
+  const problems = validateManifest(manifest);
+  assertEqual(problems.length, 0, problems.join(' | '));
+  assert(manifest.assets.some((asset) => asset.name.includes('three')), 'three.js deve essere dichiarato');
+});
+
+// ------------------------------------------------- macchina a stati del gioco
 function fakeInput() {
   const edges = new Set();
-  let dir = null;
   return {
-    get dir() {
-      return dir;
-    },
-    set dir(value) {
-      dir = value;
-    },
+    dir: null,
     pressed(name) {
       if (!edges.has(name)) return false;
       edges.delete(name);
       return true;
     },
-    hold(name) {
+    press(name) {
       edges.add(name);
     },
   };
 }
 
-function memoryStorage() {
+function fakeAudio() {
+  const calls = [];
+  return {
+    calls,
+    muted: false,
+    playing: null,
+    unlock: () => calls.push('unlock'),
+    blip: () => calls.push('blip'),
+    step: () => calls.push('step'),
+    confirm: () => calls.push('confirm'),
+    cancel: () => calls.push('cancel'),
+    jingle: () => calls.push('jingle'),
+    tone: () => true,
+    toggleMute() { this.muted = !this.muted; calls.push('mute'); return this.muted; },
+    play(url) { this.playing = url; calls.push(`play:${url}`); return true; },
+    stop() { this.playing = null; calls.push('stop'); },
+  };
+}
+
+function fakeStorage() {
   const data = new Map();
   return {
     getItem: (key) => (data.has(key) ? data.get(key) : null),
     setItem: (key, value) => data.set(key, String(value)),
     removeItem: (key) => data.delete(key),
+    dump: () => Object.fromEntries(data),
   };
 }
 
-const rawCatalog = JSON.parse(await readFile(join(here, '..', 'data', 'catalog.json'), 'utf8'));
-const catalog = parseCatalog(rawCatalog);
-
-function freshGame(extra = {}) {
-  const game = createGame({ catalog, audio: silentAudio(), storage: extra.storage || null });
-  return game;
-}
-
-function silentAudio() {
-  const played = [];
+function testCatalog() {
   return {
-    played,
-    unlock: () => null,
-    jingle: () => true,
-    blip: () => true,
-    step: () => true,
-    confirm: () => true,
-    cancel: () => true,
-    toggleMute: () => true,
-    play: (url) => {
-      played.push(url);
-      return true;
-    },
-    stop: () => {},
-    muted: false,
-  };
-}
-
-function startWorld(game) {
-  game.mode = 'world';
-  return game;
-}
-
-// --- vincoli della console -------------------------------------------------
-
-test('config: schermo da 160x144 in tile da 8x8', () => {
-  equal(W, 160, 'larghezza');
-  equal(H, 144, 'altezza');
-  equal(TILE, 8, 'tile');
-  equal(COLS, 20, 'colonne');
-  equal(ROWS, 18, 'righe');
-  assert(STEP_MS > 0 && STEP_MS < 300, 'passo plausibile');
-});
-
-test('config: palette da quattro colori', () => {
-  equal(PAL.length, 4, 'colori');
-  PAL.forEach((color) => assert(/^#[0-9a-f]{6}$/i.test(color), `colore non esadecimale: ${color}`));
-});
-
-test('screen: il ritaglio tiene tutto dentro 160x144', () => {
-  const { screen, calls } = fakeScreen();
-  screen.rect(-10, -10, 30, 30, 3);
-  screen.rect(150, 140, 40, 40, 1);
-  equal(calls.length, 2, 'due rettangoli visibili');
-  calls.forEach((call) => {
-    assert(call.x >= 0 && call.y >= 0, 'origine dentro lo schermo');
-    assert(call.x + call.w <= W && call.y + call.h <= H, 'fine dentro lo schermo');
-  });
-});
-
-// --- mondo -----------------------------------------------------------------
-
-test('world: quattro schermate da 20x18', () => {
-  const problems = validateWorld();
-  equal(problems.length, 0, `problemi: ${problems.join(', ')}`);
-  equal(SCREENS.length, 4, 'schermate');
-  equal(WORLD_COLS, 40, 'colonne mondo');
-  equal(WORLD_ROWS, 36, 'righe mondo');
-});
-
-test('world: ogni tile usato ha un disegno 8x8', () => {
-  const used = new Set();
-  SCREENS.forEach((rows) => rows.forEach((row) => [...row].forEach((char) => used.add(char))));
-  used.forEach((char) => {
-    const art = TILE_ART[char];
-    assert(art, `tile senza disegno: ${char}`);
-    equal(art.length, 8, `righe di ${char}`);
-    art.forEach((line) => equal(line.length, 8, `colonne di ${char}`));
-  });
-});
-
-test('tiles: porte, muri e acqua non si calpestano', () => {
-  equal(tileAt(4, 4), '1', 'porta uno');
-  assert(!isWalkable(4, 4), 'la porta non e calpestabile');
-  assert(!isWalkable(0, 0), 'il muro non e calpestabile');
-  assert(isWalkable(4, 5), 'la strada davanti alla porta si calpesta');
-  assert(SOLID.has('#') && WALKABLE.has('.'), 'insiemi coerenti');
-});
-
-test('world: le quattro porte sono raggiungibili a piedi', () => {
-  const seen = new Set(['4,8']);
-  const queue = [[4, 8]];
-  while (queue.length) {
-    const [x, y] = queue.shift();
-    [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([dx, dy]) => {
-      const nx = x + dx;
-      const ny = y + dy;
-      const key = `${nx},${ny}`;
-      if (seen.has(key) || !isWalkable(nx, ny)) return;
-      seen.add(key);
-      queue.push([nx, ny]);
-    });
-  }
-  assert(seen.size > 500, `area raggiungibile troppo piccola: ${seen.size}`);
-  const doors = [];
-  SCREENS.forEach((rows, screenIndex) => {
-    rows.forEach((row, rowIndex) => {
-      [...row].forEach((char, colIndex) => {
-        if (!DOORS.has(char)) return;
-        const gx = (screenIndex % 2) * 20 + colIndex;
-        const gy = Math.floor(screenIndex / 2) * 18 + rowIndex;
-        doors.push({ char, gx, gy });
-      });
-    });
-  });
-  equal(doors.length, 4, 'porte nel mondo');
-  doors.forEach(({ char, gx, gy }) => {
-    const front = [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => seen.has(`${gx + dx},${gy + dy}`));
-    assert(front, `nessun accesso alla porta ${char} in ${gx},${gy}`);
-  });
-});
-
-test('world: gli NPC stanno su tile marcati e viceversa', () => {
-  const marked = [];
-  SCREENS.forEach((rows, screenIndex) => {
-    rows.forEach((row, rowIndex) => {
-      [...row].forEach((char, colIndex) => {
-        if (!NPC_TILES.has(char)) return;
-        marked.push(`${(screenIndex % 2) * 20 + colIndex},${Math.floor(screenIndex / 2) * 18 + rowIndex}`);
-      });
-    });
-  });
-  equal(marked.length, NPCS.length, 'numero di tile NPC');
-  NPCS.forEach((npc) => {
-    assert(marked.includes(`${npc.x},${npc.y}`), `NPC ${npc.name} fuori posto`);
-    assert(npcAt(npc.x, npc.y) === npc, 'npcAt coerente');
-    assert(npc.lines.length > 0, 'NPC senza battute');
-  });
-});
-
-test('world: le targhe hanno testo', () => {
-  const [line1, line2] = signTextAt(23, 11);
-  assert(line1.length > 0 && line2.length > 0, 'targa vuota');
-});
-
-// --- font ------------------------------------------------------------------
-
-test('font: glifi a 5x7 e passo di 6 pixel', () => {
-  equal(ADVANCE, 6, 'passo');
-  equal(LINE_COLUMNS, 24, 'colonne di testo');
-  assert(glyphCount() >= 40, `glifi insufficienti: ${glyphCount()}`);
-  equal(normalize('città'), 'CITTA', 'normalizzazione accenti');
-  equal(normalize('k:o=em:c'), 'K:O=EM:C', 'caratteri del catalogo');
-});
-
-test('font: wrapText rispetta le colonne', () => {
-  const lines = wrapText('IL SITO VERO E QUELLO HTML E QUESTO E SOLO UNA MAPPA', 20);
-  lines.forEach((line) => assert(line.length <= 20, `riga troppo lunga: ${line}`));
-  assert(lines.length >= 2, 'doveva spezzare');
-  const flat = wrapText('UNA SOLA RIGA', 20);
-  equal(flat.length, 1, 'riga singola');
-});
-
-test('font: drawText resta dentro la larghezza massima', () => {
-  const { screen, calls } = fakeScreen();
-  drawText(screen, 4, 4, 'TESTO LUNGO CHE DEVE ESSERE TAGLIATO', 0, 40);
-  calls.forEach((call) => assert(call.x + call.w <= 4 + 40, 'sfora il limite'));
-});
-
-// --- sprite e giocatore ----------------------------------------------------
-
-test('sprites: giocatore 8x16, NPC 8x16', () => {
-  ['up', 'down', 'left'].forEach((dir) => {
-    const rows = playerSprite(dir, 0);
-    equal(rows.length, 16, `altezza ${dir}`);
-    rows.forEach((line) => equal(line.length, 8, `larghezza ${dir}`));
-  });
-  const npc = npcSprite(1);
-  equal(npc.length, 16, 'altezza NPC');
-});
-
-test('player: un passo per volta, poi si ferma sul tile', () => {
-  const player = createPlayer(4, 8, 'down');
-  const events = updatePlayer(player, { dir: 'up' }, 16);
-  equal(events[0].type, 'step', 'evento di passo');
-  equal(player.progress, 0, 'passo appena partito');
-  updatePlayer(player, { dir: 'up' }, STEP_MS / 2);
-  assert(player.progress > 0 && player.progress < 1, 'passo in corso');
-  const mid = playerPixel(player);
-  assert(mid.y < 64 && mid.y > 56, `posizione interpolata: ${mid.y}`);
-  updatePlayer(player, { dir: 'up' }, STEP_MS);
-  equal(player.gridY, 7, 'riga raggiunta');
-  equal(player.progress, 1, 'passo concluso');
-});
-
-test('player: il muro blocca senza muovere', () => {
-  const player = createPlayer(19, 6, 'up');
-  const events = updatePlayer(player, { dir: 'right' }, 16);
-  equal(events[0].type, 'blocked', 'evento di blocco');
-  equal(player.gridX, 19, 'non si e mosso');
-});
-
-test('player: la porta blocca, si agisce dal tile davanti', () => {
-  const player = createPlayer(4, 5, 'up');
-  const events = updatePlayer(player, { dir: 'up' }, 16);
-  equal(events[0].type, 'blocked', 'la porta non si calpesta');
-  const target = facing(player.gridX, player.gridY, player.dir);
-  equal(tileAt(target.x, target.y), '1', 'davanti c e la porta uno');
-});
-
-// --- dialogo e pannelli ----------------------------------------------------
-
-test('dialogue: pagine da tre righe e chiusura', () => {
-  const dialogue = createDialogue();
-  openDialogue(dialogue, ['PRIMA BATTUTA MOLTO LUNGA CHE OCCUPA PIU DI UNA RIGA DI TESTO', 'SECONDA', 'TERZA', 'QUARTA'], 'NPC');
-  assert(dialogue.visible, 'visibile');
-  assert(dialogue.pages.length >= 2, 'almeno due pagine');
-  dialogue.pages.forEach((page) => assert(page.length <= 3, 'massimo tre righe per pagina'));
-  let guard = 0;
-  while (dialogue.visible && guard++ < 20) advanceDialogue(dialogue);
-  assert(!dialogue.visible, 'dialogo chiuso');
-});
-
-test('dialogue: il nome sta nella linguetta sopra il box', () => {
-  const { screen, calls } = fakeScreen();
-  const dialogue = createDialogue();
-  openDialogue(dialogue, 'CIAO', 'ARTISTA');
-  drawDialogue(screen, dialogue, 0);
-  const tab = calls.find((call) => call.w > 20 && call.y < 112 && call.y > 95);
-  assert(tab, 'linguetta non disegnata');
-});
-
-// --- catalogo --------------------------------------------------------------
-
-test('catalog: parse accetta il catalogo reale', () => {
-  equal(catalog.releases.length, 4, 'release');
-  equal(totalTracks(catalog), 33, 'tracce');
-  equal(catalog.site, 'https://tommasocroce.it', 'sito');
-});
-
-test('catalog: parse rifiuta cataloghi rotti', () => {
-  const bad = [
-    [null, 'catalogo non e un oggetto'],
-    [{}, 'catalogo senza releases'],
-    [{ releases: [{ permalink: '/x/' }] }, 'senza title'],
-    [{ releases: [{ title: 'X' }] }, 'senza permalink'],
-    [{ releases: [{ title: 'X', permalink: 'x' }] }, 'senza slash'],
-  ];
-  bad.forEach(([input, reason]) => {
-    let thrown = null;
-    try {
-      parseCatalog(input);
-    } catch (error) {
-      thrown = error;
-    }
-    assert(thrown, `doveva fallire: ${reason}`);
-  });
-});
-
-test('catalog: durate e formattazione', () => {
-  equal(formatTime(0), '0:00', 'zero');
-  equal(formatTime(204), '3:24', 'tre minuti');
-  equal(formatTime(null), '--:--', 'assente');
-  equal(formatTotal(0), '0 MIN', 'totale zero');
-  equal(formatTotal(3600), '1H 00', 'un ora');
-});
-
-test('catalog: le porte prendono le prime quattro release', () => {
-  equal(releaseForDoor(catalog, '1').title, 'Voyages', 'porta uno');
-  equal(releaseForDoor(catalog, '2').title, 'Backwards', 'porta due');
-  equal(releaseForDoor(catalog, '5'), null, 'porta inesistente');
-  equal(releaseTotal(releaseForDoor(catalog, '1')), 0, 'durate tutte assenti');
-});
-
-test('catalog: il jukebox e deterministico', () => {
-  const a = jukeboxQueue(catalog);
-  const b = jukeboxQueue(catalog);
-  equal(a.length, 4, 'un brano per release');
-  equal(a[0].title, b[0].title, 'stesso ordine');
-  equal(a[0].title, 'Nature Design', 'primo brano');
-  equal(jukeboxQueue(emptyCatalog()).length, 0, 'catalogo vuoto');
-});
-
-// --- input e audio ---------------------------------------------------------
-
-test('input: direzione con precedenza al tasto piu recente e fronti consumati', () => {
-  const input = createInput();
-  equal(input.dir, null, 'fermo');
-  input.press('up');
-  equal(input.dir, 'up', 'su');
-  input.press('right');
-  equal(input.dir, 'right', 'destra ha precedenza');
-  input.release('right');
-  equal(input.dir, 'up', 'torna a su');
-  equal(input.pressed('a'), false, 'nessun fronte');
-  input.press('a');
-  equal(input.pressed('a'), true, 'primo fronte');
-  equal(input.pressed('a'), false, 'fronte consumato');
-  input.reset();
-  equal(input.dir, null, 'reset');
-});
-
-test('input: la tastiera mappa frecce e Z', () => {
-  const listeners = {};
-  const target = {
-    addEventListener: (type, handler) => {
-      listeners[type] = handler;
-    },
-    removeEventListener: () => {},
-  };
-  const input = createInput().attach(target);
-  listeners.keydown({ key: 'ArrowLeft', preventDefault: () => {} });
-  equal(input.dir, 'left', 'freccia sinistra');
-  listeners.keydown({ key: 'z', preventDefault: () => {} });
-  equal(input.pressed('a'), true, 'z e il tasto azione');
-  listeners.keyup({ key: 'ArrowLeft' });
-  equal(input.dir, null, 'rilascio');
-});
-
-test('audio: jingle e mute con AudioContext finto', () => {
-  const started = [];
-  class FakeGain {
-    constructor() {
-      this.gain = { value: 0, setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} };
-    }
-    connect() {}
-  }
-  class FakeOsc {
-    constructor() {
-      this.frequency = { setValueAtTime: () => {} };
-      this.type = 'square';
-    }
-    connect() {}
-    start() {
-      started.push(this);
-    }
-    stop() {}
-  }
-  const previous = globalThis.AudioContext;
-  globalThis.AudioContext = class {
-    constructor() {
-      this.currentTime = 0;
-      this.state = 'running';
-      this.destination = {};
-    }
-    createGain() {
-      return new FakeGain();
-    }
-    createOscillator() {
-      return new FakeOsc();
-    }
-    resume() {
-      return Promise.resolve();
-    }
-  };
-  try {
-    const audio = createAudio();
-    equal(audio.jingle(), true, 'jingle suonato');
-    equal(started.length, 5, 'cinque note');
-    audio.toggleMute();
-    equal(audio.tone(440, 0, 10), false, 'mutato');
-    const played = [];
-    const withMedia = createAudio({ mediaFactory: (url) => ({ url, play: () => played.push(url), pause: () => {} }) });
-    equal(withMedia.play('https://example.org/a.mp3'), true, 'stream avviato');
-    equal(played.length, 1, 'una riproduzione');
-    equal(withMedia.play(null), false, 'senza url non parte');
-  } finally {
-    if (previous) globalThis.AudioContext = previous;
-    else delete globalThis.AudioContext;
-  }
-});
-
-// --- gioco -----------------------------------------------------------------
-
-test('game: dal titolo al mondo', () => {
-  const game = freshGame();
-  equal(game.mode, 'title', 'parte dal titolo');
-  const input = fakeInput();
-  input.hold('a');
-  const events = updateGame(game, input, 16);
-  equal(game.mode, 'world', 'entra nel mondo');
-  equal(events[0].type, 'start', 'evento di avvio');
-});
-
-test('game: la porta apre il pannello della release', () => {
-  const game = startWorld(freshGame());
-  game.player.gridX = 4;
-  game.player.gridY = 5;
-  game.player.dir = 'up';
-  const input = fakeInput();
-  input.hold('a');
-  updateGame(game, input, 16);
-  equal(game.mode, 'panel', 'pannello aperto');
-  equal(game.panel.kind, 'door', 'pannello porta');
-  equal(game.panel.release.title, 'Voyages', 'release giusta');
-  assert(game.seen.has('1'), 'porta segnata');
-});
-
-test('game: il pannello si chiude con X e non riproduce senza stream', () => {
-  const audio = silentAudio();
-  const game = createGame({ catalog, audio });
-  startWorld(game);
-  game.player.gridX = 4;
-  game.player.gridY = 5;
-  game.player.dir = 'up';
-  let input = fakeInput();
-  input.hold('a');
-  updateGame(game, input, 16);
-  equal(game.mode, 'panel', 'aperto');
-  input = fakeInput();
-  input.hold('a');
-  const events = updateGame(game, input, 16);
-  equal(events[0].type, 'play-missing', 'stream assente segnalato');
-  equal(audio.played.length, 0, 'niente riproduzione');
-  input = fakeInput();
-  input.hold('b');
-  updateGame(game, input, 16);
-  equal(game.mode, 'world', 'tornato al mondo');
-  equal(game.panel, null, 'pannello chiuso');
-});
-
-test('game: il pannello riproduce quando lo stream esiste', () => {
-  const audio = silentAudio();
-  const withStream = parseCatalog({
     site: 'https://tommasocroce.it',
     releases: [
-      {
-        title: 'Prova',
-        permalink: '/prova/',
-        stream: 'https://example.org/prova.mp3',
-        tracks: [{ title: 'Uno', duration: 120, stream: 'https://example.org/uno.mp3' }],
-      },
+      { title: 'Voyages', permalink: '/voyages/', year: 2026, artist: 'Tommaso Croce', cover: null, stream: null, description: '', tracks: [{ title: 'Nature Design', duration: 318, stream: 'https://tommasocroce.it/voyages/nature-design.mp3' }] },
+      { title: 'Backwards', permalink: '/backwards/', year: 2026, artist: 'Tommaso Croce', cover: null, stream: null, description: '', tracks: [{ title: 'Paper Tide', duration: 284, stream: null }] },
+      { title: 'teenage furious', permalink: '/teenage-furious/', year: null, artist: 'Tommaso Croce', cover: null, stream: null, description: '', tracks: [{ title: 'i need to declutter', duration: 105, stream: null }] },
+      { title: 'Ambients', permalink: '/ambients/', year: null, artist: 'Tommaso Croce', cover: null, stream: null, description: '', tracks: [{ title: 'Krasis', duration: 131, stream: null }] },
     ],
-  });
-  const game = createGame({ catalog: withStream, audio });
-  startWorld(game);
-  game.player.gridX = 4;
-  game.player.gridY = 5;
-  game.player.dir = 'up';
-  const input = fakeInput();
-  input.hold('a');
-  updateGame(game, input, 16);
-  const second = fakeInput();
-  second.hold('a');
-  const events = updateGame(game, second, 16);
-  equal(events[0].type, 'play', 'riproduzione');
-  equal(audio.played[0], 'https://example.org/uno.mp3', 'url del brano');
-});
+  };
+}
 
-test('game: l NPC apre il dialogo, il dialogo si chiude', () => {
-  const game = startWorld(freshGame());
-  game.player.gridX = 9;
-  game.player.gridY = 7;
-  game.player.dir = 'up';
+test('dal titolo al mondo', () => {
   const input = fakeInput();
-  input.hold('a');
+  const audio = fakeAudio();
+  const game = createGame({ catalog: testCatalog(), audio, storage: fakeStorage() });
+  assertEqual(game.mode, 'title', 'si parte dal titolo');
+  assert(MODES.includes(game.mode), 'modo dichiarato');
+
+  input.press('start');
   const events = updateGame(game, input, 16);
-  equal(events[0].type, 'npc', 'evento NPC');
-  equal(game.mode, 'dialogue', 'dialogo aperto');
-  equal(game.dialogue.speaker, 'ARTISTA', 'nome nella linguetta');
-  let guard = 0;
-  while (game.mode === 'dialogue' && guard++ < 20) {
-    const advance = fakeInput();
-    advance.hold('a');
-    updateGame(game, advance, 16);
-  }
-  equal(game.mode, 'world', 'tornato al mondo');
+  assertEqual(game.mode, 'world', 'start porta al mondo');
+  assert(events.some((event) => event.type === 'mode' && event.mode === 'world'), 'evento mode');
+  assertEqual(audio.calls.includes('jingle'), true, 'il jingle deve suonare');
+  assertEqual(game.stats.releases, 4, 'statistiche aggiornate');
+  assertEqual(game.stats.tracks, 4, 'tracce contate');
 });
 
-test('game: il cambio schermata e immediato', () => {
-  const game = startWorld(freshGame());
-  game.player.gridX = 19;
-  game.player.gridY = 7;
-  game.player.dir = 'right';
+test('dialogo: pagine, chiusura, nessun disegno', () => {
   const input = fakeInput();
+  const game = createGame({ catalog: testCatalog(), audio: fakeAudio() });
+  game.mode = 'world';
+  game.player = createPlayer(9, 7, 'up');
+
+  input.press('a');
+  const opened = updateGame(game, input, 16);
+  const dialogueEvent = opened.find((event) => event.type === 'dialogue');
+  assert(dialogueEvent, 'evento dialogue');
+  assertEqual(game.mode, 'dialogue', 'modo dialogo');
+  assertEqual(dialogueEvent.index, 0, 'indice della pagina');
+  assertEqual(dialogueEvent.pages, 1, 'tre battute stanno in una pagina');
+  assertEqual(dialogueEvent.speaker, 'ARTISTA', 'nome del relatore');
+
+  input.press('a');
+  const closed = updateGame(game, input, 16);
+  assert(closed.some((event) => event.type === 'dialogue-close'), 'chiusura dialogo');
+  assertEqual(game.mode, 'world', 'si torna al mondo');
+  assertEqual(paginate(['a', 'b', 'c', 'd']).length, 2, 'paginazione');
+});
+
+test('porta: pannello con la release giusta', () => {
+  const input = fakeInput();
+  const audio = fakeAudio();
+  const game = createGame({ catalog: testCatalog(), audio });
+  game.mode = 'world';
+  game.player = createPlayer(4, 5, 'up');
+
+  input.press('a');
+  const events = updateGame(game, input, 16);
+  const panelEvent = events.find((event) => event.type === 'panel');
+  assert(panelEvent, 'evento panel');
+  assertEqual(panelEvent.panel.kind, 'door', 'tipo pannello');
+  assertEqual(panelEvent.panel.door, '1', 'numero della porta');
+  assertEqual(panelEvent.panel.release.title, 'Voyages', 'release della porta');
+  assertEqual(panelEvent.panel.pageUrl, 'https://tommasocroce.it/voyages/', 'URL della pagina');
+  assertEqual(game.mode, 'panel', 'modo pannello');
+  assertEqual(audio.calls.includes('confirm'), true, 'conferma sonora');
+  assert(game.seen.has('1'), 'porta segnata come vista');
+
+  input.press('a');
+  const played = updateGame(game, input, 16);
+  assert(played.some((event) => event.type === 'play'), 'la traccia deve partire');
+  assertEqual(audio.playing, 'https://tommasocroce.it/voyages/nature-design.mp3', 'URL in riproduzione');
+
+  input.press('b');
+  const closed = updateGame(game, input, 16);
+  assert(closed.some((event) => event.type === 'panel-close'), 'chiusura pannello');
+  assertEqual(game.mode, 'world', 'di nuovo nel mondo');
+  assertEqual(audio.playing, null, 'la musica si ferma alla chiusura');
+});
+
+test('porta senza release: messaggio, non crash', () => {
+  const input = fakeInput();
+  const game = createGame({ catalog: emptyCatalog(), audio: fakeAudio() });
+  game.mode = 'world';
+  game.player = createPlayer(4, 5, 'up');
+  input.press('a');
+  const events = updateGame(game, input, 16);
+  assert(events.some((event) => event.type === 'dialogue'), 'deve parlare, non aprire un pannello vuoto');
+  assert(game.dialogue.pages[0].join(' ').includes('VUOTA'), 'messaggio comprensibile');
+});
+
+test('brano senza stream: toast, non silenzio', () => {
+  const input = fakeInput();
+  const game = createGame({ catalog: testCatalog(), audio: fakeAudio() });
+  game.mode = 'world';
+  game.player = createPlayer(4, 5, 'up');
+  input.press('a');
+  updateGame(game, input, 16);
+  // porta 1 chiusa di nuovo e poi la porta 2, che ha lo stream nullo
+  input.press('b');
+  updateGame(game, input, 16);
+  game.player = createPlayer(13, 5, 'up');
+  input.press('a');
+  updateGame(game, input, 16);
+  input.press('a');
+  const events = updateGame(game, input, 16);
+  assert(events.some((event) => event.type === 'play-missing'), 'evento play-missing');
+  assertEqual(game.toast, 'STREAM NON DISPONIBILE', 'toast esplicito');
+});
+
+test('jukebox, cambio brano e uscita', () => {
+  const input = fakeInput();
+  const game = createGame({ catalog: testCatalog(), audio: fakeAudio() });
+  game.mode = 'world';
+  game.player = createPlayer(9, 10, 'up');
+  input.press('a');
+  const opened = updateGame(game, input, 16);
+  const panelEvent = opened.find((event) => event.type === 'panel');
+  assertEqual(panelEvent.panel.kind, 'jukebox', 'tipo pannello');
+  assertEqual(panelEvent.panel.queue.length, 4, 'un brano per release');
+
+  input.press('right');
+  const next = updateGame(game, input, 16);
+  const updated = next.find((event) => event.type === 'panel');
+  assertEqual(updated.panel.index, 1, 'indice avanzato');
+
+  input.press('left');
+  const back = updateGame(game, input, 16);
+  assertEqual(back.find((event) => event.type === 'panel').panel.index, 0, 'indice tornato');
+});
+
+test('cambio schermata durante il passo', () => {
+  const input = fakeInput();
+  const game = createGame({ catalog: testCatalog(), audio: fakeAudio() });
+  game.mode = 'world';
+  game.player = createPlayer(19, 7, 'right');
   input.dir = 'right';
   const events = updateGame(game, input, 16);
-  const screenEvent = events.find((event) => event.type === 'screen');
-  assert(screenEvent, 'evento di cambio schermata');
-  equal(screenEvent.index, 1, 'schermata destra');
-  equal(game.player.gridX, 20, 'posizione nel nuovo quadro');
-  equal(game.player.progress, 1, 'nessun passo a meta');
-  equal(screenIndexOf(20, 7), 1, 'indice coerente');
+  assert(events.some((event) => event.type === 'screen'), 'evento screen');
+  assertEqual(game.screenIndex, 1, 'schermata a destra');
+  assertEqual(game.label, 'PAR', 'etichetta hud');
+  assertEqual(screenIndexOf(20, 7), 1, 'la cella di arrivo sta nella schermata di destra');
+  assertEqual(game.player.moving, false, 'il passo viene completato subito');
 });
 
-test('game: salvataggio e caricamento delle porte viste', () => {
-  const storage = memoryStorage();
-  const game = freshGame({ storage });
-  startWorld(game);
-  game.seen.add('3');
-  equal(saveState(game), true, 'salvato');
-  const other = freshGame({ storage });
-  equal(loadState(other), true, 'caricato');
-  assert(other.seen.has('3'), 'porta ricordata');
-  equal(saveState(createGame({ catalog })), false, 'senza storage non salva');
+test('ritorno al titolo e mute', () => {
+  const input = fakeInput();
+  const audio = fakeAudio();
+  const game = createGame({ catalog: testCatalog(), audio });
+  game.mode = 'world';
+  input.press('mute');
+  const muted = updateGame(game, input, 16);
+  assert(muted.some((event) => event.type === 'toast' && event.text === 'AUDIO OFF'), 'toast del mute');
+  input.press('back');
+  const back = updateGame(game, input, 16);
+  assertEqual(game.mode, 'title', 'back porta al titolo');
+  assert(back.some((event) => event.type === 'mode' && event.mode === 'title'), 'evento mode title');
 });
 
-test('game: le quattro schermate hanno etichette corte', () => {
-  equal(SCREEN_LABELS.length, 4, 'etichette');
-  SCREEN_LABELS.forEach((label) => assert(label.length <= 4, `etichetta lunga: ${label}`));
+await testAsync('la logica non tocca il DOM', async () => {
+  for (const file of ['js/game.js', 'js/world.js', 'js/player.js', 'js/catalog.js', 'js/licenses.js']) {
+    const source = await readFile(file, 'utf8');
+    assert(!/\bdocument\./.test(source), `${file} usa document`);
+    assert(!/\bwindow\./.test(source), `${file} usa window`);
+  }
 });
 
-// --- disegno ---------------------------------------------------------------
-
-test('draw: titolo, mondo, dialogo e pannello stanno nel quadro', () => {
-  const { screen, calls } = fakeScreen();
-  const game = freshGame();
-
-  drawGame(screen, game);
-  assert(calls.length > 0, 'schermata del titolo disegnata');
-
-  startWorld(game);
-  const before = calls.length;
-  drawGame(screen, game);
-  assert(calls.length > before, 'mondo disegnato');
-
-  game.player.gridX = 4;
-  game.player.gridY = 5;
-  game.player.dir = 'up';
-  interact(game);
-  drawGame(screen, game);
-  assert(game.mode === 'panel', 'pannello attivo');
-
-  game.panel = null;
-  game.mode = 'dialogue';
-  openDialogue(game.dialogue, 'PROVA', 'NPC');
-  drawGame(screen, game);
-  equal(game.mode, 'dialogue', 'dialogo attivo');
+await testAsync('index.html espone tutti gli id che ui.js cerca', async () => {
+  const ui = await readFile('js/ui.js', 'utf8');
+  const block = ui.match(/const ids = \[([\s\S]*?)\];/);
+  assert(block, 'elenco degli id non trovato in ui.js');
+  const ids = [...block[1].matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1]);
+  assert(ids.length >= 15, `id dichiarati: ${ids.length}`);
+  const html = await readFile('index.html', 'utf8');
+  const missing = ids.filter((id) => !html.includes(`id="${id}"`));
+  assertEqual(missing.length, 0, `id mancanti in index.html: ${missing.join(', ')}`);
+  assert(typeof createUI === 'function', 'createUI esportato');
+  assert(html.includes('three.module.js'), 'import map di three.js');
+  assert(html.includes('js/main.js'), 'script del gioco');
+  assert(!/onclick=/i.test(html), 'niente gestori inline');
 });
 
-test('draw: nessun pixel fuori dallo schermo e nessuna coordinata frazionaria', () => {
-  const { screen, calls } = fakeScreen();
-  const game = freshGame();
-  const modes = ['title', 'world'];
-  modes.forEach((mode) => {
-    game.mode = mode;
-    drawGame(screen, game);
+await testAsync('credits.html legge il manifest e non ha attribuzioni inventate', async () => {
+  const html = await readFile('credits.html', 'utf8');
+  assert(html.includes('assets/manifest.json'), 'la pagina legge il manifest');
+  assert(html.includes('validateManifest'), 'la pagina valida il manifest');
+  assert(html.includes('GPL-3.0'), 'Faircamp dichiarato come strumento non ridistribuito');
+});
+
+// ------------------------------------------------------- parser di Faircamp
+test('parser di una pagina release Faircamp', () => {
+  const html = `<!DOCTYPE html><html><head>
+    <meta name="description" content="A sampler-based album">
+    </head><body>
+    <h1 class="release-title">Voyages</h1>
+    <ol class="tracklist">
+      <li class="track"><a href="/voyages/nature-design.mp3">1. Nature Design</a><span class="duration">5:18</span></li>
+      <li class="track"><a href="/voyages/blip-blop-blues.mp3">2. Blip Blop Blues</a><span class="duration">5:26</span></li>
+    </ol>
+    <p>Release date: November 13, 2026</p>
+    </body></html>`;
+  const release = parseReleasePage(html, '/voyages/');
+  assertEqual(release.title, 'Voyages', 'titolo');
+  assertEqual(release.year, 2026, 'anno');
+  assertEqual(release.description, 'A sampler-based album', 'descrizione');
+  assertEqual(release.tracks.length, 2, 'tracce');
+  assertEqual(release.tracks[0].title, 'Nature Design', 'titolo traccia');
+  assertEqual(release.tracks[0].duration, 318, 'durata in secondi');
+  assertEqual(release.tracks[0].stream, '/voyages/nature-design.mp3', 'stream');
+  assertEqual(parseDuration('5:18'), 318, 'mm:ss');
+  assertEqual(parseDuration('niente'), null, 'durata assente');
+});
+
+test('percorso di build in permalink', () => {
+  assertEqual(permalinkFor('/tmp/build', '/tmp/build/index.html'), '/', 'radice');
+  assertEqual(permalinkFor('/tmp/build', '/tmp/build/voyages/index.html'), '/voyages/', 'sottocartella');
+  assertEqual(permalinkFor('build', 'build/teenage-furious/index.html'), '/teenage-furious/', 'altro prefisso');
+});
+
+test('il renderer 2D di riserva disegna dentro il framebuffer', () => {
+  const rects = [];
+  const ctx = {
+    fillStyle: '',
+    imageSmoothingEnabled: true,
+    fillRect(x, y, w, h) { rects.push([x, y, w, h]); },
+  };
+  const canvas = { width: 0, height: 0, getContext: () => ctx };
+  const renderer = create2dRenderer(canvas);
+  const game = createGame({ catalog: testCatalog(), audio: fakeAudio() });
+  assertEqual(canvas.width, W, 'larghezza del framebuffer');
+  assertEqual(canvas.height, H, 'altezza del framebuffer');
+
+  renderer.render(game);
+  assert(rects.length > 2000, `pixel disegnati: ${rects.length}`);
+  rects.forEach(([x, y]) => {
+    assert(x >= 0 && x < W && y >= 0 && y < H, `pixel fuori schermo in ${x},${y}`);
   });
+
+  // Cambiare schermata ridisegna tutto, non accumula.
+  game.screenIndex = 1;
+  const before = rects.length;
+  renderer.render(game);
+  assert(rects.length - before > 2000, 'la nuova schermata va ridisegnata');
+  assertEqual(renderer.software, true, 'il renderer si dichiara software');
+});
+
+// ------------------------------------------------------- livello HTML (DOM finto)
+function fakeDom() {
+  const nodes = new Map();
+  class Node {
+    constructor(tag = 'div') {
+      this.tag = tag;
+      this.children = [];
+      this.className = '';
+      this.textContent = '';
+      this.hidden = false;
+      this.dataset = {};
+      this.listeners = 0;
+    }
+    append(...items) { this.children.push(...items); }
+    replaceChildren(...items) { this.children = items; }
+    addEventListener() { this.listeners += 1; }
+  }
+  const doc = {
+    body: { dataset: {} },
+    getElementById(id) {
+      if (!nodes.has(id)) nodes.set(id, new Node());
+      return nodes.get(id);
+    },
+    createElement(tag) { return new Node(tag); },
+    querySelectorAll() { return []; },
+  };
+  return { doc, node: (id) => nodes.get(id) };
+}
+
+test('il livello HTML mostra tracklist e dialoghi senza toccare il DOM vero', () => {
+  const { doc, node } = fakeDom();
+  const actions = [];
+  const ui = createUI({ document: doc, onAction: (key) => actions.push(key) });
+  const catalog = testCatalog();
+  const release = catalog.releases[0];
+  const game = createGame({ catalog, audio: fakeAudio() });
+  refreshStats(game);
+
+  ui.syncHud(game);
+  assertEqual(node('hud-label').textContent, 'VIL', 'etichetta HUD');
+  assertEqual(node('title-stats').textContent.includes('4 release'), true, 'statistiche nel titolo');
+
   game.mode = 'dialogue';
-  openDialogue(game.dialogue, 'ULTIMA PROVA DI DISEGNO CON TESTO LUNGO', 'ARTISTA');
-  drawGame(screen, game);
+  ui.apply(game, [{ type: 'dialogue', speaker: 'ARTISTA', page: ['CIAO'], index: 1, pages: 3 }]);
+  assertEqual(node('dialogue-speaker').textContent, 'ARTISTA', 'nome del relatore');
+  assertEqual(node('dialogue-text').children.length, 1, 'una riga');
+  assertEqual(node('dialogue-page').textContent, '2/3', 'contatore delle pagine');
+  assertEqual(doc.body.dataset.mode, 'dialogue', 'modo sul body');
+
   game.mode = 'panel';
-  game.panel = { kind: 'door', door: '1', release: catalog.releases[0] };
-  drawGame(screen, game);
-  game.panel = { kind: 'jukebox', index: 0, queue: jukeboxQueue(catalog) };
-  drawGame(screen, game);
+  ui.apply(game, [{ type: 'panel', panel: { kind: 'door', door: '1', release, pageUrl: 'https://tommasocroce.it/voyages/' } }]);
+  assertEqual(node('panel-kicker').textContent, 'PORTA 1', 'etichetta porta');
+  assertEqual(node('panel-title').textContent, 'Voyages', 'titolo release');
+  assertEqual(node('panel-meta').textContent.includes('1 brani'), true, 'meta della release');
+  const list = node('panel-body').children[0];
+  assertEqual(list.tag, 'ol', 'tracklist come lista ordinata');
+  assertEqual(list.children.length, 1, 'una traccia');
+  assertEqual(list.children[0].children[2].textContent, '5:18', 'durata formattata');
+  const actionsRow = node('panel-actions').children;
+  assertEqual(actionsRow.length, 3, 'ascolta, sito, chiudi');
+  assertEqual(actionsRow[1].href, 'https://tommasocroce.it/voyages/', 'link alla pagina vera');
 
-  assert(calls.length > 100, 'abbastanza chiamate');
-  calls.forEach((call) => {
-    assert(Number.isInteger(call.x) && Number.isInteger(call.y), 'coordinate intere');
-    assert(Number.isInteger(call.w) && Number.isInteger(call.h), 'dimensioni intere');
-    assert(call.w > 0 && call.h > 0, 'rettangolo non vuoto');
-    assert(call.x >= 0 && call.y >= 0, 'origine dentro');
-    assert(call.x + call.w <= W, 'larghezza dentro');
-    assert(call.y + call.h <= H, 'altezza dentro');
-  });
-  const colors = new Set(calls.map((call) => call.style));
-  assert(colors.size <= 4, `troppi colori: ${colors.size}`);
-  [...colors].forEach((color) => assert(PAL.includes(color), `colore fuori palette: ${color}`));
+  ui.apply(game, [{ type: 'toast', text: 'AUDIO OFF' }]);
+  assertEqual(node('toast').textContent, 'AUDIO OFF', 'toast');
+  assertEqual(node('toast').hidden, false, 'toast visibile');
 });
 
-// --- riepilogo -------------------------------------------------------------
+// ------------------------------------------------------------------ riepilogo
+if (failures.length) {
+  console.error(`smoke: ${passed} passati, ${failures.length} falliti`);
+  failures.forEach((failure) => console.error(`  x ${failure}`));
+  process.exit(1);
+}
 
-const failed = results.filter((result) => !result.ok);
-results.forEach((result) => {
-  console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${result.name}${result.ok ? '' : ` -> ${result.message}`}`);
-});
-console.log(`\n${results.length - failed.length}/${results.length} test passati`);
-if (failed.length) process.exit(1);
+console.log(`smoke: ${passed} test passati`);

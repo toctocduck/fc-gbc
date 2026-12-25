@@ -2,17 +2,31 @@
   "name": "fc-gbc",
   "version": "0.1.0",
   "private": true,
-  "description": "Il catalogo Faircamp di tommasocroce.it come mappa di un gioco Game Boy Color",
   "type": "module",
-  "licence": "MIT",
+  "description": "Il catalogo Faircamp di tommasocroce.it come mappa da giocare, in stile Game Boy Color, con three.js.",
+  "homepage": "https://toctocduck.github.io/fc-gbc/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/toctocduck/fc-gbc.git"
+  },
   "license": "MIT",
+  "author": "Tommaso Croce",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node scripts/smoke.mjs",
     "test:headless": "node scripts/headless.mjs",
+    "licences": "node scripts/check-licences.mjs",
+    "check": "node scripts/smoke.mjs && node scripts/check-licences.mjs && node scripts/headless.mjs",
     "catalog": "node scripts/build-catalog.mjs",
     "serve": "node scripts/serve.mjs"
   },
-  "engines": {
-    "node": ">=20"
-  }
+  "keywords": [
+    "game-boy-color",
+    "three.js",
+    "faircamp",
+    "netlabel",
+    "top-down"
+  ]
 }

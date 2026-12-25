@@ -1,15 +1,8 @@
-// Audio minimale: quattro suoni e un lettore per gli stream Faircamp.
-// Nessuna libreria, nessun file: solo oscillatori, come un chip sonoro.
+// Suoni sintetici con oscillatori, piu' un solo elemento audio per gli stream
+// Faircamp. Un elemento invece di Web Audio: gli stream stanno su un altro
+// dominio e la lettura del segnale richiederebbe CORS, la riproduzione no.
 
-const NOTES = {
-  c4: 261.63,
-  e4: 329.63,
-  g4: 392.0,
-  b4: 493.88,
-  c5: 523.25,
-  e5: 659.25,
-  g5: 783.99,
-};
+const NOTES = { c4: 261.63, e4: 329.63, g4: 392.0, b4: 493.88, c5: 523.25, e5: 659.25, g5: 783.99 };
 
 export function createAudio(options = {}) {
   const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext || null;
@@ -96,8 +89,6 @@ export function createAudio(options = {}) {
     return audio.muted;
   };
 
-  // Gli stream arrivano da Faircamp, quindi sono URL esterni: se mancano si
-  // lascia l'utente al sito. Non serve un player scritto a mano.
   audio.play = (url) => {
     audio.stop();
     if (!url) return false;
@@ -122,7 +113,7 @@ export function createAudio(options = {}) {
       try {
         audio.media.pause();
       } catch (error) {
-        // niente: se il browser rifiuta la pausa non c'e' nulla da fare
+        // se il browser rifiuta la pausa non c'e' altro da fare
       }
     }
     audio.media = null;
