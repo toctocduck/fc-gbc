@@ -122,11 +122,14 @@ export function createRenderer(canvas) {
   const tileTexture = textureFromCanvas(bakeTileAtlas());
   const spriteTexture = textureFromCanvas(bakeSpriteAtlas());
 
-  const tileMaterial = new THREE.MeshBasicMaterial({ map: tileTexture, depthTest: false });
+  const tileMaterial = new THREE.MeshBasicMaterial({ map: tileTexture, depthTest: false, side: THREE.DoubleSide });
+  // DoubleSide: quando il giocatore guarda a destra il mesh viene specchiato
+  // con scale.x = -1, e con FrontSide la faccia verrebbe scartata.
   const spriteMaterial = new THREE.MeshBasicMaterial({
     map: spriteTexture,
     transparent: true,
     depthTest: false,
+    side: THREE.DoubleSide,
   });
 
   let roomMesh = null;
