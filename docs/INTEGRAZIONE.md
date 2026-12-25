@@ -50,6 +50,12 @@ La pianta del negozio non e' un file di coordinate: e' una funzione del numero d
 sala d'ascolto, con il suo leggio e la sua copertina; fra una sala e la successiva ci sono stanze di
 avvicinamento, e in fondo al percorso una porta chiusa, che e' il posto della release successiva.
 
+Le fasce alternate sono corridoi profondi una cella (3,2 m): soffitto basso, tema da corridoio (albergo, uffici,
+reparto, parcheggio, stanze gialle). Le fasce pari sono sale profonde tre o quattro celle, e il loro soffitto
+parte dal tema e sale con la superficie. Il tema viene scelto in base alla forma della stanza: un aeroporto in un
+corridoio da tre metri non avrebbe senso, un albergo in una sala da venti nemmeno. Le sale d'ascolto stanno solo
+nelle fasce larghe.
+
 Il numero di ali vive in `js/station/wings.js`, che nessuno scrive a mano: lo riscrivono `npm run catalog` e
 `npm run streams` leggendo `data/catalog.json`. Quindi l'ordine di lavoro quando esce una release e':
 
@@ -63,9 +69,18 @@ npm run check
 rifare la build, il gioco non finge: il pannello della porta chiusa elenca le release presenti nel catalogo ma
 non ancora nella pianta, e l'HUD avvisa con un toast.
 
-Cosa cambia quando la discografia cresce: il numero di stanze (circa tre per release), la lunghezza del percorso
-e, quando le stanze non ci stanno piu', il lato della griglia: 33 celle fino a quattro release, 49 fino a
-undici, 65 oltre. Non cambia una riga di codice.
+Cosa cambia quando la discografia cresce: il numero di stanze (una sala piu' `ROUTE.approach` stanze di
+avvicinamento per release, piu' `ROUTE.tail` in fondo), la lunghezza del percorso e, quando le stanze non ci
+stanno piu', il lato della griglia: 33 celle fino a quattro release, 49 fino a undici, 65 oltre. Non cambia una
+riga di codice: `ROUTE` in `plan.js` e' l'unico posto con i numeri da girare.
+
+## Collisioni
+
+Una funzione sola, `pointFree(x, z, radius)` in `js/station/world.js`, decide se un punto e' calpestabile: celle
+di muro, ingombri degli arredi solidi (`SOLIDS`), spalle delle porte (`DOOR_CHEEKS`), vasca. La usano il
+movimento (`sim.js`), la validazione del mondo e la partita simulata (`scripts/headless-station.mjs`), che cerca
+il cammino su una griglia da mezzo metro con la stessa funzione. Se un mobile chiude un passaggio, il test a piedi
+non arriva al terminale e la suite fallisce.
 
 ## Stato degli stream
 

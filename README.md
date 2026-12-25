@@ -2,13 +2,17 @@
 
 Il catalogo di [tommasocroce.it](https://tommasocroce.it) sotto forma di gioco: un negozio di dischi che apre
 solo di notte, da attraversare in prima persona. Si entra nel negozio, si cammina, e ogni release ha la sua
-sala d'ascolto in fondo a un'ala. Il percorso e' la discografia: circa 550 metri di stanze fra l'ingresso e la
-porta chiusa in fondo, quella della prossima uscita. Nel negozio restano il giradischi e la targa dei credits.
+sala d'ascolto in fondo a un'ala. Il percorso e' la discografia: venti stanze, circa 580 metri in linea d'aria
+fra l'ingresso e la porta chiusa in fondo, quella della prossima uscita, che a piedi diventano 750. Nel negozio
+restano il giradischi e la targa dei credits.
 
 Le stanze non sono disegnate a mano: sono contate e poi generate. Una fascia e' una fila di stanze affiancate,
 larghe a caso fra un minimo e quello che avanza, separate da un muro di una cella con una porta. Le fasce si
 incastrano una sotto l'altra e la porta fra due fasce sta sempre all'estremita' opposta: per passare alla
-fascia successiva bisogna attraversarla tutta, e il negozio si percorre a zig-zag, una stanza per volta. Quante
+fascia successiva bisogna attraversarla tutta, e il negozio si percorre a zig-zag, una stanza per volta.
+Le fasce alternate sono corridoi profondi una cella, 3,2 metri: soffitto basso, passo stretto, e poi si apre una
+sala. Senza, erano stanze larghe sedici-venticinque metri con il soffitto a 2,4-3,4: un capannone, non un negozio.
+Il soffitto di ogni stanza nasce dalla sua forma: un locale grande sale, un corridoio resta basso. Quante
 fasce servono lo decide il catalogo: una sala d'ascolto per release, due stanze di avvicinamento fra una e
 l'altra, due di riserva in fondo. Stessa radice (`LAYOUT_SEED`), stessa pianta a ogni visita. Ogni stanza riceve
 un ambiente dalla lore dei liminal spaces: piscina coperta, stanze gialle, galleria chiusa, uffici, parcheggio,
@@ -28,10 +32,17 @@ catalogo, grafica a tile. Anche quella e' completa, non un museo.
 
 ## Perche' in prima persona, e perche' cosi'
 
-Due riferimenti dichiarati: la simulazione di esplorazione giapponese di fine anni Novanta per il ritmo (lenta,
+Tre riferimenti dichiarati. La simulazione di esplorazione giapponese di fine anni Novanta per il ritmo (lenta,
 senza combattimento, con la nebbia che chiude l'orizzonte a pochi metri) e il negozio di dischi come spazio
 fisico, con le copertine da leggere a naso in su. La resa e' da prima PlayStation: framebuffer interno 320x240
 scalato a pixel quadrati, nessun antialiasing, texture 64x64 con filtro nearest, geometria a scatole.
+
+[level0engine](https://github.com/aedmark/level0engine), aggiunto dopo la prima versione giocabile:
+un generatore di spazi liminali in three.js. Non e' stato copiato codice (quello e' un horror con entita' e
+sanzioni, questo e' un negozio di dischi), ma tre idee si': le stanze nascono da archetipi strutturali con il
+loro kit di arredi, le collisioni stanno in una funzione sola invece che sparse nel disegno, e le proporzioni
+contano piu' dei dettagli (un corridoio largo 3,2 m con il soffitto a 2,9 sembra un corridoio; una stanza larga
+venti con il soffitto a due sembra un errore).
 
 Non e' una scusa per fare meno: e' un vincolo che rende il tutto verificabile. Nessuna immagine di terzi,
 nessun motore preconfezionato, nessun asset da scaricare. Geometria, texture e suono sono generati nel browser
@@ -55,8 +66,15 @@ catalogo, non un file aggiunto a mano. I browser bloccano l'audio prima di un ge
 parte al primo clic o tasto, che il gioco chiede comunque per il pointer lock. Il ronzio sintetico resta spento
 finche' suona la traccia e torna quando non suona piu' niente.
 
-Limiti noti: gli arredi non sono solidi, si attraversano. La nebbia chiude l'orizzonte a pochi metri e le stanze
-lontane non si vedono: e' voluto, ma vuol dire che la pianta si scopre camminando, non guardandola.
+Gli arredi sono solidi: una funzione sola, `pointFree` in `world.js`, decide se un punto e' calpestabile, e la
+usano il movimento, la validazione e la partita simulata. Si attraversano solo le cose basse per scelta: le
+pozzanghere, i cartelli appesi, le vetrine. La vasca della piscina e' scavata nella pietra, profonda 1,65 m,
+con l'acqua a -0,32, sponde piastrellate, bordo, corsie e scaletta, e non ci si cammina dentro. Le porte hanno
+spalle e architrave: il passaggio e' largo 1,7 m, non 3,2.
+
+Limiti noti: la nebbia chiude l'orizzonte a pochi metri e le stanze lontane non si vedono: e' voluto, ma vuol
+dire che la pianta si scopre camminando, non guardandola. Le ombre sono finte (nessun shadow map): le lampade
+illuminano, non proiettano.
 
 La riproduzione dei brani e' mappata: le playlist `playlist.m3u` che il sito pubblica accanto a ogni release
 elencano i file audio nell'ordine della tracklist, e `npm run streams` le legge per riempire `data/catalog.json`.
@@ -78,8 +96,8 @@ La versione Game Boy sta su `/gbc.html`.
 
 | comando | cosa fa |
 | --- | --- |
-| `npm test` | 55 test senza browser: percorso generato, ali uguali alle release, porte tra stanze, arredi, collisioni, focus degli scaffali, pannelli, porta chiusa, catalogo, licenze, macchina a stati GBC |
-| `npm run test:station` | partita simulata nel percorso: BFS sulla griglia, cammino reale fino a tutti e sette i punti di lettura e ritorno |
+| `npm test` | 57 test senza browser: percorso generato, corridoi bassi, proporzioni delle stanze, ali uguali alle release, porte con spalle, arredi addossati ai muri e solidi, vasca, focus degli scaffali, pannelli, porta chiusa, catalogo, licenze, macchina a stati GBC |
+| `npm run test:station` | partita simulata nel percorso: BFS su una griglia da mezzo metro con le collisioni vere, cammino fino a tutti i punti di lettura e ritorno |
 | `npm run test:headless` | partita simulata della versione Game Boy: quattro porte, jukebox, salvataggio |
 | `npm run test:scene` | costruisce la scena vera con un three.js finto e la disegna per dodici frame: prende gli errori di codice, non quelli di resa |
 | `npm run licences` | valida `assets/manifest.json` e rifiuta licenze non ammesse o file non dichiarati |
