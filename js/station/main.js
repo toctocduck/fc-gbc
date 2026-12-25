@@ -1,4 +1,4 @@
-// Avvio della stazione. Il gioco non e' un contenuto dentro una pagina: la
+// Avvio del negozio. Il gioco non e' un contenuto dentro una pagina: la
 // pagina e' il gioco, e tutto il testo leggibile passa dal DOM (hud.js).
 import { KEYS, TURN } from './config.js';
 import { SPAWN, TERMINALS, validateStation } from './world.js';
@@ -95,7 +95,7 @@ function interact() {
   if (hud.isOpen()) return;
   const focus = focusTerminal(viewer);
   if (!focus) {
-    hud.toast('NIENTE DA LEGGERE QUI');
+    hud.toast('NIENTE IN VETRINA QUI');
     return;
   }
   audio.blip(720);
@@ -240,8 +240,8 @@ function showFallback(reason) {
 async function boot() {
   const problems = validateStation();
   if (problems.length) {
-    hud.toast('STAZIONE NON VALIDA');
-    showFallback(`La pianta della stazione non e coerente: ${problems[0]}`);
+    hud.toast('NEGOZIO NON VALIDO');
+    showFallback(`La pianta del negozio non e coerente: ${problems[0]}`);
     return;
   }
 
@@ -259,7 +259,7 @@ async function boot() {
     const module = await import('./scene.js');
     scene = module.createScene(canvas, { bySlot });
   } catch (error) {
-    showFallback('Il browser non ha potuto caricare three.js o WebGL: la stazione resta leggibile come elenco.');
+    showFallback('Il browser non ha potuto caricare three.js o WebGL: il catalogo resta leggibile come elenco.');
     return;
   }
 

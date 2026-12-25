@@ -25,13 +25,14 @@ import { parseReleasePage, parseDuration, permalinkFor } from './parse-faircamp.
 import {
   SPAWN as STATION_SPAWN, TERMINALS as STATION_TERMINALS, ROOMS as STATION_ROOMS,
   WALL_CELLS, LIGHTS, WINDOWS, validateStation, isOpenCell as stationOpenCell,
+  CRATES, SHELVES, SIGNS, RUGS, STRIPS, roomRect,
 } from '../js/station/world.js';
 import {
   createViewer, stepViewer, focusTerminal, canStand, standBefore,
 } from '../js/station/sim.js';
 import { createHud } from '../js/station/hud.js';
 import { createStationAudio } from '../js/station/audio.js';
-import { RES as STATION_RES, CELL as STATION_CELL, FOCUS } from '../js/station/config.js';
+import { RES as STATION_RES, CELL as STATION_CELL, FOCUS, SHOP } from '../js/station/config.js';
 
 let passed = 0;
 const failures = [];
@@ -721,8 +722,8 @@ await testAsync('ogni import relativo punta a un file che esiste', async () => {
   assertEqual(problems.length, 0, `import rotti: ${problems.join(', ')}`);
 });
 
-// ---------------------------------------------------------------- stazione
-test('la pianta della stazione e coerente', () => {
+// ----------------------------------------------------------------- negozio
+test('la pianta del negozio e coerente', () => {
   const problems = validateStation();
   assertEqual(problems.length, 0, `problemi nella pianta: ${problems.join(', ')}`);
   assertEqual(STATION_ROOMS.length, 5, 'cinque locali');
@@ -766,7 +767,43 @@ test('ogni terminale si legge da davanti e non da dietro', () => {
   });
 });
 
-test('i pannelli della stazione mostrano il catalogo', () => {
+test('gli arredi stanno addosso alle pareti e non sui punti di lettura', () => {
+  assertEqual(CRATES.length, 16, 'quattro espositori per corsia');
+  assertEqual(SHELVES.length, 6, 'sei mensole del banco');
+  assertEqual(SIGNS.length, 4, 'quattro insegne');
+  assertEqual(RUGS.length, 1, 'un tappeto al banco');
+  assertEqual(STRIPS.length, STATION_ROOMS.length, 'una plafoniera per locale');
+
+  CRATES.forEach((crate) => {
+    const room = STATION_ROOMS.find((item) => item.id === crate.room);
+    const rect = roomRect(room);
+    assert(crate.x > rect.x0 && crate.x < rect.x1, `espositore fuori in x: ${crate.room}`);
+    assert(crate.z > rect.z0 && crate.z < rect.z1, `espositore fuori in z: ${crate.room}`);
+    STATION_TERMINALS.forEach((terminal) => {
+      assert(
+        Math.hypot(crate.x - terminal.standX, crate.z - terminal.standZ) > 0.9,
+        `espositore addosso a ${terminal.id}`,
+      );
+    });
+  });
+
+  SHELVES.forEach((shelf) => {
+    assert(shelf.y > 1.0 && shelf.y < 2.2, 'mensola fuori altezza');
+    assert(shelf.length > 1.5, 'mensola troppo corta');
+  });
+
+  SIGNS.forEach((sign) => {
+    assert(sign.y + sign.height / 2 < 3.0, 'insegna sopra il soffitto');
+    assert(sign.text.length > 3, 'insegna senza testo');
+  });
+
+  // Il nome del negozio compare una volta sola, sulla parete nord del banco.
+  const named = SIGNS.filter((sign) => sign.text === SHOP.name);
+  assertEqual(named.length, 1, 'una sola insegna con il nome');
+  assertEqual(named[0].y > 2.0, true, 'il nome sta in alto');
+});
+
+test('i pannelli del negozio mostrano il catalogo', () => {
   const { doc, node } = fakeDom();
   const played = [];
   const hud = createHud({ document: doc, onPlay: (url) => played.push(url) });
@@ -802,12 +839,12 @@ test('i pannelli della stazione mostrano il catalogo', () => {
 
   const radio = STATION_TERMINALS.find((item) => item.kind === 'radio');
   hud.openTerminal(radio, { catalog });
-  assertEqual(node('panel-title').textContent, 'RADIO DI BORDO', 'pannello radio');
+  assertEqual(node('panel-title').textContent, 'GIRADISCHI', 'pannello radio');
   assertEqual(node('panel-body').children[0].tag, 'ul', 'elenco radio');
 
   const plaque = STATION_TERMINALS.find((item) => item.kind === 'credits');
   hud.openTerminal(plaque, { catalog });
-  assertEqual(node('panel-title').textContent, 'CHI HA FATTO COSA', 'pannello placca');
+  assertEqual(node('panel-title').textContent, 'LA BOTTEGA', 'pannello placca');
   assertEqual(node('panel-actions').children[0].href, 'credits.html', 'link ai credits');
 
   assertEqual(hud.close(), true, 'chiusura');
@@ -828,7 +865,7 @@ test('senza WebGL il catalogo resta leggibile e linkato', () => {
   assertEqual(body.children[1].children[0].children[0].href, 'https://tommasocroce.it/voyages/', 'link nel fallback');
 });
 
-test('senza WebAudio la stazione resta zitta invece di rompersi', () => {
+test('senza WebAudio il negozio resta zitto invece di rompersi', () => {
   const audio = createStationAudio({});
   assertEqual(audio.silent, true, 'nessun contesto audio');
   assertEqual(audio.startAmbient(), null, 'nessun ronzio');
@@ -837,7 +874,7 @@ test('senza WebAudio la stazione resta zitta invece di rompersi', () => {
   audio.dispose();
 });
 
-await testAsync('index.html e la stazione, gbc.html la variante game boy', async () => {
+await testAsync('index.html e il negozio, gbc.html la variante game boy', async () => {
   const station = await readFile('index.html', 'utf8');
   assert(station.includes('js/station/main.js'), 'la pagina carica il gioco in prima persona');
   assert(station.includes('three.module.js'), 'import map di three.js');

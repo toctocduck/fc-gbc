@@ -10,7 +10,7 @@ tommasocroce.it/play/    questo gioco, pubblicato a parte
 
 ## Due giochi, un catalogo
 
-`index.html` e' la stazione in prima persona (moduli in `js/station/`). `gbc.html` e' la versione top-down in
+`index.html` e' il negozio di dischi in prima persona (moduli in `js/station/`). `gbc.html` e' la versione top-down in
 stile Game Boy Color (moduli in `js/`). Sono entrambe complete: nessuna delle due e' una demo. Leggono lo stesso
 `data/catalog.json` tramite `js/catalog.js`, quindi non esistono due copie dei dati da tenere allineate.
 
@@ -53,14 +53,14 @@ tentativi di indovinarli (`/voyages/nature-design.mp3`, `/voyages/nature_design.
 mostra "STREAM NON DISPONIBILE" e lascia il link alla pagina vera: preferisco un gioco muto e onesto a un gioco
 che finge.
 
-Appena `npm run catalog` gira su un build, l'audio parte senza toccare una riga di codice: la stazione abilita
-"Ascolta" nel pannello della release e nella radio di bordo, la pagina Game Boy fa lo stesso nel jukebox. Fino ad
+Appena `npm run catalog` gira su un build, l'audio parte senza toccare una riga di codice: il negozio abilita
+"Ascolta" nel pannello della release e nel giradischi, la pagina Game Boy fa lo stesso nel jukebox. Fino ad
 allora i due giochi restano muti per scelta, non per dimenticanza.
 
 ## Pubblicazione
 
 1. Il repository `toctocduck/fc-gbc` ha Pages attivo dal branch `main`, cartella `/ (root)`, con `.nojekyll`.
-   La radice serve la stazione, `/gbc.html` la versione Game Boy, `/credits.html` le licenze.
+   La radice serve il negozio, `/gbc.html` la versione Game Boy, `/credits.html` le licenze.
 2. Il gioco risponde su `https://toctocduck.github.io/fc-gbc/`.
 3. Per servirlo sotto `tommasocroce.it/play/` ci sono due strade: un reverse proxy che monta il repository
    accanto al build Faircamp, oppure una copia dei file del gioco dentro `play/` nella cartella pubblicata da

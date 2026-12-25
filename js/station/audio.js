@@ -1,4 +1,4 @@
-// Audio della stazione: un ronzio continuo fatto con due oscillatori, un blip
+// Audio del negozio: un ronzio continuo fatto con due oscillatori, un blip
 // quando si legge un terminale, e un solo elemento <audio> per gli stream veri.
 // Niente campioni: se il browser non ha WebAudio il modulo resta zitto.
 export function createStationAudio(options = {}) {
