@@ -128,6 +128,14 @@ button { font: inherit; color: inherit; }
   opacity: 0.85;
 }
 
+#station-room {
+  flex: 1;
+  text-align: center;
+  color: var(--amber);
+  text-shadow: 0 0 0.6rem rgba(255, 79, 163, 0.4);
+  opacity: 0.9;
+}
+
 .now {
   margin: 0.4rem 0 0;
   font-size: 0.7rem;

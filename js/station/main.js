@@ -1,7 +1,7 @@
 // Avvio del negozio. Il gioco non e' un contenuto dentro una pagina: la
 // pagina e' il gioco, e tutto il testo leggibile passa dal DOM (hud.js).
 import { KEYS, RUN, TURN } from './config.js';
-import { SPAWN, TERMINALS, validateStation } from './world.js';
+import { SPAWN, TERMINALS, validateStation, roomAt } from './world.js';
 import { createViewer, stepViewer, focusTerminal } from './sim.js';
 import { createHud } from './hud.js';
 import { createStationAudio } from './audio.js';
@@ -48,6 +48,7 @@ const seen = new Set(loadSeen());
 let catalog = { site: '', releases: [] };
 let scene = null;
 let lastFocusId = null;
+let lastRoomLabel = null;
 let last = 0;
 let touchMove = null;
 let touchLook = null;
@@ -113,6 +114,14 @@ function interact() {
   }
 }
 
+function updateRoom() {
+  const room = roomAt(viewer.x, viewer.z);
+  const label = room ? room.label : '';
+  if (label === lastRoomLabel) return;
+  lastRoomLabel = label;
+  hud.setRoom(label);
+}
+
 function updatePrompt() {
   if (hud.isOpen()) return;
   const focus = focusTerminal(viewer);
@@ -138,6 +147,7 @@ function frame(now) {
     look = { x: 0, y: 0 };
   }
   if (!hud.isOpen()) stepViewer(viewer, intent(), dt);
+  updateRoom();
   updatePrompt();
   // Se il disegno si rompe al primo frame non si resta davanti a un canvas nero:
   // si passa al catalogo in elenco, che e' sempre leggibile.
