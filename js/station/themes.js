@@ -2,6 +2,11 @@
 // cambiano colore, pattern del pavimento, altezza del soffitto, luce e arredi.
 // Sono dati puri, cosi' i test possono controllarli senza disegnare niente.
 //
+// `outdoor: true` marca gli ambienti all'aperto: niente soffitto, muri bassi
+// come parapetti, e una nebbia piu' rada e piu' fredda che lascia vedere la
+// citta' oltre il muro invece di chiuderla a tre metri. `fog` e' quello che
+// rende l'uscita un'uscita: dentro la nebbia e' densa, fuori si apre.
+//
 // `height` e' il soffitto di una sala. `low: true` marca gli ambienti che
 // vogliono stare nei corridoi (soffitto basso, passo stretto) e che in una sala
 // larga sembrerebbero capannoni. `basin: true` vuole una vasca nel pavimento e
@@ -172,6 +177,71 @@ export const THEMES = [
     height: 4.4,
     props: ['shelfRow', 'locker', 'cart'],
   },
+  // ------------------------------------------------------------- all'aperto
+  // Quattro esterni, non quattro giapponesi: un cortile interno, una strada,
+  // un giardino, un piazzale. Sono lo stesso negozio visto da fuori, la notte
+  // in cui nessuno passa. Il soffitto non c'e': `height` qui e' il parapetto,
+  // e la nebbia e' piu' rada perche' fuori deve vedere lontano.
+  {
+    id: 'cortile',
+    label: 'CORTILE',
+    pattern: 'gravel',
+    wall: 0x3a3d44,
+    floor: 0x24262b,
+    ceil: 0x0b1018,
+    light: 0x9db7ff,
+    intensity: 15,
+    distance: 30,
+    height: 3.2,
+    outdoor: true,
+    fog: { density: 0.014, color: 0x0c1220 },
+    props: ['tree', 'lamp', 'bench', 'planter', 'window'],
+  },
+  {
+    id: 'strada',
+    label: 'STRADA',
+    pattern: 'asphalt',
+    wall: 0x35373c,
+    floor: 0x1b1d22,
+    ceil: 0x0a0e15,
+    light: 0xffa757,
+    intensity: 19,
+    distance: 24,
+    height: 2.8,
+    outdoor: true,
+    fog: { density: 0.013, color: 0x0a0f1a },
+    props: ['lamp', 'car', 'puddle', 'hedge', 'window'],
+  },
+  {
+    id: 'giardino',
+    label: 'GIARDINO',
+    pattern: 'grass',
+    wall: 0x2b3630,
+    floor: 0x1c2620,
+    ceil: 0x08101a,
+    light: 0xa8d8ff,
+    intensity: 13,
+    distance: 34,
+    height: 2.8,
+    outdoor: true,
+    fog: { density: 0.012, color: 0x0a1418 },
+    props: ['tree', 'hedge', 'bench', 'planter', 'window'],
+  },
+  {
+    id: 'piazzale',
+    label: 'PIAZZALE',
+    pattern: 'concrete',
+    wall: 0x43454a,
+    floor: 0x282a2f,
+    ceil: 0x0c1119,
+    light: 0xdfe9ff,
+    intensity: 21,
+    distance: 38,
+    height: 3.4,
+    outdoor: true,
+    fog: { density: 0.016, color: 0x0d1219 },
+    props: ['lamp', 'car', 'planter', 'puddle', 'window'],
+  },
 ];
 
 export const THEME_BY_ID = Object.fromEntries(THEMES.map((theme) => [theme.id, theme]));
@@ -183,5 +253,9 @@ export const LIMINAL_THEMES = THEMES.filter((theme) => theme.id !== 'shop' && th
 // Chi sta bene in un corridoio (soffitto basso, niente vasca) e chi vuole una
 // sala. Servono a scegliere il tema in base alla forma della stanza: un albergo
 // a 3.2 m di larghezza e' un albergo, a 20 m e' un hangar.
-export const CORRIDOR_THEMES = LIMINAL_THEMES.filter((theme) => theme.low && !theme.basin);
-export const HALL_THEMES = LIMINAL_THEMES.filter((theme) => !theme.low);
+export const CORRIDOR_THEMES = LIMINAL_THEMES.filter((theme) => theme.low && !theme.basin && !theme.outdoor);
+export const HALL_THEMES = LIMINAL_THEMES.filter((theme) => !theme.low && !theme.outdoor);
+
+// Gli esterni: non stanno in un sacchetto insieme agli interni, altrimenti un
+// cortile capiterebbe in mezzo alle sale e un aeroporto in un cortile.
+export const OUTDOOR_THEMES = LIMINAL_THEMES.filter((theme) => theme.outdoor);

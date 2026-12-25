@@ -8,8 +8,8 @@
 // soffitto, il suo colore e i suoi arredi.
 import { RES, CELL, DOOR_WIDTH, GRID, WALL_H, FOG_DENSITY, COLORS, SHOP } from './config.js';
 import {
-  WALL_CELLS, TERMINALS, LIGHTS, ROOMS, PROPS, SKIRTS, DOORS, DOOR_CHEEKS,
-  isOpenCell, roomAt,
+  WALL_CELLS, LOW_WALLS, TERMINALS, LIGHTS, ROOMS, PROPS, SKIRTS, DOORS, DOOR_CHEEKS,
+  isOpenCell, roomAt, wallHeightAt,
 } from './world.js';
 import { eyePosition } from './sim.js';
 
@@ -169,6 +169,31 @@ export function patternTexture(pattern = 'concrete', base = 0xcccccc, accent = n
       ctx.fillStyle = 'rgba(0,0,0,0.18)';
       ctx.fillRect(0, 0, w, 1);
       ctx.fillRect(0, 0, 1, h);
+    } else if (pattern === 'gravel') {
+      for (let i = 0; i < 420; i += 1) {
+        const radius = 0.6 + Math.random() * 1.6;
+        ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.24)';
+        ctx.beginPath();
+        ctx.arc(Math.random() * w, Math.random() * h, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (pattern === 'asphalt') {
+      for (let i = 0; i < 500; i += 1) {
+        ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.20)';
+        ctx.fillRect(Math.random() * w, Math.random() * h, 1, 1);
+      }
+      // Chiazza piu' chiara al centro: l'asfalto vecchio si sbianca.
+      ctx.fillStyle = 'rgba(200,205,215,0.045)';
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, w / 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pattern === 'grass') {
+      for (let i = 0; i < 900; i += 1) {
+        const x = Math.random() * w;
+        const y = Math.random() * h;
+        ctx.fillStyle = Math.random() < 0.5 ? 'rgba(140,190,120,0.16)' : 'rgba(0,0,0,0.22)';
+        ctx.fillRect(x, y, 1, 1 + Math.random() * 2);
+      }
     } else if (pattern === 'white') {
       ctx.fillStyle = hex(base);
       ctx.fillRect(0, 0, w, h);
@@ -383,12 +408,97 @@ export function createScene(canvas, options = {}) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(COLORS.fog, FOG_DENSITY);
 
-  const camera = new THREE.PerspectiveCamera(70, RES.w / RES.h, 0.06, 110);
+  // Il fondo si allontana: fuori si vede oltre il parapetto, e una citta' a
+  // cento metri non e' un dettaglio da ritagliare col piano lontano.
+  const SKY_RADIUS = 150;
+  const camera = new THREE.PerspectiveCamera(70, RES.w / RES.h, 0.06, 200);
   camera.rotation.order = 'YXZ';
 
-  scene.add(new THREE.AmbientLight(0x5a4468, 0.55));
+  // La luce d'ambiente e' quella di una stanza chiusa: fuori e' la luna, e la
+  // scena la alza quando si e' all'aperto (vedi `sky` piu' sotto).
+  const ambient = new THREE.AmbientLight(0x5a4468, 0.55);
+  scene.add(ambient);
+
+  // ---------------------------------------------------------------- il cielo
+  // Sopra i cortili non c'e' un soffitto, c'e' il cielo: una calotta con un
+  // gradiente notturno, esclusa dalla nebbia (altrimenti sarebbe nera), con
+  // qualche stella e la sagoma della citta' oltre i parapetti. Da dentro non si
+  // vede niente di tutto questo, perche' il soffitto lo copre: e' quello che
+  // rende l'uscita un'uscita e non una stanza piu' grande.
+  const skyTexture = makeTexture(8, 64, (ctx, w, h) => {
+    const gradient = ctx.createLinearGradient(0, 0, 0, h);
+    gradient.addColorStop(0, '#04060d');
+    gradient.addColorStop(0.5, '#0a1322');
+    gradient.addColorStop(0.84, '#17253a');
+    gradient.addColorStop(1, '#22303f');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+  });
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(SKY_RADIUS, 16, 12),
+    new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false, depthWrite: false }),
+  );
+  sky.position.set((GRID * CELL) / 2, 0, (GRID * CELL) / 2);
+  sky.renderOrder = -2;
+  scene.add(sky);
+
+  // Stelle: meta' superiore della calotta, punti che non si muovono.
+  const starCount = 260;
+  const starPositions = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const height = 0.08 + Math.random() * 0.92;
+    const radius = Math.sqrt(1 - height * height) * (SKY_RADIUS - 4);
+    starPositions[i * 3] = Math.cos(angle) * radius;
+    starPositions[i * 3 + 1] = height * (SKY_RADIUS - 4);
+    starPositions[i * 3 + 2] = Math.sin(angle) * radius;
+  }
+  const starGeometry = new THREE.BufferGeometry();
+  starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+  const stars = new THREE.Points(
+    starGeometry,
+    new THREE.PointsMaterial({ color: 0xdfe9ff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.7, fog: false, depthWrite: false }),
+  );
+  stars.position.copy(sky.position);
+  stars.renderOrder = -1;
+  scene.add(stars);
+
+  // La citta' oltre il muro: casamenti neri a novanta metri, che la nebbia
+  // sbiadisce fin quasi a sparire. Non si possono raggiungere: sono il motivo
+  // per cui il cortile non finisce nel vuoto.
+  const skylineMaterial = new THREE.MeshBasicMaterial({ color: 0x101823 });
+  const skyline = new THREE.Group();
+  for (let i = 0; i < 44; i += 1) {
+    const angle = (i / 44) * Math.PI * 2 + Math.random() * 0.06;
+    const distance = 80 + Math.random() * 52;
+    const width = 8 + Math.random() * 18;
+    const depth = 8 + Math.random() * 18;
+    const height = 9 + Math.random() * 22;
+    const block = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), skylineMaterial);
+    block.position.set(
+      (GRID * CELL) / 2 + Math.cos(angle) * distance,
+      height / 2 - 0.4,
+      (GRID * CELL) / 2 + Math.sin(angle) * distance,
+    );
+    block.rotation.y = Math.random() * Math.PI;
+    skyline.add(block);
+  }
+  scene.add(skyline);
 
   const slotColors = [COLORS.neon, COLORS.neonAlt, COLORS.lamp, 0x9a6bff];
+
+  // La nebbia di ogni stanza, calcolata una volta: i locali chiusi tengono la
+  // densita' di sempre, gli esterni hanno quella del loro tema, piu' rada e
+  // piu' fredda. Serve una tabella e non un calcolo per frame, altrimenti si
+  // allocano colori sessanta volte al secondo.
+  const FOG_INDOOR = { density: FOG_DENSITY, color: new THREE.Color(COLORS.fog) };
+  const FOG_BY_ROOM = new Map(ROOMS.map((room) => [
+    room.id,
+    {
+      density: room.theme.fog ? room.theme.fog.density : FOG_DENSITY,
+      color: new THREE.Color(room.theme.fog ? room.theme.fog.color : COLORS.fog),
+    },
+  ]));
 
   // Fondo sotto tutto: se un buco nella pianta si vede, si vede nero, non bianco.
   // Sta sotto il fondo delle vasche, altrimenti coprirebbe l'acqua.
@@ -422,6 +532,7 @@ export function createScene(canvas, options = {}) {
     scene.add(piece);
   };
 
+  let ceilings = 0;
   ROOMS.forEach((room) => {
     const { x0, x1, z0, z1 } = room.rect;
     if (room.basin) {
@@ -436,6 +547,11 @@ export function createScene(canvas, options = {}) {
     const width = x1 - x0;
     const depth = z1 - z0;
 
+    // All'aperto il soffitto non c'e'. Prima c'era un piano all'altezza del
+    // muro anche sui cortili, e la stanza senza soffitto diventava una scatola
+    // grigia alta tre metri: il difetto peggiore di tutti, perche' si vedeva
+    // subito che mancava il cielo.
+    if (!room.ceiling) return;
     const ceiling = new THREE.Mesh(
       new THREE.PlaneGeometry(width, depth),
       new THREE.MeshLambertMaterial({ color: room.theme.ceil }),
@@ -443,6 +559,7 @@ export function createScene(canvas, options = {}) {
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.set(room.center.x, room.height, room.center.z);
     scene.add(ceiling);
+    ceilings += 1;
   });
 
   // ---------------------------------------------------------------- le vasche
@@ -560,7 +677,16 @@ export function createScene(canvas, options = {}) {
         roomAt(cx - CELL, cz), roomAt(cx + CELL, cz),
         roomAt(cx, cz - CELL), roomAt(cx, cz + CELL),
       ].filter(Boolean);
-      const sill = around.length ? Math.min(...around.map((room) => room.height)) : WALL_H - 0.4;
+      // Sopra una porta che da' solo sull'aperto non si mette un piano: li' il
+      // soffitto e' il cielo. Fra un locale e un cortile invece il piano resta,
+      // all'altezza del locale piu' alto, se no sopra l'architrave si vedrebbe
+      // uno spicchio di cielo dentro casa.
+      const indoors = around.filter((room) => !room.outdoor);
+      if (!indoors.length) continue;
+      const mixed = indoors.length !== around.length;
+      const sill = mixed
+        ? Math.max(...indoors.map((room) => room.height))
+        : Math.min(...indoors.map((room) => room.height));
       const ceil = new THREE.Mesh(doorFloor, thresholdCeil);
       ceil.rotation.x = Math.PI / 2;
       ceil.position.set(cx, sill - 0.03, cz);
@@ -600,10 +726,14 @@ export function createScene(canvas, options = {}) {
   // due colori: e' il prezzo di un solo draw call invece di trecento.
   const wallGeometry = new THREE.BoxGeometry(CELL, WALL_H, CELL);
   const wallMaterial = new THREE.MeshLambertMaterial({ map: wallTexture() });
-  const walls = new THREE.InstancedMesh(wallGeometry, wallMaterial, WALL_CELLS.length);
+  // Le celle che toccano solo cortili non sono muri da sette metri e sessanta:
+  // sono parapetti alti quanto il cortile, e sopra ci passa lo sguardo. Stanno
+  // in una mesh a parte, con la loro altezza, mentre i muri veri restano quelli.
+  const tallCells = WALL_CELLS.filter((cell) => wallHeightAt(cell.x, cell.y) >= WALL_H);
+  const walls = new THREE.InstancedMesh(wallGeometry, wallMaterial, tallCells.length);
   const matrix = new THREE.Matrix4();
   const tint = new THREE.Color();
-  WALL_CELLS.forEach((cell, index) => {
+  tallCells.forEach((cell, index) => {
     matrix.makeTranslation((cell.x + 0.5) * CELL, WALL_H / 2, (cell.y + 0.5) * CELL);
     walls.setMatrixAt(index, matrix);
     // Il colore della stanza adiacente piu' vicina: prima le facce, poi gli angoli.
@@ -622,6 +752,33 @@ export function createScene(canvas, options = {}) {
   walls.instanceMatrix.needsUpdate = true;
   if (walls.instanceColor) walls.instanceColor.needsUpdate = true;
   scene.add(walls);
+
+  // I parapetti: una scatola alta quanto la stanza, schiacciata in Y. Con la
+  // cimasa in pietra sopra, che e' quello che li fa leggere come un muro di
+  // recinzione e non come un muro tagliato a meta'.
+  if (LOW_WALLS.length) {
+    const parapetGeometry = new THREE.BoxGeometry(CELL, 1, CELL);
+    const parapetMaterial = new THREE.MeshLambertMaterial({ map: wallTexture() });
+    const parapets = new THREE.InstancedMesh(parapetGeometry, parapetMaterial, LOW_WALLS.length);
+    const copingMaterial = new THREE.MeshLambertMaterial({ color: 0x6f7480 });
+    LOW_WALLS.forEach((cell, index) => {
+      matrix.compose(
+        new THREE.Vector3((cell.x + 0.5) * CELL, cell.height / 2, (cell.y + 0.5) * CELL),
+        new THREE.Quaternion(),
+        new THREE.Vector3(1, cell.height, 1),
+      );
+      parapets.setMatrixAt(index, matrix);
+      const room = roomAt((cell.x + 0.5) * CELL, (cell.y + 0.5) * CELL);
+      tint.setHex(room ? room.theme.wall : COLORS.wall);
+      parapets.setColorAt(index, tint);
+      const coping = new THREE.Mesh(new THREE.BoxGeometry(CELL, 0.12, CELL + 0.08), copingMaterial);
+      coping.position.set((cell.x + 0.5) * CELL, cell.height + 0.06, (cell.y + 0.5) * CELL);
+      scene.add(coping);
+    });
+    parapets.instanceMatrix.needsUpdate = true;
+    if (parapets.instanceColor) parapets.instanceColor.needsUpdate = true;
+    scene.add(parapets);
+  }
 
   // Battiscopa: una mesh sola per tutte le pareti. 18 cm di altezza bastano a
   // far leggere dove finisce il pavimento e a dare la misura di una stanza.
@@ -861,6 +1018,72 @@ export function createScene(canvas, options = {}) {
         wheel.position.set(sx * (w / 2 - 0.06), 0.06, sz * (d / 2 - 0.06));
         group.add(wheel);
       });
+    } else if (prop.kind === 'tree') {
+      // Tronco storto e tre palle di chioma scure: a 320x240 un albero e' una
+      // sagoma, e la sagoma basta a dire che si e' fuori.
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.045, w * 0.075, h * 0.55, 6), materials.wood);
+      trunk.position.y = h * 0.275;
+      group.add(trunk);
+      [[0, 0.62, 0, 1], [-0.16, 0.5, 0.1, 0.62], [0.18, 0.52, -0.08, 0.58]].forEach(([dx, up, dz, scale]) => {
+        const crown = new THREE.Mesh(new THREE.SphereGeometry(w * 0.42 * scale, 6, 5), materials.green);
+        crown.position.set(dx * w, h * up, dz * h);
+        crown.scale.y = 0.85;
+        group.add(crown);
+      });
+      // Qualche ramo basso: la chioma non deve galleggiare sul tronco.
+      [[0.35, 0.42], [-0.3, 0.38]].forEach(([dx, up]) => {
+        const branch = new THREE.Mesh(new THREE.BoxGeometry(w * 0.5, 0.06, 0.06), materials.wood);
+        branch.position.set(dx * w * 0.4, h * up, 0);
+        branch.rotation.z = dx > 0 ? 0.5 : -0.5;
+        group.add(branch);
+      });
+    } else if (prop.kind === 'lamp') {
+      // Lampione: palo, braccio, testa. La testa e' accesa, il palo no.
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, h, 6), materials.metal);
+      pole.position.y = h / 2;
+      group.add(pole);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 7, 5), new THREE.MeshBasicMaterial({ color: accent }));
+      head.position.y = h;
+      group.add(head);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.14, 0.14, 8, 1, true), materials.dark);
+      cap.position.y = h + 0.12;
+      group.add(cap);
+      // Alone: un disco trasparente sotto la testa, che nella nebbia si vede
+      // prima della testa stessa.
+      const halo = new THREE.Mesh(
+        new THREE.SphereGeometry(0.55, 8, 6),
+        new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.16, depthWrite: false }),
+      );
+      halo.position.y = h;
+      group.add(halo);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.22, 6), materials.dark);
+      base.position.y = 0.11;
+      group.add(base);
+    } else if (prop.kind === 'hedge') {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), materials.green);
+      body.position.y = h / 2;
+      group.add(body);
+      // Cimatura irregolare: tre blocchi piu' bassi sopra, sfalsati.
+      for (let i = 0; i < 3; i += 1) {
+        const lump = new THREE.Mesh(
+          new THREE.BoxGeometry(w / 3.4, 0.16, d * 0.9),
+          new THREE.MeshLambertMaterial({ color: 0x27512f }),
+        );
+        lump.position.set(-w / 3 + i * (w / 3), h + 0.04, (i % 2 ? 0.05 : -0.05));
+        group.add(lump);
+      }
+    } else if (prop.kind === 'planter') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.8, d), new THREE.MeshLambertMaterial({ color: 0x585e66 }));
+      box.position.y = h * 0.4;
+      group.add(box);
+      const soil = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.86, d * 0.86), new THREE.MeshLambertMaterial({ color: 0x1d1a17 }));
+      soil.rotation.x = -Math.PI / 2;
+      soil.position.y = h * 0.8 + 0.005;
+      group.add(soil);
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(w * 0.3, 6, 4), materials.green);
+      bush.position.y = h * 0.8 + w * 0.24;
+      bush.scale.y = 0.8;
+      group.add(bush);
     }
 
     scene.add(group);
@@ -1035,6 +1258,9 @@ export function createScene(canvas, options = {}) {
 
     // Una lampada appesa: filo, paralume e bulbo. Il filo e' quello che fa
     // capire quanto e' alto il soffitto, che era l'altro difetto delle stanze.
+    // Fuori non c'e' un filo a cui appendere niente: la luce e' alta e senza
+    // apparecchio, e il lampione che si vede e' un arredo, non questa luce.
+    if (item.outdoor) return light;
     const drop = Math.max(0.3, (item.ceil || item.y + 1) - (item.y + 0.1));
     const cord = new THREE.Mesh(
       new THREE.CylinderGeometry(0.012, 0.012, drop, 4),
@@ -1116,8 +1342,27 @@ export function createScene(canvas, options = {}) {
       dust.rotation.y = elapsed * 0.015;
       dust.position.y = Math.sin(elapsed * 0.27) * 0.12;
 
+      // La nebbia del locale in cui si sta. Dentro e' fitta e violacea, fuori
+      // e' rada e blu: la stanza dopo si vede solo quando ci si e' dentro, e il
+      // cortile si apre un pezzo per volta invece di comparire tutto insieme
+      // appena si apre la porta. Il passaggio dura un secondo e mezzo, il tempo
+      // di attraversare la soglia.
+      const here = roomAt(eye.x, eye.z);
+      const target = (here && FOG_BY_ROOM.get(here.id)) || FOG_INDOOR;
+      const blend = Math.min(0.6, 1 - Math.exp(-dt * 2.2));
+      scene.fog.density += (target.density - scene.fog.density) * blend;
+      scene.fog.color.lerp(target.color, blend);
+      renderer.setClearColor(scene.fog.color, 1);
+      // Senza soffitto non c'e' niente che rimandi la luce in basso: fuori
+      // l'ambiente si alza, altrimenti il selciato resta nero.
+      const outdoors = !!(here && here.outdoor);
+      ambient.intensity += ((outdoors ? 0.95 : 0.55) - ambient.intensity) * blend;
+
       renderer.render(scene, camera);
     },
+    // Per il banco di prova: la nebbia del momento. Un test puo' cosi' vedere
+    // che entrando in un cortile la nebbia si e' davvero aperta.
+    fog: () => ({ density: scene.fog.density, color: scene.fog.color.getHexString() }),
     // La scala la fa il CSS: il framebuffer resta 320x240.
     resize() {
       renderer.setSize(RES.w, RES.h, false);
@@ -1137,9 +1382,12 @@ export function createScene(canvas, options = {}) {
     },
     info: () => ({
       rooms: ROOMS.length,
-      walls: WALL_CELLS.length,
+      walls: tallCells.length,
+      parapets: LOW_WALLS.length,
       props: PROPS.length,
       spines: spines.length,
+      ceilings,
+      stars: starCount,
       consoles: consoles.length,
       lights: lights.length,
     }),

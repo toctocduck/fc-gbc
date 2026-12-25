@@ -88,6 +88,16 @@ export function installFakeThree() {
         };
       }
       if (prop === 'Vector3' || prop === 'Vector2') return Vec;
+      if (prop === 'Fog' || prop === 'FogExp2') {
+        return class Fog {
+          constructor(color = 0, density = 0.01) {
+            this.color = new (THREE.Color)(color);
+            this.density = density;
+            this.near = 1;
+            this.far = 100;
+          }
+        };
+      }
       if (prop === 'Matrix4') {
         return class Matrix4 {
           makeTranslation() { return this; }

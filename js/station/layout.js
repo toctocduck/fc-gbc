@@ -19,7 +19,7 @@
 //
 // Nessun import di three.js e nessun DOM: la pianta si puo' provare a piedi.
 import { LAYOUT_SEED } from './config.js';
-import { ROUTE, gridFor, isCorridorBand, releasePositions, roomsNeeded, roomsPerBand } from './plan.js';
+import { ROUTE, gridFor, isCorridorBand, isOutdoorBand, releasePositions, roomsNeeded, roomsPerBand } from './plan.js';
 
 // Generatore deterministico: stessa radice, stessa sequenza di numeri.
 export function mulberry32(seed) {
@@ -70,30 +70,43 @@ export function generateRoute({
   const bands = [];
   const maxBands = Math.floor((size - 1) / (ROUTE.minBand + 1)) * ROUTE.corridorEvery;
   let y = 1;
+  let indoor = 0;
 
-  while (rooms.length < needed) {
+  // Le fasce all'aperto non contano fra le stanze necessarie: si generano
+  // finche' le stanze al chiuso non bastano per tutte le sale d'ascolto. Una
+  // fascia all'aperto e' una stanza sola, larga quanto la griglia: e' un
+  // cortile, non una fila di stanze senza soffitto.
+  while (indoor < needed) {
     if (bands.length >= maxBands) {
       throw new Error(`griglia ${size} troppo piccola per ${needed} stanze`);
     }
     const room = size - 2 - y + 1;
-    const corridor = isCorridorBand(bands.length);
-    const wanted = corridor
-      ? ROUTE.corridorDepth
+    const outdoor = isOutdoorBand(bands.length);
+    const corridor = !outdoor && isCorridorBand(bands.length);
+    const minDepth = outdoor
+      ? ROUTE.outdoorMin
+      : (corridor ? ROUTE.corridorDepth : ROUTE.minBand);
+    const maxDepth = outdoor ? ROUTE.outdoorMax : (corridor ? ROUTE.corridorDepth : ROUTE.maxBand);
+    const wanted = outdoor || corridor
+      ? minDepth + Math.floor(rng() * (maxDepth - minDepth + 1))
       : ROUTE.minBand + Math.floor(rng() * (ROUTE.maxBand - ROUTE.minBand + 1));
-    const height = Math.min(ROUTE.maxBand, room, wanted);
-    if (height < (corridor ? ROUTE.corridorDepth : ROUTE.minBand)) {
+    const height = Math.min(maxDepth, room, wanted);
+    if (height < minDepth) {
       throw new Error(`griglia ${size}: la fascia ${bands.length} non entra`);
     }
-    const widths = bandWidths(size, perBand, rng, bands.length === 0);
-    const band = { index: bands.length, y0: y, y1: y + height - 1, rooms: [], corridor };
+    const widths = outdoor ? [size - 2] : bandWidths(size, perBand, rng, bands.length === 0);
+    const band = {
+      index: bands.length, y0: y, y1: y + height - 1, rooms: [], corridor, outdoor,
+    };
     let x = 1;
     widths.forEach((width, slot) => {
       const rect = { x0: x, y0: y, x1: x + width - 1, y1: y + height - 1 };
       const index = rooms.length;
       rooms.push({
-        id: `r${index}`, index, band: band.index, slot, cells: rect, width, height, corridor,
+        id: `r${index}`, index, band: band.index, slot, cells: rect, width, height, corridor, outdoor,
       });
       band.rooms.push(index);
+      if (!outdoor) indoor += 1;
       x = rect.x1 + 2;
     });
 
@@ -129,7 +142,7 @@ export function generateRoute({
   // Le sale d'ascolto stanno solo nelle fasce larghe: un corridoio non ha
   // spazio per una panca ne' senso per fermarsi.
   const hallPositions = order
-    .map((index, position) => (rooms[index].corridor || position === 0 ? null : position))
+    .map((index, position) => (rooms[index].corridor || rooms[index].outdoor || position === 0 ? null : position))
     .filter((position) => position !== null);
   const positionRooms = releasePositions(hallPositions.length ? hallPositions : order.map((_, i) => i), count);
   const releaseRooms = positionRooms.map((position, slot) => ({

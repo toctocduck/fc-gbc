@@ -3,7 +3,7 @@
 // possono percorrerlo davvero senza browser.
 import { CELL, DOOR_WIDTH, GRID, LAYOUT_SEED, RADIUS, SHOP, WALL_H } from './config.js';
 import { ROUTE } from './plan.js';
-import { CORRIDOR_THEMES, HALL_THEMES, LIMINAL_THEMES, THEME_BY_ID } from './themes.js';
+import { CORRIDOR_THEMES, HALL_THEMES, LIMINAL_THEMES, OUTDOOR_THEMES, THEME_BY_ID } from './themes.js';
 import { generateRoute, mulberry32 } from './layout.js';
 import { RELEASE_COUNT } from './wings.js';
 
@@ -136,6 +136,7 @@ function assignThemes() {
 
   const corridorBag = bagOf(CORRIDOR_THEMES, rng);
   const hallBag = bagOf(HALL_THEMES, rng);
+  const outdoorBag = bagOf(OUTDOOR_THEMES, rng);
   let last = THEME_BY_ID.shop.id;
 
   // L'ordine di cammino decide la sequenza dei temi, non l'indice della stanza:
@@ -146,7 +147,9 @@ function assignThemes() {
       last = themes.get(room.id).id;
       return;
     }
-    const theme = room.corridor ? corridorBag(last) : hallBag(last);
+    const theme = room.outdoor
+      ? outdoorBag(last)
+      : (room.corridor ? corridorBag(last) : hallBag(last));
     last = theme.id;
     themes.set(room.id, theme);
   });
@@ -165,6 +168,8 @@ const SLOT_OF = new Map(LAYOUT.releaseRooms.map((entry) => [entry.index, entry.s
 // I corridoi tengono il soffitto basso perche' sono stretti; le sale partono
 // dal tema e salgono se sono grandi.
 function roomHeight(theme, room, area) {
+  // All'aperto non c'e' soffitto: `height` e' il parapetto, e resta basso.
+  if (room.outdoor) return Math.min(3.6, Math.max(2.4, theme.height));
   if (room.corridor) return Math.min(3.6, Math.max(2.6, theme.height));
   let height = theme.height;
   if (area > 260) height = Math.max(height, 6.0);
@@ -183,10 +188,14 @@ export const ROOMS = LAYOUT.rooms.map((room) => {
     theme,
     label: theme.id === 'shop' ? SHOP.name : (LAYOUT.sealed.room === room.index ? `${theme.label} / PROSSIMA USCITA` : theme.label),
     kind: theme.id === 'shop' ? 'shop' : (slot !== null ? 'ascolto' : 'stanza'),
-    role: theme.id === 'shop' ? 'shop' : (slot !== null ? 'ascolto' : 'passaggio'),
+    role: theme.id === 'shop' ? 'shop' : (slot !== null ? 'ascolto' : (room.outdoor ? 'esterno' : 'passaggio')),
     releaseSlot: slot,
     walk: ORDER_OF.get(room.index) ?? 0,
     sealed: LAYOUT.sealed.room === room.index,
+    // All'aperto la stanza non ha soffitto: la scena lo salta, e sopra il
+    // parapetto si vede il cielo invece di un piano grigio.
+    outdoor: !!room.outdoor,
+    ceiling: !room.outdoor,
     area,
     height: roomHeight(theme, room, area),
     rect,
@@ -202,7 +211,7 @@ const ROOM_BY_ID = new Map(ROOMS.map((room) => [room.id, room]));
 // si gira intorno alla vasca, non ci si passa sopra.
 const DECK = 1.6;
 ROOMS.forEach((room) => {
-  if (!room.theme.basin || room.corridor) return;
+  if (!room.theme.basin || room.corridor || room.outdoor) return;
   const x0 = room.rect.x0 + DECK;
   const x1 = room.rect.x1 - DECK;
   const z0 = room.rect.z0 + DECK;
@@ -235,6 +244,36 @@ export const WALL_CELLS = (() => {
   }
   return cells;
 })();
+
+// Muri bassi: dove una cella di muro tocca solo stanze all'aperto diventa un
+// parapetto, non un muro da sette metri. E' quello che fa leggere l'uscita:
+// sopra il muro si vede il cielo, e la citta' oltre il muro arriva dalla nebbia.
+// I muri che toccano anche una stanza al chiuso restano alti: sono la facciata
+// dell'edificio da cui si e' usciti.
+export const LOW_WALLS = (() => {
+  const list = [];
+  WALL_CELLS.forEach((cell) => {
+    const around = [
+      [cell.x + 1, cell.y], [cell.x - 1, cell.y], [cell.x, cell.y + 1], [cell.x, cell.y - 1],
+    ].filter(([x, y]) => isOpenCell(x, y));
+    if (!around.length) return;
+    const rooms = around.map(([x, y]) => roomAt((x + 0.5) * CELL, (y + 0.5) * CELL));
+    // Una cella aperta senza stanza (una porta) vale come chiuso: sopra una
+    // porta non si passa con il cielo in testa.
+    if (rooms.some((room) => !room || !room.outdoor)) return;
+    const height = Math.max(...rooms.map((room) => room.height));
+    list.push({ x: cell.x, y: cell.y, height });
+  });
+  return list;
+})();
+
+const LOW_WALL_KEYS = new Set(LOW_WALLS.map((cell) => `${cell.x},${cell.y}`));
+
+// Il muro di una cella: pieno, oppure parapetto se e' all'aperto.
+export function wallHeightAt(cx, cy) {
+  if (!LOW_WALL_KEYS.has(`${cx},${cy}`)) return WALL_H;
+  return LOW_WALLS.find((cell) => cell.x === cx && cell.y === cy).height;
+}
 
 // ------------------------------------------------------------------ terminali
 // Un terminale e' un leggio davanti a una parete: il muro ha la copertina, il
@@ -355,6 +394,13 @@ const SIZES = {
   shelfRow: { width: 3.0, depth: 0.6, height: 1.5, place: 'wall', solid: true },
   freezer: { width: 2.6, depth: 1.0, height: 0.9, place: 'floor', solid: true },
   cart: { width: 0.9, depth: 0.6, height: 0.95, place: 'floor', solid: true },
+  // Arredi da esterno: albero, lampione, siepe, fioriera. Il lampione non e'
+  // solo un palo: e' il punto in cui una stanza senza soffitto ha una luce
+  // sua, e da lontano nella nebbia si vede prima quello del muro.
+  tree: { width: 3.0, depth: 3.0, height: 5.6, place: 'floor', solid: true },
+  lamp: { width: 0.45, depth: 0.45, height: 3.6, place: 'floor', solid: true },
+  hedge: { width: 3.6, depth: 0.8, height: 1.05, place: 'floor', solid: true },
+  planter: { width: 1.0, depth: 1.0, height: 0.7, place: 'floor', solid: true },
 };
 
 export const PROP_SIZES = SIZES;
@@ -496,7 +542,13 @@ function buildProps(room) {
     if (size.place === 'wall') {
       // Prima i tratti lunghi, poi le frazioni: il centro del muro libero e'
       // il posto naturale, i bordi servono quando il centro e' gia' preso.
-      const order = shuffle(runs);
+      // Le vetrine di un cortile vanno sulla facciata lunga, non sui due lati
+      // corti: li' fuori non c'e' niente da guardare, e una finestra illuminata
+      // su un muro di recinzione e' un errore che si vede.
+      const facade = room.outdoor && kind === 'window'
+        ? runs.filter((run) => run.side === 'n' || run.side === 's')
+        : [];
+      const order = shuffle(facade.length ? facade : runs);
       const fractions = shuffle([0.5, 0.2, 0.8, 0.05, 0.95, 0.35, 0.65]);
       for (const run of order) {
         for (const t of fractions) {
@@ -532,7 +584,52 @@ function buildProps(room) {
     return false;
   };
 
+  // Un arredo in un punto preciso, non pescato a caso: fuori serve, perche' i
+  // lampioni devono stare in fila e non dove capita.
+  const put = (kind, x, z, yaw = 0) => {
+    const size = SIZES[kind];
+    if (!size) return false;
+    const candidate = {
+      room: room.id,
+      kind,
+      width: size.width,
+      depth: size.depth,
+      height: size.full ? room.height : size.height,
+      color: room.theme.light,
+      text: null,
+      x,
+      z,
+      y: 0,
+      yaw,
+      side: null,
+    };
+    if (!fits(footprint(candidate))) return false;
+    props.push(candidate);
+    taken.push(footprint(candidate));
+    return true;
+  };
+
   (room.theme.props || []).forEach(place);
+
+  // All'aperto il kit si ripete e i lampioni si mettono in fila lungo l'asse
+  // del cammino, uno ogni 16 m, alternati sui due lati. Nella nebbia si vede
+  // prima il primo lampione, poi il secondo: e' il modo in cui un cortile lungo
+  // cento metri si attraversa, e senza quella fila resterebbe un piazzale
+  // vuoto con quattro oggetti in mezzo.
+  if (room.outdoor) {
+    (room.theme.props || []).forEach(place);
+    const wide = room.rect.x1 - room.rect.x0 >= room.rect.z1 - room.rect.z0;
+    const from = wide ? room.rect.x0 : room.rect.z0;
+    const to = wide ? room.rect.x1 : room.rect.z1;
+    const middle = wide ? room.center.z : room.center.x;
+    const far = (wide ? room.rect.z1 - room.rect.z0 : room.rect.x1 - room.rect.x0) * 0.32;
+    let side = 0;
+    for (let at = from + 7; at <= to - 7; at += 16) {
+      const offset = side % 2 === 0 ? -far : far;
+      put('lamp', wide ? at : middle + offset, wide ? middle + offset : at);
+      side += 1;
+    }
+  }
 
   // Il negozio ha due espositori in piu': e' il posto dove i dischi si vedono
   // davvero, e stanno appoggiati al muro come in un negozio vero.
@@ -634,7 +731,7 @@ export const SOLIDS = [
 // Battiscopa: un filo di 18 cm lungo ogni parete di ogni stanza. Sembra un
 // dettaglio e invece e' quello che fa leggere la scala: senza, una parete da
 // sette metri e' solo un muro grigio.
-export const SKIRTS = ROOMS.flatMap((room) => {
+export const SKIRTS = ROOMS.filter((room) => !room.outdoor).flatMap((room) => {
   const spots = sideSpots(room);
   return ['n', 's', 'w', 'e'].flatMap((side) => (spots[side] || []).map((spot) => {
     const n = NORMALS[side];
@@ -682,6 +779,27 @@ export function pointFree(x, z, radius = RADIUS) {
 // ----------------------------------------------------------------------- luci
 export const LIGHTS = ROOMS.flatMap((room) => {
   const area = (room.rect.x1 - room.rect.x0) * (room.rect.z1 - room.rect.z0);
+
+  // All'aperto non c'e' una lampada appesa al soffitto: la luce viene dal
+  // cielo, sta alta e illumina largo. In un cortile lungo cento metri una luce
+  // sola lascerebbe metta' del selciato nera, quindi se ne mette una ogni 22 m,
+  // alternata sui due lati come i lampioni veri.
+  if (room.outdoor) {
+    const span = room.rect.x1 - room.rect.x0;
+    const count = Math.max(1, Math.round(span / 22));
+    const step = span / count;
+    return Array.from({ length: count }, (_, index) => ({
+      x: room.rect.x0 + step * (index + 0.5),
+      z: index % 2 === 0 ? room.rect.z0 + (room.rect.z1 - room.rect.z0) * 0.32 : room.rect.z0 + (room.rect.z1 - room.rect.z0) * 0.68,
+      y: 4.6,
+      ceil: null,
+      outdoor: true,
+      color: room.theme.light,
+      intensity: room.theme.intensity,
+      distance: room.theme.distance,
+      room: room.id,
+    }));
+  }
   // In una stanza alta la stessa lampada illumina meno: si compensa con
   // l'altezza, altrimenti i soffitti da sei metri restano neri in cima.
   const lift = Math.max(0, room.height - 3.2);
@@ -789,6 +907,25 @@ export function validateStation() {
     if (room.theme.basin && !room.basin) problems.push(`${room.id}: ${room.theme.id} senza vasca`);
     if (room.basin && (room.basin.x1 - room.basin.x0 < 4 || room.basin.z1 - room.basin.z0 < 3)) problems.push(`${room.id}: vasca troppo piccola`);
   });
+
+  // All'aperto: nessun soffitto, parapetto basso, nessuna vasca, nessuna sala
+  // d'ascolto. Una stanza all'aperto e' un passaggio, e il suo bello e' che
+  // sopra il muro c'e' il cielo invece di un piano grigio a sette metri.
+  const outdoors = ROOMS.filter((room) => room.outdoor);
+  if (!outdoors.length) problems.push('nessuna stanza all aperto');
+  outdoors.forEach((room) => {
+    if (room.ceiling) problems.push(`${room.id}: stanza all aperto con soffitto`);
+    if (room.height < 2.4 || room.height > 3.7) problems.push(`${room.id}: parapetto ${room.height.toFixed(1)} m`);
+    if (!room.theme.outdoor) problems.push(`${room.id}: tema ${room.theme.id} non da esterno`);
+    if (room.basin) problems.push(`${room.id}: vasca all aperto`);
+    if (room.releaseSlot !== null) problems.push(`${room.id}: sala d ascolto all aperto`);
+    if (room.cells.x1 - room.cells.x0 + 1 !== grid - 2) problems.push(`${room.id}: cortile largo ${room.cells.x1 - room.cells.x0 + 1} celle, non tutta la fascia`);
+  });
+  if (LOW_WALLS.length < 4) problems.push(`parapetti: ${LOW_WALLS.length}`);
+  // Le stanze all'aperto non devono mai essere l'ultima del percorso: la porta
+  // chiusa sta su un muro, non su un parapetto.
+  const lastRoom = ROOMS.reduce((best, room) => (room.walk > best.walk ? room : best), ROOMS[0]);
+  if (lastRoom.outdoor) problems.push('la porta chiusa finirebbe all aperto');
 
   // Gli arredi addossati alla parete devono toccarla: era il difetto da
   // correggere, e se qualcuno rimette un mobile in mezzo alla stanza il test lo
@@ -902,5 +1039,7 @@ export const STATS = {
   bands: LAYOUT.bands.length,
   metres: metreWalk(),
   sealed: SEALED ? `${SEALED.cell.x},${SEALED.cell.y}` : null,
+  outdoor: ROOMS.filter((room) => room.outdoor).length,
+  lowWalls: LOW_WALLS.length,
   themes: new Set(ROOMS.map((room) => room.theme.id)).size,
 };

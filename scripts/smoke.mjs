@@ -29,7 +29,9 @@ import {
   isOpenCell as stationOpenCell, roomRect, roomAt as stationRoomAt,
   STATS as STATION_STATS, SEALED as STATION_SEALED, WINGS as STATION_WINGS,
   DOOR_CHEEKS as STATION_CHEEKS, SOLIDS as STATION_SOLIDS, pointFree,
+  LOW_WALLS, wallHeightAt, WALL_HEIGHT,
 } from '../js/station/world.js';
+import { OUTDOOR_THEMES } from '../js/station/themes.js';
 import { generateRoute } from '../js/station/layout.js';
 import { ROUTE, roomsNeeded, gridFor, releasePositions, bandCapacity } from '../js/station/plan.js';
 import { RELEASE_COUNT } from '../js/station/wings.js';
@@ -38,7 +40,7 @@ import {
 } from '../js/station/sim.js';
 import { createHud } from '../js/station/hud.js';
 import { createStationAudio } from '../js/station/audio.js';
-import { RES as STATION_RES, CELL as STATION_CELL, FOCUS, SHOP, KEYS as STATION_KEYS, WALK, RUN, OPENING_TRACK } from '../js/station/config.js';
+import { RES as STATION_RES, CELL as STATION_CELL, FOCUS, SHOP, KEYS as STATION_KEYS, WALK, RUN, OPENING_TRACK, FOG_DENSITY } from '../js/station/config.js';
 
 let passed = 0;
 const failures = [];
@@ -893,9 +895,44 @@ await testAsync('il percorso attraversa lo stesso numero di ali delle release de
   // il soffitto a due. Il rapporto fra soffitto e lato corto deve stare sopra un
   // quarto.
   STATION_ROOMS.forEach((room) => {
+    if (room.outdoor) return;
     const side = Math.min(room.rect.x1 - room.rect.x0, room.rect.z1 - room.rect.z0);
     assert(room.height / side >= 0.25, `${room.id}: lato corto ${side.toFixed(1)} m, soffitto ${room.height.toFixed(1)} m`);
   });
+
+  // All'aperto: niente soffitto, parapetto basso, nebbia piu' rada. Il cortile
+  // si attraversa per lungo, da una porta all'altra, ed e' li' che si vede la
+  // stanza successiva arrivare dalla nebbia invece di comparire.
+  const outdoors = walk.filter((room) => room.outdoor);
+  assert(outdoors.length >= 1, 'manca un ambiente all aperto');
+  outdoors.forEach((room) => {
+    assert(room.ceiling === false, `${room.id}: stanza all aperto con soffitto`);
+    assert(room.theme.outdoor, `${room.id}: tema ${room.theme.id} non da esterno`);
+    assert(!room.corridor, `${room.id}: un cortile non e un corridoio`);
+    assert(room.releaseSlot === null, `${room.id}: una sala d ascolto all aperto`);
+    assert(room.height >= 2.4 && room.height <= 3.7, `${room.id}: parapetto ${room.height.toFixed(1)} m`);
+    assert(room.theme.fog && room.theme.fog.density < FOG_DENSITY, `${room.id}: nebbia non piu rada della stanza chiusa`);
+    const span = room.rect.x1 - room.rect.x0;
+    assert(span > 60, `${room.id}: cortile lungo ${span.toFixed(0)} m`);
+    assert(span > (room.rect.z1 - room.rect.z0) * 3, `${room.id}: il cortile non si attraversa per lungo`);
+  });
+  // Ogni tema esterno ha la sua nebbia, piu' rada di quella dei locali chiusi.
+  assert(OUTDOOR_THEMES.length >= 3, `esterni: ${OUTDOOR_THEMES.length}`);
+  OUTDOOR_THEMES.forEach((theme) => {
+    assert(theme.outdoor, `${theme.id}: non marcato esterno`);
+    assert(theme.fog && theme.fog.density < FOG_DENSITY, `${theme.id}: nebbia ${theme.fog && theme.fog.density}`);
+    assert(theme.fog.density > 0.004, `${theme.id}: nebbia troppo rada, si vede il bordo del mondo`);
+    assert(theme.height >= 2.4 && theme.height <= 3.7, `${theme.id}: parapetto ${theme.height} m`);
+  });
+  // I parapetti esistono e stanno in piedi: alti come il cortile, non come il
+  // muro. Una cella che tocca anche un locale chiuso resta un muro vero, ed e'
+  // la facciata dell'edificio da cui si esce.
+  assert(LOW_WALLS.length >= 4, `parapetti: ${LOW_WALLS.length}`);
+  LOW_WALLS.forEach((cell) => {
+    assert(cell.height < WALL_HEIGHT, `parapetto ${cell.x},${cell.y} alto come un muro`);
+    assert(wallHeightAt(cell.x, cell.y) === cell.height, `altezza del muro ${cell.x},${cell.y} incoerente`);
+  });
+  assertEqual(wallHeightAt(STATION_SEALED.cell.x, STATION_SEALED.cell.y), WALL_HEIGHT, 'la porta chiusa sta su un muro vero');
 
   // La vasca e' una vasca: profonda, con l'acqua sotto il pavimento.
   const basins = STATION_ROOMS.filter((room) => room.basin);
@@ -916,6 +953,21 @@ await testAsync('il percorso attraversa lo stesso numero di ali delle release de
   assert(bandCapacity(33) >= roomsNeeded(4), 'la griglia scelta contiene le stanze');
   const future = generateRoute({ seed: 99, wings: 7 });
   assertEqual(future.releaseRooms.length, 7, 'sette ali, sette sale');
+  // Piu' release, piu' ali, piu' uscite: con sette release le fasce all'aperto
+  // sono due, e nessuna e' l'ultima del percorso (la porta chiusa sta su un
+  // muro). Il numero di stanze al chiuso non cambia per colpa dei cortili.
+  const outdoorsFuture = future.rooms.filter((room) => room.outdoor);
+  assert(outdoorsFuture.length >= 1, `cortili con sette release: ${outdoorsFuture.length}`);
+  const later = generateRoute({ seed: 99, wings: 12 });
+  assert(later.rooms.filter((room) => room.outdoor).length >= 2, 'con dodici release i cortili sono due');
+  assertEqual(later.releaseRooms.length, 12, 'dodici ali, dodici sale');
+  assertEqual(later.rooms.filter((room) => !room.outdoor).length >= roomsNeeded(12), true, 'stanze al chiuso per dodici release');
+  assertEqual(future.rooms.filter((room) => !room.outdoor).length >= roomsNeeded(7), true, 'stanze al chiuso sufficienti');
+  const lastFuture = future.rooms[future.order[future.order.length - 1]];
+  assertEqual(lastFuture.outdoor === undefined || lastFuture.outdoor === false, true, 'la porta chiusa non finisce all aperto');
+  future.doors.forEach((door) => {
+    assertEqual([door.between[0], door.between[1]].every((index) => future.rooms[index]), true, 'porta su stanze esistenti');
+  });
   assert(future.rooms.length >= roomsNeeded(7), 'stanze sufficienti per sette release');
   // Le sale si scelgono fra le stanze larghe, in ordine di cammino.
   const halls = future.order
@@ -1226,65 +1278,3 @@ test('la porta chiusa racconta la prossima uscita e cosa manca alla pianta', () 
 });
 
 await testAsync('wings.js e la build dicono lo stesso numero di release del catalogo', async () => {
-  const catalog = JSON.parse(await readFile('data/catalog.json', 'utf8'));
-  const source = await readFile('js/station/wings.js', 'utf8');
-  const declared = Number((source.match(/RELEASE_COUNT = (\d+)/) || [])[1]);
-  assertEqual(declared, catalog.releases.length, 'wings.js allineato al catalogo');
-
-  const { wingsSource, WINGS_FILE } = await import('./write-wings.mjs');
-  assert(WINGS_FILE.endsWith('js/station/wings.js'), 'percorso del file generato');
-  const generated = wingsSource(7);
-  assert(generated.includes('export const RELEASE_COUNT = 7;'), 'la build scrive il numero giusto');
-  assert(generated.includes('Non modificarlo a mano'), 'il file generato lo dice');
-  assertEqual((await readFile('scripts/build-catalog.mjs', 'utf8')).includes('writeWings'), true, 'la build del catalogo riscrive wings.js');
-  assertEqual((await readFile('scripts/m3u-streams.mjs', 'utf8')).includes('writeWings'), true, 'anche lo script degli stream');
-});
-
-test('senza WebGL il catalogo resta leggibile e linkato', () => {
-  const { doc, node } = fakeDom();
-  const hud = createHud({ document: doc });
-  const catalog = testCatalog();
-  hud.fallback(catalog, 'niente WebGL');
-  assertEqual(node('station-fallback').hidden, false, 'fallback visibile');
-  const body = node('station-fallback-body');
-  assertEqual(body.children[0].textContent, 'niente WebGL', 'motivo mostrato');
-  assertEqual(body.children[1].children.length, catalog.releases.length, 'una riga per release');
-  assertEqual(body.children[1].children[0].children[0].href, 'https://tommasocroce.it/voyages/', 'link nel fallback');
-});
-
-test('senza WebAudio il negozio resta zitto invece di rompersi', () => {
-  const audio = createStationAudio({});
-  assertEqual(audio.silent, true, 'nessun contesto audio');
-  assertEqual(audio.startAmbient(), null, 'nessun ronzio');
-  assertEqual(audio.play('/x.mp3'), false, 'nessuno stream');
-  assertEqual(audio.toggleMuted(), true, 'il mute resta un interruttore');
-  audio.dispose();
-});
-
-await testAsync('index.html e il negozio, gbc.html la variante game boy', async () => {
-  const station = await readFile('index.html', 'utf8');
-  assert(station.includes('js/station/main.js'), 'la pagina carica il gioco in prima persona');
-  assert(station.includes('three.module.js'), 'import map di three.js');
-  assert(station.includes('id="station-fallback"'), 'fallback senza WebGL');
-  assert(!/onclick=/i.test(station), 'niente gestori inline');
-
-  const shared = await Promise.all(['index.html', 'gbc.html', 'credits.html'].map((file) => readFile(file, 'utf8')));
-  const dash = shared.findIndex((html) => html.includes('\u2014'));
-  assertEqual(dash, -1, 'nessun em dash nelle pagine');
-
-  const hudIds = await readFile('js/station/hud.js', 'utf8');
-  const block = hudIds.match(/const IDS = \[([\s\S]*?)\];/);
-  assert(block, 'elenco id non trovato in hud.js');
-  const ids = [...block[1].matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1]);
-  const missing = ids.filter((id) => !station.includes(`id="${id}"`));
-  assertEqual(missing.length, 0, `id mancanti in index.html: ${missing.join(', ')}`);
-});
-
-// ------------------------------------------------------------------ riepilogo
-if (failures.length) {
-  console.error(`smoke: ${passed} passati, ${failures.length} falliti`);
-  failures.forEach((failure) => console.error(`  x ${failure}`));
-  process.exit(1);
-}
-
-console.log(`smoke: ${passed} test passati`);

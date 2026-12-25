@@ -198,6 +198,11 @@ function updateRoom() {
     const release = releaseForDoor(catalog, room.releaseSlot + 1);
     hud.toast(release ? `SALA / ${release.title.toUpperCase()}` : 'SALA D ASCOLTO');
   }
+  // Uscire si sente: un cortile non e' una stanza piu' grande, e' l'unico posto
+  // dove sopra la testa c'e' il cielo. Si dice una volta, senza spiegare.
+  if (room && room.role === 'esterno' && previous !== null) {
+    hud.toast(`FUORI / ${room.theme.label}`);
+  }
 }
 
 function updatePrompt() {

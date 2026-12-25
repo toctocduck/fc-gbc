@@ -26,6 +26,16 @@ export const ROUTE = {
   corridorEvery: 2,   // una fascia di corridoio ogni due fasce
   widths: 6,          // celle minime per ospitare una stanza in una fascia
   grids: [33, 49, 65, 81, 97, 113, 129],
+
+  // Ogni due fasce larghe una e' all'aperto: un cortile, una strada, un
+  // giardino. Non e' un locale in piu' da arredare, e' l'uscita: il percorso
+  // esce dal chiuso e rientra, e da fuori si vede la facciata da cui si e'
+  // usciti. Una fascia all'aperto e' una stanza sola lunga quanto la griglia,
+  // quindi si attraversa tutta in linea retta. Non conta nel numero di stanze
+  // necessarie: e' un luogo di passaggio, non una stanza di avvicinamento.
+  outdoorEvery: 2,    // una fascia all'aperto ogni due fasce larghe
+  outdoorMin: 4,      // profondita' minima di un cortile, in celle (12.8 m)
+  outdoorMax: 6,      // profondita' massima (19.2 m)
 };
 
 // Quante stanze stanno affiancate in una fascia.
@@ -43,6 +53,16 @@ export function roomsNeeded(wings = 1) {
 // seconda: si entra dal negozio, si attraversa un corridoio, poi una sala.
 export function isCorridorBand(index) {
   return index % ROUTE.corridorEvery === ROUTE.corridorEvery - 1;
+}
+
+// La fascia numero `index` e' all'aperto? Solo le fasce larghe, e solo una ogni
+// `outdoorEvery`: la seconda, poi la sesta, poi la decima. La prima resta al
+// chiuso (si entra da dentro), e ogni cortile ha dopo di se' almeno una fascia
+// di stanze: uscire e rientrare e' il ritmo del percorso.
+export function isOutdoorBand(index) {
+  if (index <= 0) return false;
+  if (index % ROUTE.corridorEvery !== 0) return false;
+  return (index / ROUTE.corridorEvery) % ROUTE.outdoorEvery === 1;
 }
 
 // Stima per difetto, fasce tutte larghe: il numero di stanze che una griglia
