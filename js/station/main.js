@@ -30,6 +30,8 @@ function saveSeen(seen) {
 
 const hud = createHud({
   onClose: () => {
+    // Il prompt dipende da cosa si sta guardando: dopo un pannello va ricalcolato.
+    lastFocusId = null;
     requestLock();
   },
   onPlay: (url, label) => {
@@ -175,8 +177,9 @@ canvas?.addEventListener('click', () => {
   requestLock();
 });
 
+// Bloccare il puntatore non deve nascondere il prompt: quello lo decide il focus.
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement === canvas) hud.setPrompt('');
+  lastFocusId = null;
 });
 
 document.addEventListener('mousemove', (event) => {
