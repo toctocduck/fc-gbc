@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Il catalogo Faircamp di tommasocroce.it come stazione di ascolto in prima persona, resa in stile prima PlayStation con three.js.",
+  "description": "Il catalogo Faircamp di tommasocroce.it come negozio di dischi in prima persona, reso in stile prima PlayStation con three.js.",
   "homepage": "https://toctocduck.github.io/fc-gbc/",
   "repository": {
     "type": "git",

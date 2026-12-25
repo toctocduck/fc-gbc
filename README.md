@@ -1,8 +1,9 @@
-# Stazione FC
+# Dischi Notturni
 
-Il catalogo di [tommasocroce.it](https://tommasocroce.it) sotto forma di gioco: una stazione di ascolto in fondo
-al mare, da attraversare in prima persona. Cinque locali, sei terminali a parete: quattro sono le release, uno e'
-la radio di bordo, uno e' la placca dei credits. Si cammina piano, si legge, si apre la pagina vera del sito.
+Il catalogo di [tommasocroce.it](https://tommasocroce.it) sotto forma di gioco: un negozio di dischi che apre
+solo di notte, da attraversare in prima persona. Un banco e quattro corsie, sei punti di lettura a parete:
+quattro scaffali con le release, uno con il giradischi, uno con la targa dei credits. Si cammina piano, si legge,
+si apre la pagina vera del sito.
 
 Il gioco e' l'interfaccia. Non e' una demo: e' la pagina che si pubblica.
 
@@ -11,10 +12,10 @@ catalogo, grafica a tile. Anche quella e' completa, non un museo.
 
 ## Perche' in prima persona, e perche' cosi'
 
-Il riferimento dichiarato e' la simulazione di esplorazione giapponese di fine anni Novanta: lenta, senza
-combattimento, con la nebbia che chiude l'orizzonte a dieci metri. La resa e' da prima PlayStation: framebuffer
-interno 320x240 scalato a pixel quadrati, nessun antialiasing, texture 64x64 con filtro nearest, geometria a
-scatole.
+Due riferimenti dichiarati: la simulazione di esplorazione giapponese di fine anni Novanta per il ritmo (lenta,
+senza combattimento, con la nebbia che chiude l'orizzonte a pochi metri) e il negozio di dischi come spazio
+fisico, con le copertine da leggere a naso in su. La resa e' da prima PlayStation: framebuffer interno 320x240
+scalato a pixel quadrati, nessun antialiasing, texture 64x64 con filtro nearest, geometria a scatole.
 
 Non e' una scusa per fare meno: e' un vincolo che rende il tutto verificabile. Nessuna immagine di terzi,
 nessun motore preconfezionato, nessun asset da scaricare. Geometria, texture e suono sono generati nel browser
@@ -23,8 +24,8 @@ alla prima esecuzione.
 ## Stato
 
 Funziona: movimento a piedi con scivolamento sui muri, puntamento con il mouse (pointer lock) o con il pollice
-destro, lettura dei terminali a distanza e in cono visivo, pannelli con tracklist e durate, radio di bordo,
-placca dei credits, ronzio ambientale sintetico, mute, memoria dei terminali gia' letti, fallback testuale se
+destro, lettura degli scaffali a distanza e in cono visivo, pannelli con tracklist e durate, giradischi,
+targa dei credits, ronzio ambientale sintetico, mute, memoria degli scaffali gia' letti, fallback testuale se
 WebGL o three.js non arrivano.
 
 Non funziona ancora: la riproduzione audio dei brani. Gli URL degli stream Faircamp non sono indovinabili (gli
@@ -46,8 +47,8 @@ La versione Game Boy sta su `/gbc.html`.
 
 | comando | cosa fa |
 | --- | --- |
-| `npm test` | 42 test senza browser: pianta, collisioni, focus dei terminali, pannelli, catalogo, licenze, macchina a stati GBC |
-| `npm run test:station` | partita simulata nella stazione: BFS sulla griglia, cammino reale fino a tutti e sei i terminali e ritorno |
+| `npm test` | 43 test senza browser: pianta, arredi, collisioni, focus degli scaffali, pannelli, catalogo, licenze, macchina a stati GBC |
+| `npm run test:station` | partita simulata nel negozio: BFS sulla griglia, cammino reale fino a tutti e sei i punti di lettura e ritorno |
 | `npm run test:headless` | partita simulata della versione Game Boy: quattro porte, jukebox, salvataggio |
 | `npm run licences` | valida `assets/manifest.json` e rifiuta licenze non ammesse o file non dichiarati |
 | `npm run check` | tutti e quattro, in fila |
@@ -57,14 +58,14 @@ La versione Game Boy sta su `/gbc.html`.
 ## Struttura
 
 ```
-index.html              la stazione: canvas 320x240, HUD, pannelli, fallback
+index.html              il negozio: canvas 320x240, HUD, pannelli, fallback
 gbc.html                la versione Game Boy Color, completa
 credits.html            credits e licenze, generate dal manifest
 js/station/config.js    metri, risoluzione interna, nebbia, tasti
-js/station/world.js     griglia 13x13, cinque locali, sei terminali, finestre, luci; validazione della pianta
+js/station/world.js     griglia 13x13, banco e quattro corsie, sei punti di lettura, espositori, mensole, insegne; validazione della pianta
 js/station/sim.js       movimento, collisioni a cerchio, bob, focus per distanza e cono
-js/station/scene.js     three.js: geometria, texture procedurali, polvere, flicker delle lampade
-js/station/hud.js       livello HTML: prompt, pannelli, radio, placca, toast, fallback
+js/station/scene.js     three.js: geometria, texture procedurali, dorsi dei dischi, vetrine, neon, polvere
+js/station/hud.js       livello HTML: prompt, pannelli, giradischi, targa, toast, fallback
 js/station/audio.js     ronzio a oscillatori, blip, un elemento audio per gli stream, mute
 js/station/main.js      bootstrap, pointer lock, touch, loop, fallback senza WebGL
 js/catalog.js           lettura e validazione del catalogo, URL verso il sito
@@ -111,6 +112,6 @@ restano la fonte autorevole.
 - Il framebuffer resta 320x240: l'ingrandimento lo fa il CSS a pixel quadrati, non un ridisegno.
 - 320x240 su schermo grande e' volutamente grossolano. Chi ha problemi di vista: il testo dei pannelli e'
   DOM, quindi si ingrandisce con lo zoom del browser senza sfocare.
-- Nessun asset grafico di terzi: cemento, lamiera, acqua, monitor e poster sono disegnati su canvas 2D alla prima
-  esecuzione. Un tileset esterno entra da `assets/`, con licenza dichiarata, quando serve.
+- Nessun asset grafico di terzi: intonaco, moquette, copertine, dorsi, insegne e vetrine sono disegnati su canvas
+  2D alla prima esecuzione. Un tileset esterno entra da `assets/`, con licenza dichiarata, quando serve.
 - Il ronzio ambientale parte solo dopo un gesto dell'utente, come impongono i browser. Tasto M per il silenzio.

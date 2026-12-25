@@ -1,13 +1,14 @@
-/* Stazione FC. Una pagina sola, occupata dal gioco: il canvas sta al centro in
-   formato 4:3, il resto e' testo leggibile. Niente font remoti, niente immagini. */
+/* Dischi Notturni. Una pagina sola, occupata dal gioco: il canvas sta al centro
+   in formato 4:3, il resto e' testo leggibile. Niente font remoti, niente immagini.
+   Palette: viola notte, neon magenta, ciano da vetrina, tungsteno al banco. */
 :root {
-  --ink: #cfe8dd;
-  --dim: #7d9a92;
-  --screen: #8ff0c0;
-  --amber: #ffd7a0;
-  --bg: #061112;
-  --bg-2: #0b1c1d;
-  --line: #1f3a38;
+  --ink: #ece1f7;
+  --dim: #9284ab;
+  --screen: #53e8ff;
+  --amber: #ff4fa3;
+  --bg: #100a17;
+  --bg-2: #1b1124;
+  --line: #3a2b48;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
 }
 
@@ -28,11 +29,11 @@ html, body {
 body {
   overflow: hidden;
   background:
-    radial-gradient(120% 90% at 50% 0%, #0d2426 0%, var(--bg) 60%),
+    radial-gradient(120% 90% at 50% 0%, #241632 0%, var(--bg) 60%),
     var(--bg);
 }
 
-a { color: var(--screen); text-decoration: none; border-bottom: 1px solid rgba(143, 240, 192, 0.35); }
+a { color: var(--screen); text-decoration: none; border-bottom: 1px solid rgba(83, 232, 255, 0.35); }
 a:hover { color: #ffffff; border-color: #ffffff; }
 button { font: inherit; color: inherit; }
 
@@ -58,10 +59,11 @@ button { font: inherit; color: inherit; }
   width: min(100%, calc((100vh - 8.4rem) * 4 / 3));
   aspect-ratio: 4 / 3;
   border: 1px solid var(--line);
-  background: #04100f;
+  background: #100a17;
   box-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.6),
-    0 2.4rem 5rem rgba(0, 0, 0, 0.65),
+    0 0 2.4rem rgba(255, 79, 163, 0.12),
+    0 2.4rem 5rem rgba(0, 0, 0, 0.7),
     inset 0 0 6rem rgba(0, 0, 0, 0.55);
   overflow: hidden;
   cursor: crosshair;
@@ -73,7 +75,7 @@ button { font: inherit; color: inherit; }
   height: 100%;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-  background: #04100f;
+  background: #100a17;
 }
 
 /* Due strati sopra il canvas: righe di scansione e vignettatura. Costano niente. */
@@ -99,7 +101,7 @@ button { font: inherit; color: inherit; }
 .grain {
   background:
     radial-gradient(120% 100% at 50% 45%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.55) 100%),
-    radial-gradient(90% 70% at 50% 10%, rgba(143, 240, 192, 0.07), rgba(0, 0, 0, 0) 60%);
+    radial-gradient(90% 70% at 50% 10%, rgba(83, 232, 255, 0.06), rgba(0, 0, 0, 0) 60%);
 }
 
 /* ------------------------------------------------------------------- hud */
@@ -122,7 +124,7 @@ button { font: inherit; color: inherit; }
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--screen);
-  text-shadow: 0 0 0.6rem rgba(143, 240, 192, 0.45);
+  text-shadow: 0 0 0.6rem rgba(83, 232, 255, 0.45);
   opacity: 0.85;
 }
 
@@ -139,8 +141,8 @@ button { font: inherit; color: inherit; }
   align-self: center;
   margin-bottom: 0.2rem;
   padding: 0.42rem 0.8rem;
-  background: rgba(4, 16, 15, 0.72);
-  border: 1px solid rgba(143, 240, 192, 0.4);
+  background: rgba(16, 10, 23, 0.72);
+  border: 1px solid rgba(83, 232, 255, 0.4);
   color: var(--screen);
   font-size: 0.74rem;
   letter-spacing: 0.16em;
@@ -149,7 +151,7 @@ button { font: inherit; color: inherit; }
   cursor: pointer;
 }
 
-.prompt:hover { background: var(--screen); color: #04100f; }
+.prompt:hover { background: var(--screen); color: #100a17; }
 
 .start-hint {
   position: absolute;
@@ -165,7 +167,7 @@ button { font: inherit; color: inherit; }
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--dim);
-  background: rgba(4, 16, 15, 0.55);
+  background: rgba(16, 10, 23, 0.55);
 }
 
 body[data-started="1"] .start-hint { display: none; }
@@ -193,7 +195,7 @@ body[data-started="1"] .start-hint { display: none; }
   max-height: calc(100vh - 3rem);
   overflow-y: auto;
   padding: clamp(1.1rem, 3vw, 2rem);
-  background: linear-gradient(180deg, #0c2021 0%, #081719 100%);
+  background: linear-gradient(180deg, #1d1228 0%, #150e1f 100%);
   border: 1px solid var(--line);
   box-shadow: 0 2rem 4rem rgba(0, 0, 0, 0.6);
 }
@@ -213,7 +215,7 @@ body[data-started="1"] .start-hint { display: none; }
   line-height: 1.15;
   letter-spacing: -0.01em;
   font-weight: 600;
-  color: #f2fff9;
+  color: #fbf3ff;
 }
 
 .meta {
@@ -239,7 +241,7 @@ body[data-started="1"] .start-hint { display: none; }
   gap: 0.6rem;
   align-items: baseline;
   padding: 0.42rem 0;
-  border-bottom: 1px solid rgba(31, 58, 56, 0.55);
+  border-bottom: 1px solid rgba(58, 43, 72, 0.6);
   font-size: 0.88rem;
 }
 
@@ -257,7 +259,7 @@ body[data-started="1"] .start-hint { display: none; }
   gap: 0 0.8rem;
   align-items: center;
   padding: 0.5rem 0;
-  border-bottom: 1px solid rgba(31, 58, 56, 0.55);
+  border-bottom: 1px solid rgba(58, 43, 72, 0.6);
 }
 
 .radio-release { grid-area: release; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--screen); opacity: 0.75; }
@@ -273,7 +275,7 @@ body[data-started="1"] .start-hint { display: none; }
   letter-spacing: 0.12em;
   cursor: pointer;
 }
-.radio-play:hover:not(:disabled) { background: var(--screen); color: #04100f; }
+.radio-play:hover:not(:disabled) { background: var(--screen); color: #100a17; }
 .radio-play:disabled { color: var(--dim); cursor: default; opacity: 0.6; }
 
 .plaque p { margin: 0 0 0.7rem; font-size: 0.88rem; color: var(--ink); }
@@ -299,7 +301,7 @@ body[data-started="1"] .start-hint { display: none; }
 
 .panel-button:hover:not(:disabled) { border-color: var(--screen); color: #ffffff; }
 .panel-button.primary { border-color: var(--screen); color: var(--screen); }
-.panel-button.primary:hover:not(:disabled) { background: var(--screen); color: #04100f; }
+.panel-button.primary:hover:not(:disabled) { background: var(--screen); color: #100a17; }
 .panel-button.ghost { color: var(--dim); }
 .panel-button:disabled { opacity: 0.45; cursor: default; }
 
@@ -311,8 +313,8 @@ body[data-started="1"] .start-hint { display: none; }
   transform: translateX(-50%);
   margin: 0;
   padding: 0.45rem 0.85rem;
-  background: rgba(4, 16, 15, 0.92);
-  border: 1px solid rgba(143, 240, 192, 0.35);
+  background: rgba(16, 10, 23, 0.92);
+  border: 1px solid rgba(83, 232, 255, 0.35);
   color: var(--screen);
   font-size: 0.7rem;
   letter-spacing: 0.14em;
@@ -321,10 +323,10 @@ body[data-started="1"] .start-hint { display: none; }
 }
 
 /* -------------------------------------------------------------- fallback */
-.fallback .panel-card { border-color: rgba(255, 215, 160, 0.4); }
+.fallback .panel-card { border-color: rgba(255, 79, 163, 0.45); }
 .fallback .kicker { color: var(--amber); }
 .fallback-list { list-style: none; margin: 1rem 0; padding: 0; }
-.fallback-list li { padding: 0.35rem 0; border-bottom: 1px solid rgba(31, 58, 56, 0.55); }
+.fallback-list li { padding: 0.35rem 0; border-bottom: 1px solid rgba(58, 43, 72, 0.6); }
 
 .noscript {
   position: fixed;
@@ -332,7 +334,7 @@ body[data-started="1"] .start-hint { display: none; }
   margin: auto;
   height: max-content;
   z-index: 20;
-  border-color: rgba(255, 215, 160, 0.4);
+  border-color: rgba(255, 79, 163, 0.45);
 }
 
 /* --------------------------------------------------------------- colophon */
@@ -351,8 +353,8 @@ body[data-started="1"] .start-hint { display: none; }
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--dim);
-  border-top: 1px solid rgba(31, 58, 56, 0.7);
-  background: rgba(4, 12, 13, 0.85);
+  border-top: 1px solid rgba(58, 43, 72, 0.75);
+  background: rgba(14, 9, 20, 0.88);
 }
 
 .colophon a { border: 0; color: var(--dim); }

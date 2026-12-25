@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Stazione FC - il catalogo di tommasocroce.it come posto da attraversare</title>
-<meta name="description" content="Una stazione di ascolto in fondo al mare: si cammina in prima persona, si leggono i terminali, si apre il catalogo di Tommaso Croce. Resa in stile prima PlayStation, senza immagini di terzi.">
+<title>Dischi Notturni - il catalogo di tommasocroce.it come negozio da attraversare</title>
+<meta name="description" content="Un negozio di dischi che apre solo di notte: si cammina in prima persona tra gli scaffali, si leggono le release, si apre il catalogo di Tommaso Croce. Resa in stile prima PlayStation, senza immagini di terzi.">
 <link rel="stylesheet" href="css/station.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%23071a1c'/%3E%3Crect x='2' y='3' width='4' height='2' fill='%238ff0c0'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%23140c1c'/%3E%3Crect x='2' y='3' width='4' height='2' fill='%23ff4fa3'/%3E%3C/svg%3E">
 <script type="importmap">
 {
   "imports": {
@@ -18,7 +18,7 @@
 <body data-mode="boot">
 <main class="stage">
   <div class="frame">
-    <canvas id="screen" width="320" height="240" aria-label="Stazione di ascolto in prima persona, resa in 3D. Il catalogo e' leggibile anche dai pannelli di testo qui sotto."></canvas>
+    <canvas id="screen" width="320" height="240" aria-label="Negozio di dischi in prima persona, resa in 3D. Il catalogo e' leggibile anche dai pannelli di testo qui sotto."></canvas>
     <div class="grain" aria-hidden="true"></div>
     <div class="scanlines" aria-hidden="true"></div>
 
@@ -28,7 +28,7 @@
       <button id="station-prompt" class="prompt" type="button" hidden></button>
     </div>
 
-    <p class="start-hint">clicca per guardarti intorno / WASD o frecce per camminare / E per leggere / M per il silenzio</p>
+    <p class="start-hint">clicca per entrare / WASD o frecce per camminare / E per leggere una release / M per il silenzio</p>
   </div>
 </main>
 
@@ -46,7 +46,7 @@
 
 <section id="station-fallback" class="fallback" hidden>
   <div class="panel-card">
-    <p class="kicker">stazione fuori servizio</p>
+    <p class="kicker">negozio chiuso al 3D</p>
     <h2>Il catalogo, senza il posto intorno</h2>
     <div id="station-fallback-body"></div>
     <p class="meta">Il gioco continua a esistere in versione Game Boy: <a href="gbc.html">fc-gbc</a>.</p>
@@ -63,7 +63,7 @@
 <noscript>
   <div class="panel-card noscript">
     <p class="kicker">javascript disattivato</p>
-    <h2>Senza JavaScript non c'e' stazione</h2>
+    <h2>Senza JavaScript non c'e' negozio</h2>
     <p>Il gioco legge il catalogo da un file JSON e disegna la scena nel browser. Le release restano raggiungibili dal
       <a href="https://tommasocroce.it/">sito principale</a>, e i credits da <a href="credits.html">questa pagina</a>.</p>
   </div>
