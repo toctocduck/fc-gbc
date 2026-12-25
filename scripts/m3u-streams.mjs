@@ -9,6 +9,7 @@
 //
 // Regola: se il numero di file non combacia con il numero di brani, quella
 // release resta senza stream. Meglio un pulsante spento che un disco sbagliato.
+import { writeWings } from './write-wings.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { applyStreams, parseM3U, playlistUrl } from './parse-m3u.mjs';
@@ -79,5 +80,6 @@ if (dry) {
   next.note = 'Stream letti dalle playlist M3U pubblicate dal sito con scripts/m3u-streams.mjs.';
   await writeFile(FILE, `${JSON.stringify(next, null, 2)}
 `);
-  console.log(`catalogo aggiornato: ${updated.length} release, ${filled} brani con stream`);
+  const wings = await writeWings(next.releases);
+  console.log(`catalogo aggiornato: ${updated.length} release, ${filled} brani con stream, percorso di ${wings} ali`);
 }

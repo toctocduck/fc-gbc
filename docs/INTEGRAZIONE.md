@@ -44,18 +44,36 @@ Il parser e' tollerante di proposito: cerca testo e durate nel blocco di ogni vo
 che cambiano a ogni versione di Faircamp. Quando il markup cambia, il fixture in `scripts/smoke.mjs` va
 aggiornato e il test lo segnala.
 
-## Cosa manca oggi
+## La pianta dipende dal catalogo
 
-`data/catalog.json` contiene quattro release reali con titoli, tracklist e durate verificate, ma `stream: null`
-su ogni brano. Il build Faircamp non era disponibile, e gli URL dei file audio non si possono dedurre: tre
-tentativi di indovinarli (`/voyages/nature-design.mp3`, `/voyages/nature_design.mp3`,
-`/voyages/1-nature-design.mp3`) rispondono 404. Con gli stream a `null` il pannello disabilita "Ascolta",
-mostra "STREAM NON DISPONIBILE" e lascia il link alla pagina vera: preferisco un gioco muto e onesto a un gioco
-che finge.
+La pianta del negozio non e' un file di coordinate: e' una funzione del numero di release. Ogni release ha la sua
+sala d'ascolto, con il suo leggio e la sua copertina; fra una sala e la successiva ci sono stanze di
+avvicinamento, e in fondo al percorso una porta chiusa, che e' il posto della release successiva.
 
-Appena `npm run catalog` gira su un build, l'audio parte senza toccare una riga di codice: il negozio abilita
-"Ascolta" nel pannello della release e nel giradischi, la pagina Game Boy fa lo stesso nel jukebox. Fino ad
-allora i due giochi restano muti per scelta, non per dimenticanza.
+Il numero di ali vive in `js/station/wings.js`, che nessuno scrive a mano: lo riscrivono `npm run catalog` e
+`npm run streams` leggendo `data/catalog.json`. Quindi l'ordine di lavoro quando esce una release e':
+
+```
+faircamp build --destination /tmp/sito
+npm run catalog -- /tmp/sito --merge data/catalog.json
+npm run check
+```
+
+`npm run check` fallisce se `wings.js` e il catalogo non dicono lo stesso numero. Se invece si pubblica senza
+rifare la build, il gioco non finge: il pannello della porta chiusa elenca le release presenti nel catalogo ma
+non ancora nella pianta, e l'HUD avvisa con un toast.
+
+Cosa cambia quando la discografia cresce: il numero di stanze (circa tre per release), la lunghezza del percorso
+e, quando le stanze non ci stanno piu', il lato della griglia: 33 celle fino a quattro release, 49 fino a
+undici, 65 oltre. Non cambia una riga di codice.
+
+## Stato degli stream
+
+`data/catalog.json` contiene quattro release reali con titoli, tracklist e durate verificate, e 30 brani su 30
+con lo stream preso dalle `playlist.m3u` che Faircamp pubblica accanto a ogni release. Il pulsante "Ascolta" e'
+quindi attivo sia nei pannelli del negozio sia nel jukebox della versione Game Boy. Se un giorno una release
+resta senza playlist, quella release torna senza stream: la regola e' che se il numero di file non combacia con
+il numero di brani, non si indovina niente.
 
 ## Pubblicazione
 

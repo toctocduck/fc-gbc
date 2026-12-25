@@ -3,7 +3,7 @@
 // percorso trovato con BFS e legge i terminali. Se un terminale non e'
 // raggiungibile a piedi, questo script fallisce.
 import { CELL } from '../js/station/config.js';
-import { SPAWN, TERMINALS, isOpenCell, cellCenter } from '../js/station/world.js';
+import { SPAWN, TERMINALS, WINGS, ROOMS, SEALED, isOpenCell, cellCenter } from '../js/station/world.js';
 import { createViewer, stepViewer, focusTerminal, canStand } from '../js/station/sim.js';
 
 const failures = [];
@@ -68,7 +68,19 @@ const spawnCell = cellOf(viewer);
 assert(isOpenCell(spawnCell.x, spawnCell.y), 'lo spawn cade dentro un muro');
 
 const releases = TERMINALS.filter((terminal) => terminal.kind === 'release');
-assert(releases.length === 4, `terminali release: ${releases.length}, attesi 4`);
+assert(releases.length === WINGS, `terminali release: ${releases.length}, attesi ${WINGS}`);
+assert(WINGS === ROOMS.filter((room) => room.role === 'ascolto').length, 'una sala d ascolto per release');
+assert(SEALED, 'la porta chiusa esiste');
+
+// Il percorso deve essere lungo: si deve camminare per arrivare alla release
+// successiva, non aprirla dalla cassa. Soglia bassa di proposito, quello che
+// conta e' l'ordine di grandezza.
+let walked = 0;
+const listening = ROOMS.filter((room) => room.role === 'ascolto').sort((a, b) => a.walk - b.walk);
+listening.forEach((room) => {
+  walked += bfs(spawnCell, { x: Math.floor(room.center.x / CELL), y: Math.floor(room.center.z / CELL) }).length;
+});
+assert(walked > listening.length * 12, `percorso troppo corto: ${walked} celle per ${listening.length} sale`);
 
 for (const terminal of TERMINALS) {
   const path = bfs(spawnCell, { x: terminal.stand.cx, y: terminal.stand.cy });

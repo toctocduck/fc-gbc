@@ -1,16 +1,25 @@
 # Dischi Notturni
 
 Il catalogo di [tommasocroce.it](https://tommasocroce.it) sotto forma di gioco: un negozio di dischi che apre
-solo di notte, da attraversare in prima persona. Si entra nel negozio, sei punti di lettura a parete (quattro
-espositori con le release, un giradischi, la targa dei credits), e dietro il negozio la pianta continua.
+solo di notte, da attraversare in prima persona. Si entra nel negozio, si cammina, e ogni release ha la sua
+sala d'ascolto in fondo a un'ala. Il percorso e' la discografia: circa 550 metri di stanze fra l'ingresso e la
+porta chiusa in fondo, quella della prossima uscita. Nel negozio restano il giradischi e la targa dei credits.
 
-Le stanze non sono disegnate a mano: sono generate. Una partizione binaria ricorsiva prende la griglia di 33x33
-celle, la taglia lasciando un muro di una cella e una porta, e ripete la regola sui due lati fino a quattro livelli.
-E' la parte a meta' tra il randomico e il frattale: stessa regola a scale diverse, stessa radice
-(`LAYOUT_SEED`), stessa pianta a ogni visita. Ogni stanza riceve un ambiente dalla lore dei liminal spaces:
-piscina coperta, stanze gialle, galleria chiusa, uffici, parcheggio, corridoio d'albergo, reparto, sala
-partenze, supermercato vuoto, magazzino. Pavimento, soffitto, colore dei muri, luce e arredi cambiano stanza
-per stanza. Si cammina piano, si legge, si apre la pagina vera del sito.
+Le stanze non sono disegnate a mano: sono contate e poi generate. Una fascia e' una fila di stanze affiancate,
+larghe a caso fra un minimo e quello che avanza, separate da un muro di una cella con una porta. Le fasce si
+incastrano una sotto l'altra e la porta fra due fasce sta sempre all'estremita' opposta: per passare alla
+fascia successiva bisogna attraversarla tutta, e il negozio si percorre a zig-zag, una stanza per volta. Quante
+fasce servono lo decide il catalogo: una sala d'ascolto per release, due stanze di avvicinamento fra una e
+l'altra, due di riserva in fondo. Stessa radice (`LAYOUT_SEED`), stessa pianta a ogni visita. Ogni stanza riceve
+un ambiente dalla lore dei liminal spaces: piscina coperta, stanze gialle, galleria chiusa, uffici, parcheggio,
+corridoio d'albergo, reparto, sala partenze, supermercato vuoto, magazzino. Pavimento, soffitto, colore dei muri,
+luce e arredi cambiano stanza per stanza. Si cammina piano, si legge, si apre la pagina vera del sito.
+
+Quando esce una release nuova, il percorso si allunga da solo: `npm run catalog` (o `npm run streams`) riscrive
+`js/station/wings.js` con il numero di release, la pianta si rigenera con un'ala in piu' e la porta chiusa
+diventa il passaggio per la stanza successiva. Nessuna stanza da disegnare, nessuna coordinata da aggiustare.
+Se il catalogo e' piu' lungo della pianta, il gioco lo dice invece di fingere: il pannello della porta chiusa
+elenca le release che il percorso non ha ancora.
 
 Il gioco e' l'interfaccia. Non e' una demo: e' la pagina che si pubblica.
 
@@ -69,9 +78,10 @@ La versione Game Boy sta su `/gbc.html`.
 
 | comando | cosa fa |
 | --- | --- |
-| `npm test` | 48 test senza browser: pianta generata, porte tra stanze, arredi, collisioni, focus degli scaffali, pannelli, catalogo, licenze, macchina a stati GBC |
-| `npm run test:station` | partita simulata nel negozio: BFS sulla griglia, cammino reale fino a tutti e sei i punti di lettura e ritorno |
+| `npm test` | 55 test senza browser: percorso generato, ali uguali alle release, porte tra stanze, arredi, collisioni, focus degli scaffali, pannelli, porta chiusa, catalogo, licenze, macchina a stati GBC |
+| `npm run test:station` | partita simulata nel percorso: BFS sulla griglia, cammino reale fino a tutti e sette i punti di lettura e ritorno |
 | `npm run test:headless` | partita simulata della versione Game Boy: quattro porte, jukebox, salvataggio |
+| `npm run test:scene` | costruisce la scena vera con un three.js finto e la disegna per dodici frame: prende gli errori di codice, non quelli di resa |
 | `npm run licences` | valida `assets/manifest.json` e rifiuta licenze non ammesse o file non dichiarati |
 | `npm run check` | tutti e quattro, in fila |
 | `npm run catalog -- <cartella-build>` | rigenera `data/catalog.json` leggendo un build Faircamp, playlist comprese |
@@ -85,7 +95,10 @@ index.html              il negozio: canvas 320x240, HUD, pannelli, fallback
 gbc.html                la versione Game Boy Color, completa
 credits.html            credits e licenze, generate dal manifest
 js/station/config.js    metri, risoluzione interna, nebbia, tasti
-js/station/world.js     griglia 13x13, banco e quattro corsie, sei punti di lettura, espositori, mensole, insegne; validazione della pianta
+js/station/plan.js      quante ali, quante stanze, quanto grande la griglia: il piano, senza geometria
+js/station/layout.js    le fasce di stanze, le porte, l'ordine di cammino, la porta chiusa
+js/station/wings.js     quante release ha il catalogo (generato dalla build)
+js/station/world.js     griglia, stanze, arredi, luci, terminali, sale d'ascolto, porta chiusa; validazione del percorso
 js/station/sim.js       movimento, collisioni a cerchio, bob, focus per distanza e cono
 js/station/scene.js     three.js: geometria, texture procedurali, dorsi dei dischi, vetrine, neon, polvere
 js/station/hud.js       livello HTML: prompt, pannelli, giradischi, targa, toast, fallback
@@ -97,6 +110,7 @@ js/*.js                 il gioco Game Boy: tile, sprite, mappa, stato, renderer 
 data/catalog.json       il catalogo (quattro release reali, stream da completare)
 assets/manifest.json    cosa viene ridistribuito, con licenza e fonte
 scripts/                test, partite simulate, build del catalogo, controllo licenze, server locale
+harness/                three.js finto e scena disegnata senza browser (npm run test:scene)
 docs/INTEGRAZIONE.md    come si collega a Faircamp e come si pubblica
 ```
 

@@ -27,8 +27,11 @@ import {
   SPAWN as STATION_SPAWN, TERMINALS as STATION_TERMINALS, ROOMS as STATION_ROOMS,
   WALL_CELLS, LIGHTS, PROPS as STATION_PROPS, DOORS as STATION_DOORS, validateStation,
   isOpenCell as stationOpenCell, roomRect, roomAt as stationRoomAt,
+  STATS as STATION_STATS, SEALED as STATION_SEALED, WINGS as STATION_WINGS,
 } from '../js/station/world.js';
-import { generateLayout } from '../js/station/layout.js';
+import { generateRoute } from '../js/station/layout.js';
+import { ROUTE, roomsNeeded, gridFor, releasePositions, bandCapacity } from '../js/station/plan.js';
+import { RELEASE_COUNT } from '../js/station/wings.js';
 import {
   createViewer, stepViewer, focusTerminal, canStand, standBefore, eyePosition,
 } from '../js/station/sim.js';
@@ -799,21 +802,23 @@ test('la pianta e generata, non disegnata a mano', () => {
 
   assertEqual(STATION_DOORS.length, STATION_ROOMS.length - 1, 'una porta per ogni taglio');
   assert(WALL_CELLS.length > 80, `celle di muro: ${WALL_CELLS.length}`);
-  assertEqual(STATION_TERMINALS.length, 6, 'sei terminali');
-  assertEqual(STATION_TERMINALS.filter((item) => item.kind === 'release').length, 4, 'quattro release');
-  assert(STATION_TERMINALS.every((terminal) => terminal.room === shop.id), 'i terminali stanno nel negozio');
+  assertEqual(STATION_TERMINALS.length, STATION_WINGS + 3, 'un espositore per release, piu giradischi, targa e porta chiusa');
+  assertEqual(STATION_TERMINALS.filter((item) => item.kind === 'release').length, STATION_WINGS, 'una release per espositore');
+  assert(STATION_TERMINALS.filter((terminal) => terminal.kind === 'release').every((terminal) => terminal.room !== shop.id), 'le release stanno nelle loro sale, non nel negozio');
+  assert(STATION_TERMINALS.filter((terminal) => terminal.kind !== 'release').every((terminal) => terminal.room === shop.id || terminal.kind === 'sealed'), 'giradischi e targa restano nel negozio');
   assert(LIGHTS.length >= STATION_ROOMS.length, 'almeno una luce per stanza');
   assertEqual(STATION_RES.w, 320, 'larghezza interna');
   assertEqual(STATION_RES.h, 240, 'altezza interna');
   assertEqual(STATION_CELL, 3.2, 'lato di cella');
 });
 
-test('la stessa radice rifa la stessa pianta, e le porte uniscono stanze diverse', () => {
-  const a = generateLayout({ seed: 1234 });
-  const b = generateLayout({ seed: 1234 });
+test('la stessa radice rifa lo stesso percorso, e le porte uniscono stanze diverse', () => {
+  const a = generateRoute({ seed: 1234, wings: 4 });
+  const b = generateRoute({ seed: 1234, wings: 4 });
   assertEqual(JSON.stringify(a.rooms), JSON.stringify(b.rooms), 'stanze riproducibili');
   assertEqual(JSON.stringify(a.doors), JSON.stringify(b.doors), 'porte riproducibili');
-  const other = generateLayout({ seed: 4321 });
+  assertEqual(JSON.stringify(a.order), JSON.stringify(b.order), 'ordine di cammino riproducibile');
+  const other = generateRoute({ seed: 4321, wings: 4 });
   assert(JSON.stringify(a.rooms) !== JSON.stringify(other.rooms), 'radice diversa, pianta diversa');
 
   const owner = new Map();
@@ -850,6 +855,42 @@ test('la stessa radice rifa la stessa pianta, e le porte uniscono stanze diverse
   }
   const unreachable = a.rooms.filter((room) => !seen.has(`${room.cells.x0},${room.cells.y0}`));
   assertEqual(unreachable.length, 0, `stanze irraggiungibili: ${unreachable.map((room) => room.id).join(', ')}`);
+});
+
+await testAsync('il percorso attraversa lo stesso numero di ali delle release del catalogo', async () => {
+  const catalog = JSON.parse(await readFile('data/catalog.json', 'utf8'));
+  assertEqual(STATION_WINGS, catalog.releases.length, 'ali uguali alle release');
+  assertEqual(RELEASE_COUNT, catalog.releases.length, 'wings.js allineato al catalogo');
+
+  // Una sala d'ascolto per release, una porta chiusa in fondo, e abbastanza
+  // stanze di avvicinamento fra una sala e la successiva.
+  const listening = STATION_ROOMS.filter((room) => room.role === 'ascolto');
+  assertEqual(listening.length, STATION_WINGS, 'una sala d ascolto per release');
+  const walk = [...STATION_ROOMS].sort((a, b) => a.walk - b.walk);
+  assertEqual(walk[0].role, 'shop', 'si entra dal negozio');
+  assert(walk[walk.length - 1].sealed, 'l ultima stanza e quella della porta chiusa');
+  assert(STATION_SEALED, 'la porta chiusa esiste');
+
+  let previous = 0;
+  walk.filter((room) => room.role === 'ascolto').forEach((room) => {
+    assert(room.walk - previous >= ROUTE.approach + 1, `troppo poca strada prima di ${room.id}: ${room.walk - previous} stanze`);
+    previous = room.walk;
+  });
+  assert(STATION_STATS.metres > 300, `percorso lungo abbastanza: ${STATION_STATS.metres} m`);
+
+  // Il numero di ali dipende dai dati, non dal codice: piu' release, piu'
+  // stanze, e la griglia cresce quando serve.
+  assertEqual(roomsNeeded(4), 15, 'stanze per quattro release');
+  assert(roomsNeeded(9) > roomsNeeded(4), 'piu release, piu stanze');
+  assert(gridFor(4) <= gridFor(12), 'la griglia cresce con la discografia');
+  assertEqual(gridFor(1), 33, 'con una release basta la griglia piccola');
+  assert(bandCapacity(33) >= roomsNeeded(4), 'la griglia scelta contiene le stanze');
+  const future = generateRoute({ seed: 99, wings: 7 });
+  assertEqual(future.releaseRooms.length, 7, 'sette ali, sette sale');
+  assert(future.rooms.length >= roomsNeeded(7), 'stanze sufficienti per sette release');
+  const positions = releasePositions(future.rooms.length, 7);
+  assertEqual(new Set(positions).size, 7, 'sale in stanze diverse');
+  assert(positions.every((at, index) => index === 0 || at > positions[index - 1]), 'sale in ordine di cammino');
 });
 
 test('il corpo non attraversa i muri e scivola lungo le pareti', () => {
@@ -1057,6 +1098,63 @@ test('i pannelli del negozio mostrano il catalogo', () => {
   assertEqual(node('panel').hidden, true, 'pannello nascosto');
   assertEqual(doc.body.dataset.mode, 'station', 'modo tornato al negozio');
   assertEqual(played.length, 0, 'niente audio senza clic');
+});
+
+await testAsync('ogni arredo generato ha un disegno, e ogni tema un arredo che esiste', async () => {
+  const scene = await readFile('js/station/scene.js', 'utf8');
+  const drawn = new Set([...scene.matchAll(/prop\.kind === '([a-zA-Z]+)'/g)].map((match) => match[1]));
+  const used = new Set(STATION_PROPS.map((prop) => prop.kind));
+  used.forEach((kind) => assert(drawn.has(kind), `arredo ${kind} senza disegno in scena`));
+
+  const { THEMES } = await import('../js/station/themes.js');
+  const { PROP_SIZES } = await import('../js/station/world.js');
+  THEMES.forEach((theme) => {
+    assert(theme.label && theme.pattern, `tema ${theme.id} incompleto`);
+    theme.props.forEach((kind) => assert(PROP_SIZES[kind], `tema ${theme.id}: arredo ${kind} senza misure`));
+  });
+  const listening = THEMES.find((theme) => theme.id === 'ascolto');
+  assert(listening, 'manca il tema della sala d ascolto');
+  assertEqual(STATION_PROPS.filter((prop) => prop.kind === 'sign' && prop.text === 'PROSSIMA USCITA').length, 1, 'la targa della porta chiusa');
+});
+
+test('la porta chiusa racconta la prossima uscita e cosa manca alla pianta', () => {
+  const { doc, node } = fakeDom();
+  const hud = createHud({ document: doc });
+  const catalog = testCatalog();
+  const terminal = STATION_TERMINALS.find((item) => item.kind === 'sealed');
+  assert(terminal, 'il negozio ha una porta chiusa');
+
+  // Percorso piu' corto del catalogo: due release fuori pianta, elencate.
+  const panel = hud.openTerminal(terminal, { catalog, wings: 2 });
+  assertEqual(panel.kind, 'sealed', 'pannello della porta chiusa');
+  assertEqual(node('panel-title').textContent, 'PROSSIMA USCITA', 'titolo');
+  assert(node('panel-meta').textContent.includes(`${catalog.releases.length} release`), 'meta con il catalogo');
+  const body = node('panel-body').children[0];
+  const html = JSON.stringify(body, (key, value) => value);
+  const pending = catalog.releases.slice(2).map((release) => release.title);
+  pending.forEach((title) => assert(html.includes(title), `manca ${title} fra le release fuori pianta`));
+  assert(html.includes('rifare la build'), 'non dice come allungare il percorso');
+  assertEqual(node('panel-actions').children[1].textContent, 'CHIUDI', 'si chiude');
+
+  // Percorso lungo quanto il catalogo: niente da segnalare.
+  const full = hud.openTerminal(terminal, { catalog, wings: catalog.releases.length });
+  assert(!JSON.stringify(full.body).includes('rifare la build'), 'con la pianta completa non chiede la build');
+  hud.close();
+});
+
+await testAsync('wings.js e la build dicono lo stesso numero di release del catalogo', async () => {
+  const catalog = JSON.parse(await readFile('data/catalog.json', 'utf8'));
+  const source = await readFile('js/station/wings.js', 'utf8');
+  const declared = Number((source.match(/RELEASE_COUNT = (\d+)/) || [])[1]);
+  assertEqual(declared, catalog.releases.length, 'wings.js allineato al catalogo');
+
+  const { wingsSource, WINGS_FILE } = await import('./write-wings.mjs');
+  assert(WINGS_FILE.endsWith('js/station/wings.js'), 'percorso del file generato');
+  const generated = wingsSource(7);
+  assert(generated.includes('export const RELEASE_COUNT = 7;'), 'la build scrive il numero giusto');
+  assert(generated.includes('Non modificarlo a mano'), 'il file generato lo dice');
+  assertEqual((await readFile('scripts/build-catalog.mjs', 'utf8')).includes('writeWings'), true, 'la build del catalogo riscrive wings.js');
+  assertEqual((await readFile('scripts/m3u-streams.mjs', 'utf8')).includes('writeWings'), true, 'anche lo script degli stream');
 });
 
 test('senza WebGL il catalogo resta leggibile e linkato', () => {

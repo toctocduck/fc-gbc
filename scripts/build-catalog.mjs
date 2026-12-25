@@ -9,6 +9,7 @@ import { readFile, writeFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { parseReleasePage, permalinkFor } from './parse-faircamp.mjs';
 import { parseM3U, playlistUrl } from './parse-m3u.mjs';
+import { writeWings } from './write-wings.mjs';
 
 const AUDIO_EXT = /\.(mp3|flac|opus|wav|m4a|ogg)$/i;
 
@@ -111,8 +112,9 @@ async function main() {
   };
 
   await writeFile('data/catalog.json', `${JSON.stringify(catalog, null, 2)}\n`);
+  const wings = await writeWings(releases);
   const tracks = releases.reduce((sum, release) => sum + release.tracks.length, 0);
-  console.log(`catalogo scritto: ${releases.length} release, ${tracks} tracce`);
+  console.log(`catalogo scritto: ${releases.length} release, ${tracks} tracce, percorso di ${wings} ali`);
   console.log(`file audio visti nella build: ${audioFiles.length}`);
   if (missing.length) console.warn(`release senza URL di stream: ${missing.join(', ')}`);
 }
