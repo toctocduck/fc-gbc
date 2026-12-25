@@ -23,6 +23,15 @@ export const FOG_DENSITY = 0.032;
 // La pianta si genera da questa radice: stesso numero, stesso negozio.
 export const LAYOUT_SEED = 20261226;
 
+// Il brano che parte da solo all'apertura del negozio. E' "Paper Tide", primo
+// brano di Backwards: l'URL e' quello del catalogo, non composto a mano.
+export const OPENING_TRACK = {
+  url: 'https://tommasocroce.it/backwards-paper-tide/opus-96/PIRKLUH4-aI/01%20Tommaso%20Croce%20-%20Paper%20Tide.opus',
+  label: 'Backwards / Paper Tide',
+  loop: true,
+  volume: 0.7,
+};
+
 // L'insegna del negozio: la usano la scena, la pagina e i pannelli.
 export const SHOP = {
   name: 'DISCHI NOTTURNI',

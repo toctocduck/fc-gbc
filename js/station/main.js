@@ -1,6 +1,6 @@
 // Avvio del negozio. Il gioco non e' un contenuto dentro una pagina: la
 // pagina e' il gioco, e tutto il testo leggibile passa dal DOM (hud.js).
-import { KEYS, RUN, TURN } from './config.js';
+import { KEYS, RUN, TURN, OPENING_TRACK } from './config.js';
 import { SPAWN, TERMINALS, validateStation, roomAt } from './world.js';
 import { createViewer, stepViewer, focusTerminal } from './sim.js';
 import { createHud } from './hud.js';
@@ -8,6 +8,15 @@ import { createStationAudio } from './audio.js';
 import { loadCatalog, releaseForDoor, totalTracks } from '../catalog.js';
 
 const SEEN_KEY = 'fc-station-seen';
+
+// Da dove arriva three.js. Due CDN perche' il primo puo' essere bloccato da una
+// estensione, da un firewall o da un disservizio, e il negozio non deve cadere
+// per quello.
+const THREE_SOURCES = [
+  'https://unpkg.com/three@0.160.0/build/three.module.js',
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
+];
+
 const canvas = document.getElementById('screen');
 
 function loadSeen() {
@@ -36,12 +45,15 @@ const hud = createHud({
   },
   onPlay: (url, label) => {
     const started = audio.play(url);
+    // Se parte un brano scelto a mano, il brano di apertura non deve piu' tornare.
+    if (started) opening.state = 'playing';
     hud.setNowPlaying(started ? `IN ONDA / ${label}` : 'AUDIO NON DISPONIBILE');
   },
   onInteract: () => interact(),
 });
 
 const audio = createStationAudio();
+const opening = { state: 'idle', lastTry: 0 };
 const viewer = createViewer(SPAWN);
 const keys = new Set();
 const seen = new Set(loadSeen());
@@ -53,6 +65,65 @@ let last = 0;
 let touchMove = null;
 let touchLook = null;
 let look = { x: 0, y: 0 };
+
+function describe(error) {
+  if (!error) return 'motivo sconosciuto';
+  const text = error.message || String(error);
+  return text.length > 140 ? `${text.slice(0, 137)}...` : text;
+}
+
+function hasWebgl() {
+  try {
+    const probe = document.createElement('canvas');
+    return Boolean(probe.getContext('webgl2') || probe.getContext('webgl'));
+  } catch (error) {
+    return false;
+  }
+}
+
+async function loadThree() {
+  let last = null;
+  for (const url of THREE_SOURCES) {
+    try {
+      const module = await import(url);
+      return module;
+    } catch (error) {
+      last = error;
+    }
+  }
+  throw last || new Error('nessuna copia di three.js raggiungibile');
+}
+
+// Il brano di apertura. I browser bloccano l'audio prima di un gesto: si prova
+// subito, e se il tentativo non parte si riprova al primo clic o tasto.
+function startOpeningTrack() {
+  if (audio.muted) return;
+  if (opening.state === 'playing') return;
+  const now = Date.now();
+  if (now - opening.lastTry < 1200) return;
+  opening.lastTry = now;
+  const accepted = audio.play(OPENING_TRACK.url, { loop: OPENING_TRACK.loop, volume: OPENING_TRACK.volume });
+  if (!accepted) return;
+  setTimeout(() => {
+    if (audio.muted) {
+      audio.stop();
+      opening.state = 'idle';
+      return;
+    }
+    if (!audio.paused) {
+      opening.state = 'playing';
+      hud.setNowPlaying(`IN ONDA / ${OPENING_TRACK.label}`);
+    }
+  }, 500);
+}
+
+// Un solo posto per sbloccare l'audio su gesto: prima la traccia, il ronzio solo
+// se in quel momento non suona niente.
+function armAudio() {
+  audio.unlock();
+  startOpeningTrack();
+  if (audio.paused) audio.startAmbient();
+}
 
 function requestLock() {
   if (!canvas || hud.isOpen()) return;
@@ -181,10 +252,10 @@ window.addEventListener('keydown', (event) => {
   if (KEYS.mute.includes(event.key)) {
     const muted = audio.toggleMuted();
     hud.toast(muted ? 'AUDIO MUTO' : 'AUDIO ATTIVO');
-    if (!muted) audio.startAmbient();
+    // Riaccendendo l'audio si riprova subito con il brano, senza aspettare.
+    if (!muted) opening.lastTry = 0;
   }
-  audio.unlock();
-  audio.startAmbient();
+  armAudio();
 });
 
 window.addEventListener('keyup', (event) => {
@@ -195,8 +266,7 @@ window.addEventListener('blur', () => keys.clear());
 
 canvas?.addEventListener('click', () => {
   if (document.body) document.body.dataset.started = '1';
-  audio.unlock();
-  audio.startAmbient();
+  armAudio();
   requestLock();
 });
 
@@ -217,8 +287,7 @@ canvas?.addEventListener('pointerdown', (event) => {
   const left = event.clientX < window.innerWidth / 2;
   if (left && !touchMove) touchMove = { id: event.pointerId, x: 0, y: 0, ox: event.clientX, oy: event.clientY };
   if (!left && !touchLook) touchLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
-  audio.unlock();
-  audio.startAmbient();
+  armAudio();
 });
 
 window.addEventListener('pointermove', (event) => {
@@ -268,12 +337,43 @@ async function boot() {
   hud.setStatus(`${catalog.releases.length} release / ${totalTracks(catalog)} brani`);
   updateProgress();
 
+  startOpeningTrack();
+
   const bySlot = [0, 1, 2, 3].map((slot) => catalog.releases[slot] || null);
+
+  if (!canvas) {
+    showFallback('Manca il canvas nella pagina: la scena non ha dove disegnare.');
+    return;
+  }
+
+  if (!hasWebgl()) {
+    showFallback('Questo browser non espone WebGL, quindi il negozio non si puo disegnare. Succede con l accelerazione hardware disattivata, in modalita risparmio, o dentro un browser che gira senza GPU.');
+    return;
+  }
+
+  let three = null;
   try {
-    const module = await import('./scene.js');
-    scene = module.createScene(canvas, { bySlot });
+    three = await loadThree();
   } catch (error) {
-    showFallback('Il browser non ha potuto caricare three.js o WebGL: il catalogo resta leggibile come elenco.');
+    console.error('three.js non caricato', error);
+    showFallback(`three.js non e arrivato da nessuno dei due CDN (${describe(error)}). Rete, firewall o estensione stanno bloccando unpkg e jsdelivr.`);
+    return;
+  }
+
+  let module = null;
+  try {
+    module = await import('./scene.js');
+  } catch (error) {
+    console.error('scena non caricata', error);
+    showFallback(`La scena non si e caricata (${describe(error)}). Se hai aperto il sito mentre lo aggiornavo, ricarica: il browser teneva in cache una versione vecchia dei moduli.`);
+    return;
+  }
+
+  try {
+    scene = module.createScene(canvas, { bySlot, three });
+  } catch (error) {
+    console.error('scena non costruita', error);
+    showFallback(`Il negozio non si e costruito (${describe(error)}). Il catalogo resta leggibile qui sotto.`);
     return;
   }
 

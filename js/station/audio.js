@@ -85,19 +85,24 @@ export function createStationAudio(options = {}) {
     }
   }
 
-  function play(url) {
+  // play(url, { loop, volume }): l'URL e' sempre quello del catalogo. Il loop
+  // serve al brano di apertura, che deve durare quanto la visita.
+  function play(url, options = {}) {
     if (!url || !AudioEl || muted) return false;
     stop();
-    element = new AudioEl(url);
-    element.preload = 'none';
-    element.volume = 0.85;
-    element.addEventListener?.('error', () => {
-      element = null;
+    const media = new AudioEl(url);
+    element = media;
+    media.preload = 'none';
+    media.loop = Boolean(options.loop);
+    media.volume = typeof options.volume === 'number' ? options.volume : 0.85;
+    media.addEventListener?.('error', () => {
+      if (element === media) element = null;
     });
-    const started = element.play?.();
+    const started = media.play?.();
     if (started && typeof started.catch === 'function') {
+      // Il browser blocca l'audio prima di un gesto: la traccia non e' partita.
       started.catch(() => {
-        element = null;
+        if (element === media) element = null;
       });
     }
     return true;
@@ -143,6 +148,9 @@ export function createStationAudio(options = {}) {
     toggleMuted: () => setMuted(!muted),
     get muted() {
       return muted;
+    },
+    get paused() {
+      return element ? Boolean(element.paused) : true;
     },
     dispose,
     unlock: () => context(),

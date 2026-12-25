@@ -6,12 +6,26 @@
 // arredi, terminali e luci in mesh. Il negozio e' la prima stanza, le altre sono
 // gli ambienti liminali che si aprono dietro, ognuno con il suo pavimento, il suo
 // soffitto, il suo colore e i suoi arredi.
-import * as THREE from 'three';
 import { RES, CELL, GRID, WALL_H, FOG_DENSITY, COLORS, SHOP } from './config.js';
 import {
   WALL_CELLS, TERMINALS, LIGHTS, ROOMS, PROPS, isOpenCell, roomAt,
 } from './world.js';
 import { eyePosition } from './sim.js';
+
+// three.js non si importa piu' come modulo nudo: lo passa main.js, che puo'
+// provare piu' di un CDN e dire all'utente quale dei due ha fallito. Cosi' un
+// import map bloccato o un CDN giu' non si portano dietro tutto il negozio.
+let THREE = null;
+
+export function installThree(three) {
+  THREE = three || null;
+  return THREE;
+}
+
+function ensureThree() {
+  if (!THREE) throw new Error('three.js non e stato passato alla scena');
+  return THREE;
+}
 
 function makeCanvas(w, h) {
   const canvas = document.createElement('canvas');
@@ -21,6 +35,7 @@ function makeCanvas(w, h) {
 }
 
 function makeTexture(w, h, painter) {
+  ensureThree();
   const canvas = makeCanvas(w, h);
   const ctx = canvas.getContext('2d');
   painter(ctx, w, h);
@@ -353,7 +368,11 @@ export function rugTexture() {
   });
 }
 
-export function createScene(canvas, content = { bySlot: [] }) {
+export function createScene(canvas, options = {}) {
+  const { bySlot = [], three = null } = options;
+  if (three) installThree(three);
+  ensureThree();
+  const content = { bySlot };
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'low-power' });
   renderer.setPixelRatio(1);
   renderer.setSize(RES.w, RES.h, false);
