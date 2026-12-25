@@ -6,9 +6,10 @@
 // arredi, terminali e luci in mesh. Il negozio e' la prima stanza, le altre sono
 // gli ambienti liminali che si aprono dietro, ognuno con il suo pavimento, il suo
 // soffitto, il suo colore e i suoi arredi.
-import { RES, CELL, GRID, WALL_H, FOG_DENSITY, COLORS, SHOP } from './config.js';
+import { RES, CELL, DOOR_WIDTH, GRID, WALL_H, FOG_DENSITY, COLORS, SHOP } from './config.js';
 import {
-  WALL_CELLS, TERMINALS, LIGHTS, ROOMS, PROPS, isOpenCell, roomAt,
+  WALL_CELLS, TERMINALS, LIGHTS, ROOMS, PROPS, SKIRTS, DOORS, DOOR_CHEEKS,
+  isOpenCell, roomAt,
 } from './world.js';
 import { eyePosition } from './sim.js';
 
@@ -390,31 +391,50 @@ export function createScene(canvas, options = {}) {
   const slotColors = [COLORS.neon, COLORS.neonAlt, COLORS.lamp, 0x9a6bff];
 
   // Fondo sotto tutto: se un buco nella pianta si vede, si vede nero, non bianco.
+  // Sta sotto il fondo delle vasche, altrimenti coprirebbe l'acqua.
   const base = new THREE.Mesh(
     new THREE.PlaneGeometry(GRID * CELL, GRID * CELL),
     new THREE.MeshBasicMaterial({ color: COLORS.fog }),
   );
   base.rotation.x = -Math.PI / 2;
-  base.position.set((GRID * CELL) / 2, -0.04, (GRID * CELL) / 2);
+  base.position.set((GRID * CELL) / 2, -2.6, (GRID * CELL) / 2);
   scene.add(base);
 
   // ------------------------------------------------------- pavimenti e soffitti
   // Una stanza, un pavimento: il pattern viene dalla famiglia, il colore pure.
   const rainMaps = [];
-  ROOMS.forEach((room) => {
-    const width = room.rect.x1 - room.rect.x0;
-    const depth = room.rect.z1 - room.rect.z0;
-    const floorMap = patternTexture(room.theme.pattern, room.theme.floor);
-    floorMap.wrapS = THREE.RepeatWrapping;
-    floorMap.wrapT = THREE.RepeatWrapping;
-    floorMap.repeat.set(Math.max(1, width / 3.2), Math.max(1, depth / 3.2));
-    const floor = new THREE.Mesh(
+  // Il pavimento attorno alla vasca: quattro pezzi, non un piano solo, perche'
+  // la vasca e' un buco vero e sotto l'acqua si deve vedere il fondo.
+  const floorPiece = (room, x0, x1, z0, z1) => {
+    const width = x1 - x0;
+    const depth = z1 - z0;
+    if (width <= 0 || depth <= 0) return;
+    const map = patternTexture(room.theme.pattern, room.theme.floor);
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(Math.max(1, width / 3.2), Math.max(1, depth / 3.2));
+    const piece = new THREE.Mesh(
       new THREE.PlaneGeometry(width, depth),
-      new THREE.MeshLambertMaterial({ map: floorMap }),
+      new THREE.MeshLambertMaterial({ map }),
     );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(room.center.x, 0.004, room.center.z);
-    scene.add(floor);
+    piece.rotation.x = -Math.PI / 2;
+    piece.position.set((x0 + x1) / 2, 0.004, (z0 + z1) / 2);
+    scene.add(piece);
+  };
+
+  ROOMS.forEach((room) => {
+    const { x0, x1, z0, z1 } = room.rect;
+    if (room.basin) {
+      const b = room.basin;
+      floorPiece(room, x0, x1, z0, b.z0);
+      floorPiece(room, x0, x1, b.z1, z1);
+      floorPiece(room, x0, b.x0, b.z0, b.z1);
+      floorPiece(room, b.x1, x1, b.z0, b.z1);
+    } else {
+      floorPiece(room, x0, x1, z0, z1);
+    }
+    const width = x1 - x0;
+    const depth = z1 - z0;
 
     const ceiling = new THREE.Mesh(
       new THREE.PlaneGeometry(width, depth),
@@ -423,6 +443,96 @@ export function createScene(canvas, options = {}) {
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.set(room.center.x, room.height, room.center.z);
     scene.add(ceiling);
+  });
+
+  // ---------------------------------------------------------------- le vasche
+  // Una piscina coperta senza piscina era il difetto piu' evidente: c'era un
+  // piano azzurro appoggiato al pavimento. Adesso la vasca e' scavata, con
+  // sponde piastrellate, acqua a -0,32, fondo a -1,65, bordo in pietra e
+  // scaletta. Si vede da qualunque punto della sala, ed e' solida.
+  const tileMap = patternTexture('tile', 0x9fd8e8);
+  tileMap.wrapS = THREE.RepeatWrapping;
+  tileMap.wrapT = THREE.RepeatWrapping;
+  const tileMaterial = new THREE.MeshLambertMaterial({ map: tileMap });
+  const stoneMaterial = new THREE.MeshLambertMaterial({ color: 0xd9e7ea });
+  const waterMaterial = new THREE.MeshLambertMaterial({
+    color: 0x2f8fa8, transparent: true, opacity: 0.62, emissive: 0x061a20,
+  });
+  const waterTopMaterial = new THREE.MeshBasicMaterial({ color: 0x9fe4ff, transparent: true, opacity: 0.18 });
+
+  ROOMS.filter((room) => room.basin).forEach((room) => {
+    const b = room.basin;
+    const bw = b.x1 - b.x0;
+    const bd = b.z1 - b.z0;
+    const cx = (b.x0 + b.x1) / 2;
+    const cz = (b.z0 + b.z1) / 2;
+
+    const bottom = new THREE.Mesh(new THREE.PlaneGeometry(bw, bd), tileMaterial);
+    bottom.rotation.x = -Math.PI / 2;
+    bottom.position.set(cx, -b.depth, cz);
+    scene.add(bottom);
+
+    // Le quattro sponde, dallo zero al fondo: sono quello che rende la vasca
+    // una vasca e non un disegno.
+    const wallsOfPool = [
+      { w: bw, d: 0.12, x: cx, z: b.z0 },
+      { w: bw, d: 0.12, x: cx, z: b.z1 },
+      { w: 0.12, d: bd, x: b.x0, z: cz },
+      { w: 0.12, d: bd, x: b.x1, z: cz },
+    ];
+    wallsOfPool.forEach((side) => {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(side.w, b.depth, side.d), tileMaterial);
+      wall.position.set(side.x, -b.depth / 2, side.z);
+      scene.add(wall);
+    });
+
+    // Bordo in pietra: 30 cm di sporgenza, 12 cm di altezza. E' il gradino che
+    // fa capire che sotto c'e' acqua e non vernice.
+    const coping = 0.3;
+    [
+      { w: bw + coping * 2, d: coping, x: cx, z: b.z0 - coping / 2 },
+      { w: bw + coping * 2, d: coping, x: cx, z: b.z1 + coping / 2 },
+      { w: coping, d: bd, x: b.x0 - coping / 2, z: cz },
+      { w: coping, d: bd, x: b.x1 + coping / 2, z: cz },
+    ].forEach((side) => {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(side.w, 0.11, side.d), stoneMaterial);
+      edge.position.set(side.x, 0.055, side.z);
+      scene.add(edge);
+    });
+
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(bw - 0.24, bd - 0.24), waterMaterial);
+    water.rotation.x = -Math.PI / 2;
+    water.position.set(cx, b.water, cz);
+    scene.add(water);
+    const sheen = new THREE.Mesh(new THREE.PlaneGeometry(bw - 0.24, bd - 0.24), waterTopMaterial);
+    sheen.rotation.x = -Math.PI / 2;
+    sheen.position.set(cx, b.water + 0.01, cz);
+    scene.add(sheen);
+
+    // Corsie: due corde galleggianti, che danno la misura della vasca.
+    [1 / 3, 2 / 3].forEach((t, lane) => {
+      const rope = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.035, bw - 0.5, 6),
+        new THREE.MeshLambertMaterial({ color: lane ? 0xe8e8e8 : 0xd0433f }),
+      );
+      rope.rotation.z = Math.PI / 2;
+      rope.position.set(cx, b.water + 0.05, b.z0 + bd * t);
+      scene.add(rope);
+    });
+
+    // Scaletta inox a una estremita'.
+    const steel = new THREE.MeshLambertMaterial({ color: 0xc8d2d6 });
+    [-0.28, 0.28].forEach((offset) => {
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), steel);
+      rail.position.set(b.x0 + 0.9 + offset, -0.7, b.z0 + 0.35);
+      scene.add(rail);
+    });
+    [0, -0.35, -0.7, -1.05].forEach((height) => {
+      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.56, 6), steel);
+      rung.rotation.z = Math.PI / 2;
+      rung.position.set(b.x0 + 0.9, height, b.z0 + 0.35);
+      scene.add(rung);
+    });
   });
 
   // Le porte sono celle aperte senza stanza: pavimento e soffitto neutri.
@@ -458,6 +568,33 @@ export function createScene(canvas, options = {}) {
     }
   }
 
+  // Spalle e architrave: la porta era una cella aperta larga 3.2 m, cioe' un
+  // muro mancante. Adesso il passaggio e' 1.7 m, alto 2.2, e le spalle sono
+  // solide come il muro (vedi DOOR_CHEEKS in world.js).
+  const jambMaterial = new THREE.MeshLambertMaterial({ map: wallTexture(), color: 0x9a8fa8 });
+  const lintelMaterial = new THREE.MeshLambertMaterial({ color: 0x1a1522 });
+  const JAMB_H = 2.2;
+  DOOR_CHEEKS.forEach((cheek) => {
+    const width = cheek.x1 - cheek.x0;
+    const depth = cheek.z1 - cheek.z0;
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(width, JAMB_H, depth), jambMaterial);
+    jamb.position.set((cheek.x0 + cheek.x1) / 2, JAMB_H / 2, (cheek.z0 + cheek.z1) / 2);
+    scene.add(jamb);
+  });
+  DOORS.forEach((door) => {
+    const around = [
+      roomAt(door.x - CELL, door.z), roomAt(door.x + CELL, door.z),
+      roomAt(door.x, door.z - CELL), roomAt(door.x, door.z + CELL),
+    ].filter(Boolean);
+    const sill = around.length ? Math.min(...around.map((room) => room.height)) : WALL_H - 0.4;
+    const horizontal = door.axis === 'x';
+    const spanX = horizontal ? CELL : CELL - DOOR_WIDTH;
+    const spanZ = horizontal ? CELL - DOOR_WIDTH : CELL;
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(spanX, Math.max(0.2, sill - JAMB_H), spanZ), lintelMaterial);
+    lintel.position.set(door.x, (sill + JAMB_H) / 2, door.z);
+    scene.add(lintel);
+  });
+
   // Muri: una sola geometria instanziata, colore per cella preso dalla prima
   // stanza che la parete chiude. Una parete condivisa da due stanze tiene uno dei
   // due colori: e' il prezzo di un solo draw call invece di trecento.
@@ -485,6 +622,27 @@ export function createScene(canvas, options = {}) {
   walls.instanceMatrix.needsUpdate = true;
   if (walls.instanceColor) walls.instanceColor.needsUpdate = true;
   scene.add(walls);
+
+  // Battiscopa: una mesh sola per tutte le pareti. 18 cm di altezza bastano a
+  // far leggere dove finisce il pavimento e a dare la misura di una stanza.
+  if (SKIRTS.length) {
+    const skirtGeometry = new THREE.BoxGeometry(CELL, 0.18, 0.06);
+    const skirtMaterial = new THREE.MeshLambertMaterial({ color: 0x171220 });
+    const skirtMesh = new THREE.InstancedMesh(skirtGeometry, skirtMaterial, SKIRTS.length);
+    const skirtMatrix = new THREE.Matrix4();
+    const quilt = new THREE.Color();
+    SKIRTS.forEach((skirt, index) => {
+      skirtMatrix.makeRotationY(skirt.yaw);
+      skirtMatrix.setPosition(skirt.x, 0.09, skirt.z);
+      skirtMesh.setMatrixAt(index, skirtMatrix);
+      const room = ROOMS.find((entry) => entry.id === skirt.room);
+      quilt.setHex(room ? room.theme.wall : COLORS.wall).multiplyScalar(0.42);
+      skirtMesh.setColorAt(index, quilt);
+    });
+    skirtMesh.instanceMatrix.needsUpdate = true;
+    if (skirtMesh.instanceColor) skirtMesh.instanceColor.needsUpdate = true;
+    scene.add(skirtMesh);
+  }
 
   // ---------------------------------------------------------------- arredi
   const spines = [];
@@ -524,16 +682,35 @@ export function createScene(canvas, options = {}) {
     const accent = prop.color;
 
     if (prop.kind === 'records') {
-      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), materials.wood);
-      box.position.y = h / 2;
-      group.add(box);
+      // Cassa aperta: fondo, spalle, schienale e un labbro davanti. I dischi
+      // stanno dentro, in tre file, e si vedono di taglio. Prima erano una
+      // scatola chiusa con i dorsi disegnati 15 cm sopra il coperchio.
+      const bottom = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), materials.wood);
+      bottom.position.y = 0.04;
+      group.add(bottom);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), materials.wood);
+      back.position.set(0, h / 2, -d / 2 + 0.025);
+      group.add(back);
+      [-1, 1].forEach((side) => {
+        const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.05, h, d), materials.wood);
+        cheek.position.set(side * (w / 2 - 0.025), h / 2, 0);
+        group.add(cheek);
+      });
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, 0.04), materials.wood);
+      lip.position.set(0, h - 0.07, d / 2 - 0.02);
+      group.add(lip);
+      [0.3, 0.52, 0.74].forEach((level) => {
+        const divider = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.02, d - 0.08), materials.metal);
+        divider.position.set(0, level - 0.16, 0);
+        group.add(divider);
+        addSpineRow(prop.x, prop.z, prop.yaw, w - 0.16, level, accent);
+      });
       const trim = new THREE.Mesh(
-        new THREE.PlaneGeometry(w, 0.03),
+        new THREE.BoxGeometry(w, 0.02, 0.02),
         new THREE.MeshBasicMaterial({ color: accent }),
       );
-      trim.position.set(0, h - 0.05, d / 2 + 0.006);
+      trim.position.set(0, h - 0.005, d / 2 + 0.01);
       group.add(trim);
-      addSpineRow(prop.x, prop.z, prop.yaw, w, h + 0.15, accent);
     } else if (prop.kind === 'desk') {
       const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), materials.metal);
       top.position.y = h;
@@ -572,21 +749,6 @@ export function createScene(canvas, options = {}) {
       const rim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, h + 0.16, 0.06), materials.dark);
       rim.position.z = 0.01;
       group.add(rim);
-    } else if (prop.kind === 'pool') {
-      const water = new THREE.Mesh(new THREE.PlaneGeometry(w, d), materials.water);
-      water.rotation.x = -Math.PI / 2;
-      water.position.y = 0.05;
-      group.add(water);
-      const rim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.12, d + 0.5), new THREE.MeshLambertMaterial({ color: 0xd9eef3 }));
-      rim.position.y = 0.02;
-      group.add(rim);
-      const waterTop = new THREE.Mesh(
-        new THREE.PlaneGeometry(w, d),
-        new THREE.MeshBasicMaterial({ color: 0x9fe4ff, transparent: true, opacity: 0.12 }),
-      );
-      waterTop.rotation.x = -Math.PI / 2;
-      waterTop.position.y = 0.07;
-      group.add(waterTop);
     } else if (prop.kind === 'pillar') {
       const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: prop.color }));
       box.position.y = h / 2;
@@ -795,17 +957,70 @@ export function createScene(canvas, options = {}) {
 
     scene.add(group);
 
-    // Copertina sopra il monitor, sulla parete: e' la release, in grande.
-    const sleeve = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.26, 1.26),
+    // L'espositore: la copertina non e' piu' un foglio appoggiato al muro a
+    // 2 m da terra. E' una teca con cornice di 9 cm, neon sui quattro lati,
+    // copertina incassata, targhetta sotto e mensola con un disco appoggiato.
+    // Si vede da lontano che li' c'e' qualcosa, e da vicino che c'e' un disco.
+    const display = new THREE.Group();
+    display.position.set(terminal.x + terminal.n.x * 0.05, 1.96, terminal.z + terminal.n.z * 0.05);
+    display.rotation.y = Math.atan2(terminal.n.x, terminal.n.z);
+
+    const caseBox = new THREE.Mesh(
+      new THREE.BoxGeometry(1.46, 1.46, 0.1),
+      new THREE.MeshLambertMaterial({ color: 0x120d19 }),
+    );
+    display.add(caseBox);
+
+    const cover = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.24, 1.24),
       new THREE.MeshLambertMaterial({
         map: sleeveTexture(release || { title: terminal.label, year: null, tracks: [] }, accent, terminal.kind === 'release' ? 'DN' : 'SHOP'),
         emissive: 0x120c1c,
       }),
     );
-    sleeve.position.set(terminal.x + terminal.n.x * 0.03, 2.0, terminal.z + terminal.n.z * 0.03);
-    sleeve.rotation.y = Math.atan2(terminal.n.x, terminal.n.z);
-    scene.add(sleeve);
+    cover.position.z = 0.055;
+    display.add(cover);
+
+    const glowMaterial = new THREE.MeshBasicMaterial({ color: accent });
+    [
+      { w: 1.5, h: 0.025, y: 0.73 },
+      { w: 1.5, h: 0.025, y: -0.73 },
+      { w: 0.025, h: 1.5, x: 0.73 },
+      { w: 0.025, h: 1.5, x: -0.73 },
+    ].forEach((bar) => {
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(bar.w || 0.025, bar.h || 0.025, 0.03), glowMaterial);
+      glow.position.set(bar.x || 0, bar.y || 0, 0.06);
+      display.add(glow);
+    });
+
+    // Mensola sotto la teca: il disco che sta per suonare, appoggiato.
+    const shelf = new THREE.Mesh(
+      new THREE.BoxGeometry(1.46, 0.05, 0.26),
+      new THREE.MeshLambertMaterial({ color: COLORS.metal }),
+    );
+    shelf.position.set(0, -0.79, 0.13);
+    display.add(shelf);
+    const standing = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.32, 0.012),
+      new THREE.MeshLambertMaterial({ color: 0x0d0a14 }),
+    );
+    standing.position.set(0.38, -0.6, 0.16);
+    standing.rotation.x = -0.12;
+    display.add(standing);
+
+    const plate = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.1, 0.14),
+      new THREE.MeshBasicMaterial({
+        map: neonTexture(terminal.label, accent),
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    plate.position.set(0, -0.62, 0.13);
+    display.add(plate);
+
+    scene.add(display);
 
     return { terminal, group, screen };
   });
@@ -817,6 +1032,23 @@ export function createScene(canvas, options = {}) {
     light.userData.phase = index * 1.7;
     light.userData.base = item.intensity;
     scene.add(light);
+
+    // Una lampada appesa: filo, paralume e bulbo. Il filo e' quello che fa
+    // capire quanto e' alto il soffitto, che era l'altro difetto delle stanze.
+    const drop = Math.max(0.3, (item.ceil || item.y + 1) - (item.y + 0.1));
+    const cord = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.012, drop, 4),
+      new THREE.MeshLambertMaterial({ color: 0x141019 }),
+    );
+    cord.position.set(item.x, item.y + drop / 2 + 0.1, item.z);
+    scene.add(cord);
+
+    const shade = new THREE.Mesh(
+      new THREE.ConeGeometry(0.26, 0.2, 8, 1, true),
+      new THREE.MeshLambertMaterial({ color: 0x1b1526, side: THREE.DoubleSide }),
+    );
+    shade.position.set(item.x, item.y + 0.1, item.z);
+    scene.add(shade);
 
     const bulb = new THREE.Mesh(
       new THREE.SphereGeometry(0.09, 6, 4),

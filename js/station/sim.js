@@ -1,8 +1,8 @@
 // Movimento e puntamento, senza rendering e senza DOM.
 // Il passo e' separato sugli assi: contro un muro si scivola invece di
 // incastrarsi, che e' il difetto classico di questi movimenti a griglia.
-import { CELL, WALK, ACCEL, FRICTION, RADIUS, EYE, FOCUS, FOCUS_DOT } from './config.js';
-import { isOpenCell, SPAWN, TERMINALS } from './world.js';
+import { WALK, ACCEL, FRICTION, RADIUS, EYE, FOCUS, FOCUS_DOT } from './config.js';
+import { pointFree, SPAWN, TERMINALS } from './world.js';
 
 const clamp = (value) => Math.max(-1, Math.min(1, value));
 
@@ -10,24 +10,10 @@ export function createViewer(spawn = SPAWN) {
   return { x: spawn.x, z: spawn.z, yaw: spawn.yaw || 0, pitch: 0, vx: 0, vz: 0, speed: 0, bob: 0, eyeY: EYE };
 }
 
-// Il corpo e' un cerchio: basta per corridoi da 3.2 m e per gli angoli.
+// Il corpo e' un cerchio. Muri e ingombri stanno in world.pointFree, una
+// funzione sola: se un arredo e' solido per il disegno lo e' anche qui.
 export function canStand(x, z, radius = RADIUS) {
-  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
-  const minX = Math.floor((x - radius) / CELL);
-  const maxX = Math.floor((x + radius) / CELL);
-  const minZ = Math.floor((z - radius) / CELL);
-  const maxZ = Math.floor((z + radius) / CELL);
-  for (let cy = minZ; cy <= maxZ; cy += 1) {
-    for (let cx = minX; cx <= maxX; cx += 1) {
-      if (isOpenCell(cx, cy)) continue;
-      const nearX = Math.min(Math.max(x, cx * CELL), (cx + 1) * CELL);
-      const nearZ = Math.min(Math.max(z, cy * CELL), (cy + 1) * CELL);
-      const dx = x - nearX;
-      const dz = z - nearZ;
-      if (dx * dx + dz * dz < radius * radius) return false;
-    }
-  }
-  return true;
+  return pointFree(x, z, radius);
 }
 
 // intent: { forward: -1..1, strafe: -1..1, speedMul }
