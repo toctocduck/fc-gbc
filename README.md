@@ -2,8 +2,8 @@
 
 Il catalogo di [tommasocroce.it](https://tommasocroce.it) sotto forma di gioco: un negozio di dischi che apre
 solo di notte, da attraversare in prima persona. Si entra nel negozio, si cammina, e ogni release ha la sua
-sala d'ascolto in fondo a un'ala. Il percorso e' la discografia: venti stanze, circa 580 metri in linea d'aria
-fra l'ingresso e la porta chiusa in fondo, quella della prossima uscita, che a piedi diventano 750. Nel negozio
+sala d'ascolto in fondo a un'ala. Il percorso e' la discografia: ventuno stanze, 576 metri in linea d'aria
+fra l'ingresso e la porta chiusa in fondo, quella della prossima uscita, che a piedi diventano 1154. Nel negozio
 restano il giradischi e la targa dei credits.
 
 Le stanze non sono disegnate a mano: sono contate e poi generate. Una fascia e' una fila di stanze affiancate,
@@ -19,6 +19,20 @@ un ambiente dalla lore dei liminal spaces: piscina coperta, stanze gialle, galle
 corridoio d'albergo, reparto, sala partenze, supermercato vuoto, magazzino. Pavimento, soffitto, colore dei muri,
 luce e arredi cambiano stanza per stanza. Si cammina piano, si legge, si apre la pagina vera del sito.
 
+Ogni due fasce larghe una e' all'aperto: un cortile, una strada, un giardino, un piazzale. Non e' una stanza
+piu' grande, e' l'uscita. La fascia all'aperto e' un locale solo, lungo quanto la griglia (cento metri per
+sedici), senza soffitto: sopra la testa c'e' una calotta di cielo con le stelle, oltre il parapetto la sagoma
+della citta', e i muri che toccano solo il cortile sono parapetti alti quanto lui invece dei soliti 7,6 metri.
+I muri che toccano anche un locale chiuso restano alti: sono la facciata dell'edificio da cui si e' usciti. Si
+entra da una porta all'estremita' ovest e si esce a quella est, quindi il cortile si attraversa tutto per lungo,
+con i lampioni in fila che spariscono uno alla volta nella nebbia.
+
+La nebbia non e' un filtro fisso: e' quella del locale in cui si sta, e cambia attraversando la soglia in un
+secondo e mezzo. Dentro e' fitta (densita' 0,032) e violacea: a venti metri si vede ancora, a cinquanta non c'e'
+piu' niente, e la stanza successiva arriva un pezzo per volta. Fuori e' rada (0,012-0,016) e blu, e allora la
+facciata in fondo al cortile si vede, ma appena. E' il motivo per cui ogni ambiente appare gradualmente invece di
+comparire tutto insieme appena si apre una porta.
+
 Quando esce una release nuova, il percorso si allunga da solo: `npm run catalog` (o `npm run streams`) riscrive
 `js/station/wings.js` con il numero di release, la pianta si rigenera con un'ala in piu' e la porta chiusa
 diventa il passaggio per la stanza successiva. Nessuna stanza da disegnare, nessuna coordinata da aggiustare.
@@ -32,8 +46,8 @@ catalogo, grafica a tile. Anche quella e' completa, non un museo.
 
 ## Perche' in prima persona, e perche' cosi'
 
-Tre riferimenti dichiarati. La simulazione di esplorazione giapponese di fine anni Novanta per il ritmo (lenta,
-senza combattimento, con la nebbia che chiude l'orizzonte a pochi metri) e il negozio di dischi come spazio
+Quattro riferimenti dichiarati, nessuno copiato. La simulazione di esplorazione giapponese di fine anni Novanta
+per il ritmo (lenta, senza combattimento, con la nebbia che chiude l'orizzonte a pochi metri) e il negozio di dischi come spazio
 fisico, con le copertine da leggere a naso in su. La resa e' da prima PlayStation: framebuffer interno 320x240
 scalato a pixel quadrati, nessun antialiasing, texture 64x64 con filtro nearest, geometria a scatole.
 
@@ -43,6 +57,14 @@ sanzioni, questo e' un negozio di dischi), ma tre idee si': le stanze nascono da
 loro kit di arredi, le collisioni stanno in una funzione sola invece che sparse nel disegno, e le proporzioni
 contano piu' dei dettagli (un corridoio largo 3,2 m con il soffitto a 2,9 sembra un corridoio; una stanza larga
 venti con il soffitto a due sembra un errore).
+
+[tokyo-walk](https://github.com/idanhacm/tokyo-walk) e [daedala-garden](https://metavert.io/3dweb/daedala-garden),
+aggiunti dopo: due passeggiate in prima persona, la prima per quartieri di Tokyo con le case che si visitano
+dal di dentro, la seconda in un giardino procedurale con acqua, pietre e vegetazione. Non si e' preso ne' il
+Giappone ne' il giardino: si e' preso il metodo, cioe' che si cammina senza stacchi dal chiuso all'aperto, che
+l'esterno non e' una schermata a parte ma il lato di fuori della stessa pianta, e che la nebbia e' quello che
+rivela gli ambienti invece di quello che li nasconde. Da li' vengono i cortili senza soffitto, i parapetti al
+posto dei muri, il cielo con le stelle e la sagoma della citta' oltre il muro.
 
 Non e' una scusa per fare meno: e' un vincolo che rende il tutto verificabile. Nessuna immagine di terzi,
 nessun motore preconfezionato, nessun asset da scaricare. Geometria, texture e suono sono generati nel browser
@@ -72,9 +94,10 @@ pozzanghere, i cartelli appesi, le vetrine. La vasca della piscina e' scavata ne
 con l'acqua a -0,32, sponde piastrellate, bordo, corsie e scaletta, e non ci si cammina dentro. Le porte hanno
 spalle e architrave: il passaggio e' largo 1,7 m, non 3,2.
 
-Limiti noti: la nebbia chiude l'orizzonte a pochi metri e le stanze lontane non si vedono: e' voluto, ma vuol
-dire che la pianta si scopre camminando, non guardandola. Le ombre sono finte (nessun shadow map): le lampade
-illuminano, non proiettano.
+Limiti noti: la nebbia chiude l'orizzonte a pochi metri dentro e a una trentina fuori, e le stanze lontane non
+si vedono: e' voluto, ma vuol dire che la pianta si scopre camminando, non guardandola. Le ombre sono finte
+(nessun shadow map): le lampade illuminano, non proiettano. Il cielo e' una calotta con un gradiente e qualche
+stella, non un cielo atmosferico; la citta' oltre il muro sono quarantaquattro scatole nere, non un modello.
 
 La riproduzione dei brani e' mappata: le playlist `playlist.m3u` che il sito pubblica accanto a ogni release
 elencano i file audio nell'ordine della tracklist, e `npm run streams` le legge per riempire `data/catalog.json`.
@@ -96,7 +119,7 @@ La versione Game Boy sta su `/gbc.html`.
 
 | comando | cosa fa |
 | --- | --- |
-| `npm test` | 57 test senza browser: percorso generato, corridoi bassi, proporzioni delle stanze, ali uguali alle release, porte con spalle, arredi addossati ai muri e solidi, vasca, focus degli scaffali, pannelli, porta chiusa, catalogo, licenze, macchina a stati GBC |
+| `npm test` | 57 test senza browser: percorso generato, corridoi bassi, proporzioni delle stanze, cortili senza soffitto con parapetti bassi e nebbia piu' rada, ali uguali alle release, porte con spalle, arredi addossati ai muri e solidi, vasca, focus degli scaffali, pannelli, porta chiusa, catalogo, licenze, macchina a stati GBC |
 | `npm run test:station` | partita simulata nel percorso: BFS su una griglia da mezzo metro con le collisioni vere, cammino fino a tutti i punti di lettura e ritorno |
 | `npm run test:headless` | partita simulata della versione Game Boy: quattro porte, jukebox, salvataggio |
 | `npm run test:scene` | costruisce la scena vera con un three.js finto e la disegna per dodici frame: prende gli errori di codice, non quelli di resa |

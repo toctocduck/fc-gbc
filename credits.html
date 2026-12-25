@@ -28,13 +28,27 @@
   <h2>Due giochi, un catalogo</h2>
   <p>Il gioco principale e' un negozio di dischi che apre solo di notte (<code>index.html</code>, moduli in
     <code>js/station/</code>): si leggono gli espositori, ognuno apre una release, il banco ha il giradischi e la
-    targa con i credits. Dietro il negozio la pianta continua in stanze generate: una partizione binaria ricorsiva
-    della griglia (<code>js/station/layout.js</code>, radice in <code>LAYOUT_SEED</code>) taglia lo spazio lasciando
-    una porta per taglio, e ogni stanza prende un ambiente dalla lore dei liminal spaces
-    (<code>js/station/themes.js</code>). Stessa radice, stessa pianta; nessun file di livello. La versione Game Boy
+    targa con i credits. Dietro il negozio la pianta continua in stanze generate: le fasce di stanze si
+    incastrano una sotto l'altra e la porta fra due fasce sta all'estremita' opposta, quindi il percorso si
+    attraversa a zig-zag (<code>js/station/layout.js</code>, radice in <code>LAYOUT_SEED</code>). Ogni stanza prende
+    un ambiente dalla lore dei liminal spaces (<code>js/station/themes.js</code>), e ogni due fasce si esce in un
+    cortile senza soffitto, con i parapetti al posto dei muri, il cielo sopra e la nebbia piu' rada. La nebbia
+    cambia con il locale: e' quello che fa arrivare gli ambienti uno alla volta. Stessa radice, stessa pianta;
+    nessun file di livello. La versione Game Boy
     (<code>gbc.html</code>, moduli in <code>js/</code>) resta accessibile: stessa pianta concettuale, grafica a tile,
     stesso catalogo <code>data/catalog.json</code>. Nessuno dei due e' una demo: entrambi sono giocabili per intero,
     e i contenuti si leggono anche senza canvas.</p>
+
+  <h2>Riferimenti dichiarati</h2>
+  <p>Nessun codice e nessun asset di questi progetti e' dentro il gioco; sono riferimenti di metodo, dichiarati
+    perche' e' utile sapere da dove vengono le scelte. <a href="https://github.com/aedmark/level0engine" rel="noopener"
+    target="_blank">level0engine</a> (un generatore di spazi liminali in three.js, di genere horror: qui non c'e'
+    niente di horror, ne' entita', ne' inseguimenti) per gli archetipi di stanza con il loro kit di arredi, le
+    collisioni in una funzione sola e il rapporto fra soffitto e lato corto.
+    <a href="https://github.com/idanhacm/tokyo-walk" rel="noopener" target="_blank">tokyo-walk</a> per la camminata
+    continua in prima persona dal chiuso all'aperto senza stacchi, e
+    <a href="https://metavert.io/3dweb/daedala-garden" rel="noopener" target="_blank">daedala-garden</a> per
+    l'esterno procedurale attraversabile a piedi.</p>
 
   <h2>Come sono fatti i disegni</h2>
   <p>La versione Game Boy genera tile e sprite a runtime da pattern testuali di quattro colori

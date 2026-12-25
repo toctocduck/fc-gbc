@@ -56,6 +56,29 @@ parte dal tema e sale con la superficie. Il tema viene scelto in base alla forma
 corridoio da tre metri non avrebbe senso, un albergo in una sala da venti nemmeno. Le sale d'ascolto stanno solo
 nelle fasce larghe.
 
+### Le uscite all'aperto
+
+Ogni due fasce larghe una e' all'aperto (`ROUTE.outdoorEvery`), e la fascia all'aperto e' un locale solo, largo
+quanto la griglia e profondo `ROUTE.outdoorMin`-`outdoorMax` celle. Non conta fra le stanze necessarie: e' un
+luogo di passaggio, non una stanza di avvicinamento, e per questo il conteggio in `layout.js` tiene separato
+`indoor` da `rooms.length`. La porta della fascia precedente sta a un'estremita', quella della fascia successiva
+all'altra (dipende dalla parita' della fascia), quindi il cortile si attraversa tutto per lungo: cento metri di
+nebbia rada, con i lampioni in fila.
+
+Nel mondo (`world.js`) una stanza all'aperto ha `outdoor: true`, `ceiling: false`, e `height` che vale il
+parapetto (2,4-3,6 m) invece del soffitto. `LOW_WALLS` raccoglie le celle di muro che toccano solo stanze
+all'aperto: la scena le disegna come parapetti con la cimasa, e `wallHeightAt` e' l'unica funzione che dice
+quanto e' alto un muro. Le celle che toccano anche un locale chiuso restano alte: sono la facciata.
+
+La nebbia e' per stanza: ogni tema esterno dichiara `fog: { density, color }`, i locali chiusi usano
+`FOG_DENSITY` di `config.js`. `scene.js` interpola densita' e colore verso quelli della stanza in cui si trova la
+telecamera, con una costante di 2,2 al secondo: attraversando la soglia la nebbia si apre in circa un secondo e
+mezzo. E' quello che fa apparire gli ambienti gradualmente, e i test lo verificano (l'harness `test:scene`
+cammina in un cortile e controlla che la densita' scenda sotto 0,02 e risalga rientrando).
+
+Il cielo (calotta con gradiente, stelle, skyline) e' escluso dalla nebbia: altrimenti sarebbe nero. Da dentro non
+si vede perche' il soffitto lo copre, ed e' esattamente il punto: l'uscita si riconosce dal cielo sopra la testa.
+
 Il numero di ali vive in `js/station/wings.js`, che nessuno scrive a mano: lo riscrivono `npm run catalog` e
 `npm run streams` leggendo `data/catalog.json`. Quindi l'ordine di lavoro quando esce una release e':
 
@@ -70,8 +93,10 @@ rifare la build, il gioco non finge: il pannello della porta chiusa elenca le re
 non ancora nella pianta, e l'HUD avvisa con un toast.
 
 Cosa cambia quando la discografia cresce: il numero di stanze (una sala piu' `ROUTE.approach` stanze di
-avvicinamento per release, piu' `ROUTE.tail` in fondo), la lunghezza del percorso e, quando le stanze non ci
-stanno piu', il lato della griglia: 33 celle fino a quattro release, 49 fino a undici, 65 oltre. Non cambia una
+avvicinamento per release, piu' `ROUTE.tail` in fondo), il numero di uscite all'aperto, la lunghezza del percorso
+e, quando le stanze non ci stanno piu', il lato della griglia: 33 celle fino a quattro release, 49 fino a undici,
+65 oltre. Con quattro release il percorso e' di 21 stanze, 10 parapetti, 576 m in linea d'aria e 1154 a piedi;
+con dodici i cortili diventano due. Non cambia una
 riga di codice: `ROUTE` in `plan.js` e' l'unico posto con i numeri da girare.
 
 ## Collisioni
