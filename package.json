@@ -20,6 +20,7 @@
     "licences": "node scripts/check-licences.mjs",
     "check": "node scripts/smoke.mjs && node scripts/check-licences.mjs && node scripts/headless.mjs && node scripts/headless-station.mjs",
     "catalog": "node scripts/build-catalog.mjs",
+    "streams": "node scripts/m3u-streams.mjs",
     "serve": "node scripts/serve.mjs",
     "test:station": "node scripts/headless-station.mjs"
   },

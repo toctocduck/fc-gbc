@@ -8,6 +8,7 @@
 import { readFile, writeFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { parseReleasePage, permalinkFor } from './parse-faircamp.mjs';
+import { parseM3U, playlistUrl } from './parse-m3u.mjs';
 
 const AUDIO_EXT = /\.(mp3|flac|opus|wav|m4a|ogg)$/i;
 
@@ -62,6 +63,22 @@ async function main() {
     const permalink = permalinkFor(root, page);
     const release = parseReleasePage(html, permalink);
     if (!release.title || release.tracks.length === 0) continue;
+
+    // La playlist che Faircamp scrive accanto alla pagina elenca i file audio
+    // nell'ordine della tracklist: e' l'unica fonte che non va indovinata.
+    const playlistText = await readFile(path.join(path.dirname(page), 'playlist.m3u'), 'utf8').catch(() => null);
+    if (playlistText) {
+      const urls = parseM3U(playlistText, playlistUrl(site || 'https://tommasocroce.it', permalink));
+      if (urls.length && urls.length === release.tracks.length) {
+        release.stream = release.stream || urls[0];
+        release.tracks = release.tracks.map((track, index) => ({
+          ...track,
+          stream: track.stream || urls[index],
+        }));
+      } else if (urls.length) {
+        console.warn(`${release.title}: ${urls.length} file in playlist per ${release.tracks.length} brani, stream non applicati`);
+      }
+    }
 
     // Se il parser non trova i link audio, ricicla quelli gia' noti: meglio un
     // catalogo incompleto che URL inventati.
