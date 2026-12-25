@@ -326,11 +326,19 @@ function buildProps(room) {
       ? { x: mid(rect.x0, rect.x1), z: mid(rect.z0, rect.z1), yaw: 0 }
       : takeSlot(size.anchor, kind);
     if (!slot) return;
+    // Un arredo spesso appoggiato alla parete va spostato dentro la stanza per
+    // meta' del suo ingombro: altrimenti resta mezzo dentro il muro.
+    let px = slot.x;
+    let pz = slot.z;
+    if (size.anchor === 'wall' && size.depth > 0.12) {
+      px += Math.sin(slot.yaw) * (size.depth / 2 - 0.03);
+      pz += Math.cos(slot.yaw) * (size.depth / 2 - 0.03);
+    }
     props.push({
       room: room.id,
       kind,
-      x: slot.x,
-      z: slot.z,
+      x: px,
+      z: pz,
       yaw: slot.yaw,
       side: slot.side || null,
       width: size.anchor === 'fill' ? rect.x1 - rect.x0 - 1.2 : size.width,
