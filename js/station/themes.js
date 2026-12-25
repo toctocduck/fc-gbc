@@ -17,6 +17,21 @@ export const THEMES = [
     props: ['records', 'desk', 'sign', 'window'],
   },
   {
+    // La stanza in fondo a ogni ala: quella per cui si cammina. Non e' un
+    // ambiente liminale, e' un posto dove stare fermi ad ascoltare.
+    id: 'ascolto',
+    label: 'SALA D ASCOLTO',
+    pattern: 'carpet',
+    wall: 0x3a2b42,
+    floor: 0x241a2c,
+    ceil: 0x150f1c,
+    light: 0xffb3d9,
+    intensity: 12,
+    distance: 9,
+    height: 4.4,
+    props: ['bench', 'plant', 'sign', 'records'],
+  },
+  {
     id: 'pool',
     label: 'PISCINA COPERTA',
     pattern: 'tile',
@@ -150,5 +165,6 @@ export const THEMES = [
 
 export const THEME_BY_ID = Object.fromEntries(THEMES.map((theme) => [theme.id, theme]));
 
-// I locali che non sono il negozio: le stanze liminali.
-export const LIMINAL_THEMES = THEMES.filter((theme) => theme.id !== 'shop');
+// I locali liminali: tutto tranne il negozio e le sale d'ascolto, che hanno un
+// tema fisso perche' sono una destinazione, non un passaggio.
+export const LIMINAL_THEMES = THEMES.filter((theme) => theme.id !== 'shop' && theme.id !== 'ascolto');

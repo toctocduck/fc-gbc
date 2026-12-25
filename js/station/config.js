@@ -5,7 +5,15 @@ export const RES = { w: 320, h: 240 };
 export const ASPECT = RES.w / RES.h;
 
 export const CELL = 3.2;        // lato di una cella della griglia
-export const GRID = 33;         // 33 x 33 celle, circa 105 metri per lato
+
+// Il lato della griglia non e' una costante: dipende da quante release ha la
+// discografia. Con quattro release bastano 33 celle (105 metri per lato); la
+// pianta passa a 49 solo quando le stanze non ci stanno piu'.
+import { gridFor } from './plan.js';
+import { RELEASE_COUNT } from './wings.js';
+
+export const RELEASES = RELEASE_COUNT;
+export const GRID = gridFor(RELEASE_COUNT);
 export const WALL_H = 6.2;      // altezza massima dei locali, i soffitti variano
 export const EYE = 1.62;        // altezza degli occhi
 

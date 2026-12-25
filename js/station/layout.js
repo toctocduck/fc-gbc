@@ -1,19 +1,20 @@
-// La pianta: un negozio e, dietro, una serie di stanze che si diramano.
+// La pianta: non un negozio con qualche stanza dietro, ma un percorso.
 //
-// Il metodo e' una partizione binaria ricorsiva: si prende un rettangolo, si
-// taglia con un muro di una cella in un punto casuale ma non troppo decentrato,
-// si lascia una porta in quel muro, e si ripete sui due lati. Il risultato e'
-// sempre senza sovrapposizioni e cambia a ogni radice. E' la parte "a meta' tra
-// randomico e frattale": stessa regola applicata a scale diverse, con un pizzico
-// di caso dentro.
+// Il metodo e' a fasce: ogni fascia e' una fila di stanze affiancate, larghe a
+// caso fra un minimo e quello che avanza, separate da un muro di una cella con
+// una porta. Le fasce si incastrano una sotto l'altra e la porta fra due fasce
+// sta sempre all'estremita' opposta, cosi' per passare alla fascia successiva
+// bisogna attraversarla tutta: il negozio si percorre a zig-zag, una stanza per
+// volta, fino in fondo.
 //
-// Le porte pero' non si possono scegliere mentre si taglia: un taglio piu'
-// profondo puo' finire proprio davanti a una porta gia' aperta. Per questo la
-// porta viene solo annotata con la sua parete e, a pianta finita, spostata su
-// una cella della stessa parete che abbia stanza da tutte e due le parti.
+// Le stanze non si scelgono una per una: si generano finche' ogni release del
+// catalogo non ha la sua sala d'ascolto, piu' due stanze di riserva per la porta
+// chiusa in fondo. Aggiungere una release in data/catalog.json (e rifare la
+// build, che riscrive js/station/wings.js) allunga il percorso di un'ala.
 //
-// Nessun import di three.js e nessun DOM: la pianta si puo' testare a piedi.
-import { GRID, LAYOUT_SEED } from './config.js';
+// Nessun import di three.js e nessun DOM: la pianta si puo' provare a piedi.
+import { LAYOUT_SEED } from './config.js';
+import { ROUTE, gridFor, releasePositions, roomsNeeded, roomsPerBand } from './plan.js';
 
 // Generatore deterministico: stessa radice, stessa sequenza di numeri.
 export function mulberry32(seed) {
@@ -27,106 +28,137 @@ export function mulberry32(seed) {
   };
 }
 
+// Larghezze delle stanze di una fascia: si parte dal minimo e si distribuisce
+// quello che avanza, una cella alla volta, a stanze pescate a caso.
+function bandWidths(grid, count, rng, firstRoomWide) {
+  const free = grid - 2 - (count - 1);
+  const widths = new Array(count).fill(ROUTE.minWidth);
+  let extra = free - ROUTE.minWidth * count;
+  if (firstRoomWide && extra >= 2) {
+    widths[0] += 2;
+    extra -= 2;
+  }
+  while (extra > 0) {
+    widths[Math.floor(rng() * count)] += 1;
+    extra -= 1;
+  }
+  return widths;
+}
+
 const key = (x, y) => `${x},${y}`;
 
-export function generateLayout({
+// wings: quante sale d'ascolto servono. grid: lato della griglia in celle.
+export function generateRoute({
   seed = LAYOUT_SEED,
-  grid = GRID,
-  minRoom = 4,
-  maxDepth = 4,
+  grid = null,
+  wings = 1,
 } = {}) {
-  const rng = mulberry32(seed);
-  const leaves = [];
-  const walls = [];
-  const doorWalls = [];
+  const count = Math.max(1, Math.floor(wings));
+  const size = grid || gridFor(count);
+  const needed = roomsNeeded(count);
+  const perBand = roomsPerBand(size);
+  const rng = mulberry32((seed ^ (size * 7919) ^ (count * 104729)) >>> 0);
 
-  function carve(rect, depth) {
-    const w = rect.x1 - rect.x0 + 1;
-    const h = rect.y1 - rect.y0 + 1;
-    const canX = w >= minRoom * 2 + 1;
-    const canZ = h >= minRoom * 2 + 1;
+  const rooms = [];
+  const doors = [];
+  const order = [];
+  const bands = [];
+  const maxBands = Math.floor((size - 1) / (ROUTE.minBand + 1));
+  let y = 1;
 
-    if (depth <= 0 || (!canX && !canZ)) {
-      leaves.push(rect);
-      return;
+  while (rooms.length < needed) {
+    if (bands.length >= maxBands) {
+      throw new Error(`griglia ${size} troppo piccola per ${needed} stanze`);
+    }
+    const room = size - 2 - y + 1;
+    const height = Math.min(
+      ROUTE.maxBand,
+      room,
+      Math.max(ROUTE.minBand, ROUTE.minBand + Math.floor(rng() * (ROUTE.maxBand - ROUTE.minBand + 1))),
+    );
+    if (height < ROUTE.minBand) {
+      throw new Error(`griglia ${size}: la fascia ${bands.length} non entra`);
+    }
+    const widths = bandWidths(size, perBand, rng, bands.length === 0);
+    const band = { index: bands.length, y0: y, y1: y + height - 1, rooms: [] };
+    let x = 1;
+    widths.forEach((width, slot) => {
+      const rect = { x0: x, y0: y, x1: x + width - 1, y1: y + height - 1 };
+      const index = rooms.length;
+      rooms.push({ id: `r${index}`, index, band: band.index, slot, cells: rect, width, height });
+      band.rooms.push(index);
+      x = rect.x1 + 2;
+    });
+
+    // Una porta per ogni muro interno della fascia.
+    for (let slot = 0; slot < band.rooms.length - 1; slot += 1) {
+      const left = rooms[band.rooms[slot]];
+      const doorY = left.cells.y0 + Math.floor(rng() * height);
+      doors.push({ x: left.cells.x1 + 1, y: doorY, axis: 'x', band: band.index, between: [band.rooms[slot], band.rooms[slot + 1]] });
     }
 
-    let axis;
-    if (canX && !canZ) axis = 'x';
-    else if (canZ && !canX) axis = 'z';
-    else if (w >= h * 1.35) axis = 'x';
-    else if (h >= w * 1.35) axis = 'z';
-    else axis = rng() < 0.5 ? 'x' : 'z';
-
-    // Punto del taglio: verso il centro, mai al bordo, mai a filo dei minimi.
-    const along = axis === 'x' ? w : h;
-    const count = along - minRoom * 2;
-    const bias = (rng() - 0.5) * 0.7 + 0.5;
-    const offset = Math.min(count - 1, Math.max(0, Math.round(bias * (count - 1))));
-
-    if (axis === 'x') {
-      const cut = rect.x0 + minRoom + offset;
-      for (let y = rect.y0; y <= rect.y1; y += 1) walls.push({ x: cut, y });
-      doorWalls.push({ axis, at: cut, from: rect.y0, to: rect.y1, hint: rect.y0 + Math.floor(rng() * h) });
-      carve({ ...rect, x1: cut - 1 }, depth - 1);
-      carve({ ...rect, x0: cut + 1 }, depth - 1);
-    } else {
-      const cut = rect.y0 + minRoom + offset;
-      for (let x = rect.x0; x <= rect.x1; x += 1) walls.push({ x, y: cut });
-      doorWalls.push({ axis, at: cut, from: rect.x0, to: rect.x1, hint: rect.x0 + Math.floor(rng() * w) });
-      carve({ ...rect, y1: cut - 1 }, depth - 1);
-      carve({ ...rect, y0: cut + 1 }, depth - 1);
+    // La porta della fascia precedente sta al suo estremo: in fondo si entra
+    // solo attraversando la fascia in tutta la sua lunghezza.
+    if (bands.length > 0) {
+      const previous = bands[bands.length - 1];
+      const doorX = previous.index % 2 === 0 ? size - 2 : 1;
+      const wallY = previous.y1 + 1;
+      doors.push({
+        x: doorX,
+        y: wallY,
+        axis: 'z',
+        band: band.index,
+        between: [order[order.length - 1], band.rooms[0]],
+      });
     }
+
+    // Ordine di cammino: fasce pari da sinistra a destra, dispari al contrario.
+    const walk = band.index % 2 === 0 ? [...band.rooms] : [...band.rooms].reverse();
+    order.push(...walk);
+    bands.push(band);
+    y = band.y1 + 2;
   }
 
-  carve({ x0: 1, y0: 1, x1: grid - 2, y1: grid - 2 }, maxDepth);
-
-  const rooms = leaves.map((cells, index) => ({
-    id: `r${index}`,
-    index,
-    cells,
-    width: cells.x1 - cells.x0 + 1,
-    height: cells.y1 - cells.y0 + 1,
+  const positionRooms = releasePositions(rooms.length, count);
+  const releaseRooms = positionRooms.map((position, slot) => ({
+    slot,
+    order: position,
+    index: order[position],
   }));
 
-  const roomCells = new Set();
-  rooms.forEach((room) => {
-    for (let y = room.cells.y0; y <= room.cells.y1; y += 1) {
-      for (let x = room.cells.x0; x <= room.cells.x1; x += 1) roomCells.add(key(x, y));
-    }
-  });
-  const inRoom = (x, y) => roomCells.has(key(x, y));
-
-  // Una porta e' valida se la cella e' muro e le due celle opposte sono stanza.
-  const spans = (x, y, axis) => (axis === 'x'
-    ? inRoom(x - 1, y) && inRoom(x + 1, y)
-    : inRoom(x, y - 1) && inRoom(x, y + 1));
-
-  const doors = [];
-  const taken = new Set();
-  doorWalls.forEach((wall) => {
-    const candidate = wall.axis === 'x' ? { x: wall.at, y: wall.hint } : { x: wall.hint, y: wall.at };
-    const valid = (cell) => !roomCells.has(key(cell.x, cell.y)) && !taken.has(key(cell.x, cell.y))
-      && spans(cell.x, cell.y, wall.axis);
-    let chosen = valid(candidate) ? candidate : null;
-    if (!chosen) {
-      for (let at = wall.from; at <= wall.to && !chosen; at += 1) {
-        const cell = wall.axis === 'x' ? { x: wall.at, y: at } : { x: at, y: wall.at };
-        if (valid(cell)) chosen = cell;
-      }
-    }
-    if (!chosen) return;
-    taken.add(key(chosen.x, chosen.y));
-    doors.push({ x: chosen.x, y: chosen.y, axis: wall.axis });
-  });
+  // La porta chiusa: sul fondo dell'ultima stanza del percorso, verso il muro
+  // esterno. Oggi e' un muro con una porta murata; quando la discografia cresce
+  // la pianta si allunga e quello spazio diventa una stanza vera.
+  const lastIndex = order[order.length - 1];
+  const lastRoom = rooms[lastIndex];
+  const lastBand = bands[lastRoom.band];
+  const side = lastBand.index % 2 === 0 ? 'e' : 'w';
+  const sealed = {
+    x: side === 'e' ? size - 1 : 0,
+    y: lastRoom.cells.y0 + Math.floor(lastRoom.height / 2),
+    side,
+    room: lastIndex,
+    order: order.length - 1,
+  };
 
   return {
     seed,
-    grid,
-    minRoom,
-    maxDepth,
+    grid: size,
+    wings: count,
     rooms,
-    walls,
     doors,
+    order,
+    bands,
+    releaseRooms,
+    sealed,
+    roomCells: (() => {
+      const cells = new Set();
+      rooms.forEach((room) => {
+        for (let cy = room.cells.y0; cy <= room.cells.y1; cy += 1) {
+          for (let cx = room.cells.x0; cx <= room.cells.x1; cx += 1) cells.add(key(cx, cy));
+        }
+      });
+      return cells;
+    })(),
   };
 }
