@@ -1,7 +1,7 @@
 // Test senza browser: vincoli della piattaforma, mondo, catalogo, licenze e
 // macchina a stati. Nessun disegno: il renderer si verifica a occhio, la logica
 // si verifica qui. `npm test` deve restare eseguibile in pochi millisecondi.
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir, access } from 'node:fs/promises';
 import { W, H, TILE, COLS, ROWS, PAL, CAMERA, STEP_MS } from '../js/config.js';
 import { TILE_ART, TILE_KEYS, TILE_INDEX, DOORS, WALKABLE, SOLID, NPC_TILES } from '../js/tiles.js';
 import { SPRITE_CELLS, spriteRows } from '../js/sprites.js';
@@ -616,7 +616,7 @@ test('il renderer 2D di riserva disegna dentro il framebuffer', () => {
   assertEqual(renderer.software, true, 'il renderer si dichiara software');
 });
 
-// ------------------------------------------------------- livello HTML (DOM finto)
+
 function fakeDom() {
   const nodes = new Map();
   class Node {
@@ -681,6 +681,33 @@ test('il livello HTML mostra tracklist e dialoghi senza toccare il DOM vero', ()
   ui.apply(game, [{ type: 'toast', text: 'AUDIO OFF' }]);
   assertEqual(node('toast').textContent, 'AUDIO OFF', 'toast');
   assertEqual(node('toast').hidden, false, 'toast visibile');
+});
+
+await testAsync('ogni import relativo punta a un file che esiste', async () => {
+  const dirs = ['js', 'scripts'];
+  const problems = [];
+  let checked = 0;
+  for (const dir of dirs) {
+    for (const name of await readdir(dir)) {
+      if (!/\.(m?js)$/.test(name)) continue;
+      const source = await readFile(`${dir}/${name}`, 'utf8');
+      const specifiers = [
+        ...source.matchAll(/from\s+'(\.\.?\/[^']+)'/g),
+        ...source.matchAll(/import\('(\.\.?\/[^']+)'\)/g),
+      ].map((match) => match[1]);
+      for (const specifier of specifiers) {
+        const candidate = `${dir}/${specifier}`.replace(/\/\.\//g, '/');
+        checked += 1;
+        try {
+          await access(candidate);
+        } catch (error) {
+          problems.push(`${dir}/${name} -> ${specifier}`);
+        }
+      }
+    }
+  }
+  assert(checked > 30, `import controllati: ${checked}`);
+  assertEqual(problems.length, 0, `import rotti: ${problems.join(', ')}`);
 });
 
 // ------------------------------------------------------------------ riepilogo

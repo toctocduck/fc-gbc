@@ -30,7 +30,7 @@ Online: <https://toctocduck.github.io/fc-gbc/>, pubblicato dal branch `main`, ca
 
 | comando | cosa fa |
 | --- | --- |
-| `npm test` | 34 test senza browser: vincoli GBC, mappa, porte raggiungibili, catalogo, licenze, macchina a stati |
+| `npm test` | 35 test senza browser: vincoli GBC, mappa, porte raggiungibili, catalogo, licenze, macchina a stati |
 | `npm run test:headless` | partita simulata completa: quattro porte, jukebox, quattro schermate, salvataggio |
 | `npm run licences` | valida `assets/manifest.json` e rifiuta licenze non ammesse o file non dichiarati |
 | `npm run check` | tutti e tre, in fila |
