@@ -135,7 +135,16 @@ function frame(now) {
   }
   if (!hud.isOpen()) stepViewer(viewer, intent(), dt);
   updatePrompt();
-  scene?.render(viewer, dt * 1000);
+  // Se il disegno si rompe al primo frame non si resta davanti a un canvas nero:
+  // si passa al catalogo in elenco, che e' sempre leggibile.
+  if (scene) {
+    try {
+      scene.render(viewer, dt * 1000);
+    } catch (error) {
+      scene = null;
+      showFallback(`Il disegno si e' fermato: ${error && error.message ? error.message : error}`);
+    }
+  }
   requestAnimationFrame(frame);
 }
 
