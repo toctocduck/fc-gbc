@@ -1,6 +1,11 @@
 // Famiglie di stanze. Ogni stanza dietro il negozio e' un ambiente diverso:
 // cambiano colore, pattern del pavimento, altezza del soffitto, luce e arredi.
 // Sono dati puri, cosi' i test possono controllarli senza disegnare niente.
+//
+// `height` e' il soffitto di una sala. `low: true` marca gli ambienti che
+// vogliono stare nei corridoi (soffitto basso, passo stretto) e che in una sala
+// larga sembrerebbero capannoni. `basin: true` vuole una vasca nel pavimento e
+// quindi una sala.
 
 export const THEMES = [
   {
@@ -13,7 +18,7 @@ export const THEMES = [
     light: 0xffc27a,
     intensity: 22,
     distance: 14,
-    height: 3.0,
+    height: 4.4,
     props: ['records', 'desk', 'sign', 'window'],
   },
   {
@@ -28,7 +33,7 @@ export const THEMES = [
     light: 0xffb3d9,
     intensity: 12,
     distance: 9,
-    height: 4.4,
+    height: 4.8,
     props: ['bench', 'plant', 'sign', 'records'],
   },
   {
@@ -41,8 +46,9 @@ export const THEMES = [
     light: 0xdcfbff,
     intensity: 26,
     distance: 22,
-    height: 4.6,
-    props: ['pool', 'pillar', 'skylight', 'puddle'],
+    height: 6.4,
+    basin: true,
+    props: ['pillar', 'skylight', 'bench', 'puddle'],
   },
   {
     id: 'backrooms',
@@ -54,7 +60,8 @@ export const THEMES = [
     light: 0xfff2b0,
     intensity: 17,
     distance: 13,
-    height: 2.4,
+    height: 3.2,
+    low: true,
     props: ['puddle', 'door', 'sign'],
   },
   {
@@ -67,7 +74,7 @@ export const THEMES = [
     light: 0xfff6e0,
     intensity: 24,
     distance: 26,
-    height: 5.2,
+    height: 5.6,
     props: ['shutter', 'plant', 'bench', 'skylight'],
   },
   {
@@ -80,7 +87,8 @@ export const THEMES = [
     light: 0xe8f2ea,
     intensity: 19,
     distance: 14,
-    height: 2.7,
+    height: 3.0,
+    low: true,
     props: ['desk', 'locker', 'sign'],
   },
   {
@@ -93,7 +101,8 @@ export const THEMES = [
     light: 0xffa757,
     intensity: 21,
     distance: 16,
-    height: 3.4,
+    height: 3.6,
+    low: true,
     props: ['pillar', 'car', 'sign', 'puddle'],
   },
   {
@@ -106,7 +115,8 @@ export const THEMES = [
     light: 0xffb27a,
     intensity: 15,
     distance: 11,
-    height: 2.5,
+    height: 2.9,
+    low: true,
     props: ['door', 'bench', 'sign'],
   },
   {
@@ -119,7 +129,8 @@ export const THEMES = [
     light: 0xf2ffff,
     intensity: 23,
     distance: 17,
-    height: 3.0,
+    height: 3.3,
+    low: true,
     props: ['bench', 'door', 'sign'],
   },
   {
@@ -132,7 +143,7 @@ export const THEMES = [
     light: 0xf6f7f2,
     intensity: 25,
     distance: 28,
-    height: 6.0,
+    height: 6.4,
     props: ['seats', 'window', 'sign', 'plant'],
   },
   {
@@ -145,7 +156,7 @@ export const THEMES = [
     light: 0xf4fff6,
     intensity: 21,
     distance: 17,
-    height: 3.2,
+    height: 4.6,
     props: ['shelfRow', 'freezer', 'cart', 'sign'],
   },
   {
@@ -158,7 +169,7 @@ export const THEMES = [
     light: 0xffd9a0,
     intensity: 16,
     distance: 12,
-    height: 3.8,
+    height: 4.4,
     props: ['shelfRow', 'locker', 'cart'],
   },
 ];
@@ -168,3 +179,9 @@ export const THEME_BY_ID = Object.fromEntries(THEMES.map((theme) => [theme.id, t
 // I locali liminali: tutto tranne il negozio e le sale d'ascolto, che hanno un
 // tema fisso perche' sono una destinazione, non un passaggio.
 export const LIMINAL_THEMES = THEMES.filter((theme) => theme.id !== 'shop' && theme.id !== 'ascolto');
+
+// Chi sta bene in un corridoio (soffitto basso, niente vasca) e chi vuole una
+// sala. Servono a scegliere il tema in base alla forma della stanza: un albergo
+// a 3.2 m di larghezza e' un albergo, a 20 m e' un hangar.
+export const CORRIDOR_THEMES = LIMINAL_THEMES.filter((theme) => theme.low && !theme.basin);
+export const HALL_THEMES = LIMINAL_THEMES.filter((theme) => !theme.low);

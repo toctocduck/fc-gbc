@@ -7,6 +7,11 @@
 // bisogna attraversarla tutta: il negozio si percorre a zig-zag, una stanza per
 // volta, fino in fondo.
 //
+// Le fasce alternate sono corridoi profondi una cella. Servono a due cose: il
+// passo stretto e il soffitto vicino, che danno la misura del corpo, e la
+// pausa fra una sala e l'altra. Una fila di stanze tutte larghe dodici metri e
+// alte tre sembrava un capannone, non un negozio.
+//
 // Le stanze non si scelgono una per una: si generano finche' ogni release del
 // catalogo non ha la sua sala d'ascolto, piu' due stanze di riserva per la porta
 // chiusa in fondo. Aggiungere una release in data/catalog.json (e rifare la
@@ -14,7 +19,7 @@
 //
 // Nessun import di three.js e nessun DOM: la pianta si puo' provare a piedi.
 import { LAYOUT_SEED } from './config.js';
-import { ROUTE, gridFor, releasePositions, roomsNeeded, roomsPerBand } from './plan.js';
+import { ROUTE, gridFor, isCorridorBand, releasePositions, roomsNeeded, roomsPerBand } from './plan.js';
 
 // Generatore deterministico: stessa radice, stessa sequenza di numeri.
 export function mulberry32(seed) {
@@ -63,7 +68,7 @@ export function generateRoute({
   const doors = [];
   const order = [];
   const bands = [];
-  const maxBands = Math.floor((size - 1) / (ROUTE.minBand + 1));
+  const maxBands = Math.floor((size - 1) / (ROUTE.minBand + 1)) * ROUTE.corridorEvery;
   let y = 1;
 
   while (rooms.length < needed) {
@@ -71,21 +76,23 @@ export function generateRoute({
       throw new Error(`griglia ${size} troppo piccola per ${needed} stanze`);
     }
     const room = size - 2 - y + 1;
-    const height = Math.min(
-      ROUTE.maxBand,
-      room,
-      Math.max(ROUTE.minBand, ROUTE.minBand + Math.floor(rng() * (ROUTE.maxBand - ROUTE.minBand + 1))),
-    );
-    if (height < ROUTE.minBand) {
+    const corridor = isCorridorBand(bands.length);
+    const wanted = corridor
+      ? ROUTE.corridorDepth
+      : ROUTE.minBand + Math.floor(rng() * (ROUTE.maxBand - ROUTE.minBand + 1));
+    const height = Math.min(ROUTE.maxBand, room, wanted);
+    if (height < (corridor ? ROUTE.corridorDepth : ROUTE.minBand)) {
       throw new Error(`griglia ${size}: la fascia ${bands.length} non entra`);
     }
     const widths = bandWidths(size, perBand, rng, bands.length === 0);
-    const band = { index: bands.length, y0: y, y1: y + height - 1, rooms: [] };
+    const band = { index: bands.length, y0: y, y1: y + height - 1, rooms: [], corridor };
     let x = 1;
     widths.forEach((width, slot) => {
       const rect = { x0: x, y0: y, x1: x + width - 1, y1: y + height - 1 };
       const index = rooms.length;
-      rooms.push({ id: `r${index}`, index, band: band.index, slot, cells: rect, width, height });
+      rooms.push({
+        id: `r${index}`, index, band: band.index, slot, cells: rect, width, height, corridor,
+      });
       band.rooms.push(index);
       x = rect.x1 + 2;
     });
@@ -119,7 +126,12 @@ export function generateRoute({
     y = band.y1 + 2;
   }
 
-  const positionRooms = releasePositions(rooms.length, count);
+  // Le sale d'ascolto stanno solo nelle fasce larghe: un corridoio non ha
+  // spazio per una panca ne' senso per fermarsi.
+  const hallPositions = order
+    .map((index, position) => (rooms[index].corridor || position === 0 ? null : position))
+    .filter((position) => position !== null);
+  const positionRooms = releasePositions(hallPositions.length ? hallPositions : order.map((_, i) => i), count);
   const releaseRooms = positionRooms.map((position, slot) => ({
     slot,
     order: position,

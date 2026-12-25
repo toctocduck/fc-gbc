@@ -14,7 +14,10 @@ import { RELEASE_COUNT } from './wings.js';
 
 export const RELEASES = RELEASE_COUNT;
 export const GRID = gridFor(RELEASE_COUNT);
-export const WALL_H = 6.2;      // altezza massima dei locali, i soffitti variano
+export const WALL_H = 7.6;      // altezza massima dei locali, i soffitti variano
+// La porta e' una cella aperta larga 3.2 m: senza spalle e architrave sembra un
+// muro mancante. Le spalle restringono il passaggio e si collisionano.
+export const DOOR_WIDTH = 1.7;
 export const EYE = 1.62;        // altezza degli occhi
 
 export const WALK = 1.7;        // metri al secondo: passo lento di proposito
