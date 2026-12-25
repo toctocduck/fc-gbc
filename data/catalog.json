@@ -2,7 +2,7 @@
   "schema": 1,
   "site": "https://tommasocroce.it",
   "generated": "2026-12-25",
-  "note": "Quattro release reali lette dalle pagine di tommasocroce.it il 25 dicembre 2026. Gli URL degli stream non sono inventati: restano null finche scripts/build-catalog.mjs non legge un build Faircamp.",
+  "note": "Stream non ancora letti: si riempiono con `npm run streams`, che legge le playlist M3U pubblicate dal sito accanto a ogni release. Gli URL non sono dedotti dal titolo.",
   "releases": [
     {
       "title": "Voyages",
