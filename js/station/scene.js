@@ -439,9 +439,9 @@ export function createScene(canvas, content = { bySlot: [] }) {
     }
   }
 
-  // Muri: una sola geometria instanziata, colore per cella preso dalla stanza
-  // che la parete chiude. E' cosi' che il corridoio d'albergo resta rosso anche
-  // quando confina con il reparto bianco.
+  // Muri: una sola geometria instanziata, colore per cella preso dalla prima
+  // stanza che la parete chiude. Una parete condivisa da due stanze tiene uno dei
+  // due colori: e' il prezzo di un solo draw call invece di trecento.
   const wallGeometry = new THREE.BoxGeometry(CELL, WALL_H, CELL);
   const wallMaterial = new THREE.MeshLambertMaterial({ map: wallTexture() });
   const walls = new THREE.InstancedMesh(wallGeometry, wallMaterial, WALL_CELLS.length);

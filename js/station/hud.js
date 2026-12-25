@@ -146,7 +146,7 @@ export function createHud(options = {}) {
     const body = el('div', 'plaque');
     body.append(
       el('p', null, `${SHOP.name}. ${SHOP.tagline}: un negozio di dischi che esiste solo qui dentro, con gli scaffali pieni del catalogo di Tommaso Croce.`),
-      el('p', null, 'Dietro il banco il negozio non finisce: la pianta si apre in stanze generate a ogni visita dalla stessa radice, una piscina coperta, un corridoio d albergo, un parcheggio vuoto, una sala partenze. Nessuna porta porta fuori.'),
+      el('p', null, 'Dietro il banco il negozio non finisce: la pianta si apre in stanze generate da una radice fissa (sempre la stessa pianta), una piscina coperta, un corridoio d albergo, un parcheggio vuoto, una sala partenze. Nessuna porta porta fuori.'),
       el('p', null, 'Geometria, copertine, insegne e suono sono generati nel browser: nessuna immagine di terzi, nessun motore preconfezionato, nessun file da scaricare oltre al gioco stesso.'),
       el('p', null, 'Motore: three.js (MIT). Codice e disegni procedurali: MIT. I brani restano di chi li ha scritti, pubblicati con Faircamp (GPL-3.0) usato solo in fase di build, mai ridistribuito qui.'),
       el('p', null, 'Nessun tracciamento, nessun cookie, nessuna telemetria. Il negozio legge un catalogo JSON statico.'),
