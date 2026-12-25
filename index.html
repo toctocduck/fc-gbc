@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>fc-gbc - il catalogo di tommasocroce.it a piedi</title>
+<meta name="description" content="Prova di fattibilita: il catalogo Faircamp di Tommaso Croce come mappa di un gioco Game Boy Color.">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%23081820'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%2388c070'/%3E%3C/svg%3E">
+</head>
+<body>
+<main class="shell">
+  <h1 class="title">fc-gbc</h1>
+  <canvas id="screen" width="160" height="144" aria-label="Gioco: mappa del catalogo"></canvas>
+
+  <div class="pad" id="pad" aria-hidden="true">
+    <div class="dpad">
+      <button type="button" data-move="up" aria-label="su">&#9650;</button>
+      <button type="button" data-move="left" aria-label="sinistra">&#9664;</button>
+      <button type="button" data-move="right" aria-label="destra">&#9654;</button>
+      <button type="button" data-move="down" aria-label="giu">&#9660;</button>
+    </div>
+    <div class="buttons">
+      <button type="button" data-action="b" aria-label="B">B</button>
+      <button type="button" data-action="a" aria-label="A">A</button>
+    </div>
+  </div>
+
+  <p class="keys">Frecce: cammina. Z: agisci. X: esci. Invio: inizia. M: audio. Esc: titolo.</p>
+  <p class="status" id="status">caricamento catalogo...</p>
+  <p class="foot">
+    Il sito vero e <a href="https://tommasocroce.it">tommasocroce.it</a>.
+    Codice sotto licenza MIT, sorgenti su <a href="https://github.com/toctocduck/fc-gbc">GitHub</a>.
+  </p>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

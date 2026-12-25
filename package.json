@@ -1,0 +1,18 @@
+{
+  "name": "fc-gbc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Il catalogo Faircamp di tommasocroce.it come mappa di un gioco Game Boy Color",
+  "type": "module",
+  "licence": "MIT",
+  "license": "MIT",
+  "scripts": {
+    "test": "node scripts/smoke.mjs",
+    "test:headless": "node scripts/headless.mjs",
+    "catalog": "node scripts/build-catalog.mjs",
+    "serve": "node scripts/serve.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

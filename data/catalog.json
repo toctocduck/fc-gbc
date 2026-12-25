@@ -1,0 +1,217 @@
+{
+  "schema": 1,
+  "site": "https://tommasocroce.it",
+  "generated": "2026-12-25",
+  "note": "seed manuale: titoli reali presi dal sito, durate e slug da rigenerare con npm run catalog",
+  "releases": [
+    {
+      "title": "Voyages",
+      "artist": "Tommaso Croce",
+      "year": null,
+      "permalink": "/voyages/",
+      "cover": null,
+      "stream": null,
+      "description": "",
+      "tracks": [
+        {
+          "title": "Nature Design",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Blip Blop Blues",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Summertime Forever",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Salami",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "sand potato",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Ragazzetta Beach",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Calculator Stomp",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Generic Sloppy Dub",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Sleep Deprivation",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Hybrid",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Street Fairies",
+          "duration": null,
+          "stream": null
+        }
+      ]
+    },
+    {
+      "title": "Backwards",
+      "artist": "Tommaso Croce",
+      "year": null,
+      "permalink": "/backwards/",
+      "cover": null,
+      "stream": null,
+      "description": "",
+      "tracks": [
+        {
+          "title": "Paper Tide",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Sampledelic",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Dissonant Memories",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Empty Theater",
+          "duration": null,
+          "stream": null
+        }
+      ]
+    },
+    {
+      "title": "Cycles Trax vol. 10 - Colossus?",
+      "artist": "Tommaso Croce",
+      "year": null,
+      "permalink": "/cycles-trax-vol-10-colossus/",
+      "cover": null,
+      "stream": null,
+      "description": "",
+      "tracks": [
+        {
+          "title": "CLADE Industries",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Supercharged",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "t0nio cart0nio is dead",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Acid Test",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Alkaline Autumn",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Don't Snooze",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Rombo Di Tuono",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "All Saints' Afternoon Rain",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Supercharged (alt take)",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Cuore D'Uomo",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "All Saints' Afternoon Rain (Dilating Times take)",
+          "duration": null,
+          "stream": null
+        }
+      ]
+    },
+    {
+      "title": "K:O=EM:C",
+      "artist": "Tommaso Croce",
+      "year": null,
+      "permalink": "/koemc/",
+      "cover": null,
+      "stream": null,
+      "description": "",
+      "tracks": [
+        {
+          "title": "Isola Bella",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "ferraghost",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Untitled #3",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "untitled #4",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "K:O=EM:C2",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Go To Sleep",
+          "duration": null,
+          "stream": null
+        },
+        {
+          "title": "Isola Bella (Rough Mix)",
+          "duration": null,
+          "stream": null
+        }
+      ]
+    }
+  ]
+}
