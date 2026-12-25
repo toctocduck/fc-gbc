@@ -1,8 +1,9 @@
 // Il mondo come dato: pianta delle stanze, celle aperte, muri, porte, terminali
 // d'ascolto, arredi e luci. Nessuna dipendenza dal rendering, cosi' i test
 // possono percorrerlo davvero senza browser.
-import { CELL, GRID, LAYOUT_SEED, SHOP, WALL_H } from './config.js';
-import { LIMINAL_THEMES, THEME_BY_ID } from './themes.js';
+import { CELL, DOOR_WIDTH, GRID, LAYOUT_SEED, RADIUS, SHOP, WALL_H } from './config.js';
+import { ROUTE } from './plan.js';
+import { CORRIDOR_THEMES, HALL_THEMES, LIMINAL_THEMES, THEME_BY_ID } from './themes.js';
 import { generateRoute, mulberry32 } from './layout.js';
 import { RELEASE_COUNT } from './wings.js';
 
@@ -105,9 +106,27 @@ function pickShop() {
 const shopChoice = pickShop();
 
 // Temi: il negozio all'ingresso, una sala d'ascolto per ogni release, e in
-// mezzo le stanze liminali pescate da un sacchetto mescolato. Nessuna stanza
-// ripete il tema della precedente: attraversare il percorso deve sembrare di
-// cambiare edificio, non di girare in tondo.
+// mezzo le stanze liminali pescate da due sacchetti separati, uno per i corridoi
+// e uno per le sale. Un albergo sta in un corridoio, un aeroporto in una sala:
+// prima capitava il contrario e la stanza non tornava. Nessuna stanza ripete il
+// tema della precedente.
+function bagOf(list, rng) {
+  let bag = [];
+  return (last) => {
+    if (!bag.length) {
+      bag = [...list];
+      for (let i = bag.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(rng() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      if (bag.length > 1 && bag[bag.length - 1].id === last) {
+        [bag[bag.length - 1], bag[0]] = [bag[0], bag[bag.length - 1]];
+      }
+    }
+    return bag.pop();
+  };
+}
+
 function assignThemes() {
   const rng = mulberry32(LAYOUT_SEED ^ 0x9e3779b9);
   const themes = new Map([[LAYOUT.rooms[0].id, THEME_BY_ID.shop]]);
@@ -115,20 +134,9 @@ function assignThemes() {
   const listening = new Set(LAYOUT.releaseRooms.map((entry) => LAYOUT.rooms[entry.index].id));
   listening.forEach((id) => themes.set(id, THEME_BY_ID.ascolto));
 
-  let bag = [];
+  const corridorBag = bagOf(CORRIDOR_THEMES, rng);
+  const hallBag = bagOf(HALL_THEMES, rng);
   let last = THEME_BY_ID.shop.id;
-  const draw = () => {
-    if (!bag.length) {
-      bag = [...LIMINAL_THEMES];
-      for (let i = bag.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(rng() * (i + 1));
-        [bag[i], bag[j]] = [bag[j], bag[i]];
-      }
-      if (bag[bag.length - 1].id === last) [bag[bag.length - 1], bag[0]] = [bag[0], bag[bag.length - 1]];
-    }
-    last = bag.pop();
-    return last;
-  };
 
   // L'ordine di cammino decide la sequenza dei temi, non l'indice della stanza:
   // cosi' il cambio di ambiente segue chi cammina.
@@ -138,7 +146,9 @@ function assignThemes() {
       last = themes.get(room.id).id;
       return;
     }
-    themes.set(room.id, draw());
+    const theme = room.corridor ? corridorBag(last) : hallBag(last);
+    last = theme.id;
+    themes.set(room.id, theme);
   });
   return themes;
 }
@@ -150,10 +160,24 @@ const THEMES_BY_ROOM = assignThemes();
 const ORDER_OF = new Map(LAYOUT.order.map((index, position) => [index, position]));
 const SLOT_OF = new Map(LAYOUT.releaseRooms.map((entry) => [entry.index, entry.slot]));
 
+// Il soffitto di una stanza nasce dalla sua forma, non solo dal tema: un
+// ambiente da 18x12 m con il soffitto a 2.4 m era una cantina, non una sala.
+// I corridoi tengono il soffitto basso perche' sono stretti; le sale partono
+// dal tema e salgono se sono grandi.
+function roomHeight(theme, room, area) {
+  if (room.corridor) return Math.min(3.6, Math.max(2.6, theme.height));
+  let height = theme.height;
+  if (area > 260) height = Math.max(height, 6.0);
+  else if (area > 190) height = Math.max(height, 5.4);
+  else if (area > 130) height = Math.max(height, 4.8);
+  return Math.min(WALL_H - 0.4, height);
+}
+
 export const ROOMS = LAYOUT.rooms.map((room) => {
   const theme = THEMES_BY_ROOM.get(room.id);
   const rect = roomRect(room);
   const slot = SLOT_OF.has(room.index) ? SLOT_OF.get(room.index) : null;
+  const area = (rect.x1 - rect.x0) * (rect.z1 - rect.z0);
   return {
     ...room,
     theme,
@@ -163,13 +187,31 @@ export const ROOMS = LAYOUT.rooms.map((room) => {
     releaseSlot: slot,
     walk: ORDER_OF.get(room.index) ?? 0,
     sealed: LAYOUT.sealed.room === room.index,
-    height: Math.min(theme.height, WALL_H - 0.2),
+    area,
+    height: roomHeight(theme, room, area),
     rect,
     center: { x: mid(rect.x0, rect.x1), z: mid(rect.z0, rect.z1) },
   };
 });
 
 const ROOM_BY_ID = new Map(ROOMS.map((room) => [room.id, room]));
+
+// La vasca non e' un arredo appoggiato per terra: e' un buco nel pavimento. Si
+// dichiara qui, una volta, e la usano la scena (pavimento, sponde, acqua) e le
+// collisioni (non si cammina sull'acqua). Il bordo di 1.6 m resta calpestabile:
+// si gira intorno alla vasca, non ci si passa sopra.
+const DECK = 1.6;
+ROOMS.forEach((room) => {
+  if (!room.theme.basin || room.corridor) return;
+  const x0 = room.rect.x0 + DECK;
+  const x1 = room.rect.x1 - DECK;
+  const z0 = room.rect.z0 + DECK;
+  const z1 = room.rect.z1 - DECK;
+  if (x1 - x0 < 4 || z1 - z0 < 3) return;
+  room.basin = {
+    x0, x1, z0, z1, depth: 1.65, water: -0.32, coping: 0.26, room: room.id,
+  };
+});
 
 // Stanza sotto un punto, in metri.
 export function roomAt(x, z) {
@@ -248,14 +290,25 @@ export const RELEASE_TERMINALS = LAYOUT.releaseRooms.map((entry) => {
 // porta diventa il passaggio per la stanza successiva.
 function buildSealed() {
   const room = LAYOUT.rooms[LAYOUT.sealed.room];
-  const spots = [...(sideSpots(room)[LAYOUT.sealed.side] || [])].sort((a, b) => a.cy - b.cy || a.cx - b.cx);
-  if (!spots.length) return null;
-  const middle = Math.floor(spots.length / 2);
-  const terminalSpot = spots[middle];
-  const doorSpot = spots[middle - 1] || spots[middle + 1] || null;
-  const signSpot = spots[middle + 1] || spots[middle - 1] || null;
-  const terminal = terminalFor(terminalSpot, room, 'sealed', 'PROSSIMA USCITA', { id: 'porta-chiusa' });
-  return { room, side: LAYOUT.sealed.side, cell: { x: LAYOUT.sealed.x, y: LAYOUT.sealed.y }, terminal, doorSpot, signSpot };
+  const spots = sideSpots(room);
+  const doorCell = LAYOUT.sealed;
+  const doorCentre = cellCenter(doorCell.x, doorCell.y);
+  // Il leggio sta davanti alla porta. Se la parete di fondo ha una cella sola
+  // (succede nei corridoi) non ci sta anche il leggio: si usa la cella di muro
+  // piu' vicina alla porta, anche su un altro lato.
+  const candidates = [];
+  ['n', 's', 'w', 'e'].forEach((side) => {
+    (spots[side] || []).forEach((spot) => {
+      const centre = cellCenter(spot.cx, spot.cy);
+      const same = spot.cx === doorCell.x && spot.cy === doorCell.y && side === LAYOUT.sealed.side;
+      candidates.push({ spot, distance: Math.hypot(centre.x - doorCentre.x, centre.z - doorCentre.z), same });
+    });
+  });
+  const free = candidates.filter((entry) => !entry.same).sort((a, b) => a.distance - b.distance);
+  const chosen = (free[0] || candidates[0] || {}).spot;
+  if (!chosen) return null;
+  const terminal = terminalFor(chosen, room, 'sealed', 'PROSSIMA USCITA', { id: 'porta-chiusa' });
+  return { room, side: LAYOUT.sealed.side, cell: { x: doorCell.x, y: doorCell.y }, terminal };
 }
 
 const sealedInfo = buildSealed();
@@ -279,124 +332,247 @@ export const SPAWN = (() => {
 })();
 
 // --------------------------------------------------------------------- arredi
+// Ogni arredo dichiara dove puo' stare: 'wall' addossato a una parete, 'floor'
+// in mezzo alla stanza, 'ceiling' appeso. Prima erano tutti 'floor' e finivano
+// dove capitava: gli espositori di dischi in mezzo al pavimento, a metri dal
+// muro piu' vicino, e ogni stanza sembrava arredata da qualcuno che se ne era
+// andato via.
 const SIZES = {
-  records: { width: 2.4, depth: 0.4, height: 0.86, anchor: 'floor' },
-  desk: { width: 1.8, depth: 0.8, height: 0.74, anchor: 'floor' },
-  sign: { width: 2.6, depth: 0.06, height: 0.55, anchor: 'wall', y: 2.1 },
-  window: { width: 4.0, depth: 0.06, height: 1.8, anchor: 'wall', y: 1.5 },
-  pool: { width: 0, depth: 0, height: 0, anchor: 'fill' },
-  pillar: { width: 0.9, depth: 0.9, height: 1, anchor: 'floor', full: true },
-  skylight: { width: 3.2, depth: 3.2, height: 0, anchor: 'ceil' },
-  puddle: { width: 2.4, depth: 1.6, height: 0.01, anchor: 'floor' },
-  shutter: { width: 3.2, depth: 0.08, height: 2.4, anchor: 'wall', y: 1.2 },
-  plant: { width: 0.7, depth: 0.7, height: 1.3, anchor: 'floor' },
-  bench: { width: 2.6, depth: 0.5, height: 0.45, anchor: 'wall' },
-  locker: { width: 2.0, depth: 0.5, height: 1.9, anchor: 'wall' },
-  car: { width: 4.4, depth: 1.9, height: 1.4, anchor: 'floor' },
-  door: { width: 1.0, depth: 0.06, height: 2.1, anchor: 'wall', y: 1.05 },
-  seats: { width: 3.0, depth: 0.7, height: 0.8, anchor: 'wall' },
-  shelfRow: { width: 3.0, depth: 0.6, height: 1.5, anchor: 'floor' },
-  freezer: { width: 2.6, depth: 1.0, height: 0.9, anchor: 'floor' },
-  cart: { width: 0.9, depth: 0.6, height: 0.95, anchor: 'floor' },
+  records: { width: 2.4, depth: 0.4, height: 0.86, place: 'wall', solid: true },
+  desk: { width: 1.8, depth: 0.8, height: 0.74, place: 'wall', solid: true },
+  sign: { width: 2.6, depth: 0.06, height: 0.55, place: 'wall', y: 2.1, solid: false },
+  window: { width: 4.0, depth: 0.06, height: 1.8, place: 'wall', y: 1.5, solid: false },
+  pillar: { width: 0.9, depth: 0.9, height: 1, place: 'floor', full: true, solid: true },
+  skylight: { width: 3.2, depth: 3.2, height: 0, place: 'ceiling', solid: false },
+  puddle: { width: 2.4, depth: 1.6, height: 0.01, place: 'floor', solid: false },
+  shutter: { width: 3.2, depth: 0.08, height: 2.4, place: 'wall', y: 1.2, solid: false },
+  plant: { width: 0.7, depth: 0.7, height: 1.3, place: 'floor', solid: true },
+  bench: { width: 2.6, depth: 0.5, height: 0.45, place: 'wall', solid: true },
+  locker: { width: 2.0, depth: 0.5, height: 1.9, place: 'wall', solid: true },
+  car: { width: 4.4, depth: 1.9, height: 1.4, place: 'floor', solid: true },
+  door: { width: 1.0, depth: 0.06, height: 2.1, place: 'wall', y: 1.05, solid: false },
+  seats: { width: 3.0, depth: 0.7, height: 0.8, place: 'wall', solid: true },
+  shelfRow: { width: 3.0, depth: 0.6, height: 1.5, place: 'wall', solid: true },
+  freezer: { width: 2.6, depth: 1.0, height: 0.9, place: 'floor', solid: true },
+  cart: { width: 0.9, depth: 0.6, height: 0.95, place: 'floor', solid: true },
 };
 
 export const PROP_SIZES = SIZES;
 
+// Ingombro a terra, ruotato: serve alle collisioni e a capire se due arredi si
+// pestano i piedi.
+export function footprint(item) {
+  const cos = Math.abs(Math.cos(item.yaw));
+  const sin = Math.abs(Math.sin(item.yaw));
+  const halfX = (cos * item.width + sin * item.depth) / 2;
+  const halfZ = (sin * item.width + cos * item.depth) / 2;
+  return { x0: item.x - halfX, x1: item.x + halfX, z0: item.z - halfZ, z1: item.z + halfZ };
+}
+
+function overlap(a, b, margin = 0.3) {
+  return a.x0 < b.x1 + margin && a.x1 > b.x0 - margin && a.z0 < b.z1 + margin && a.z1 > b.z0 - margin;
+}
+
+const boxAround = (x, z, radius) => ({ x0: x - radius, x1: x + radius, z0: z - radius, z1: z + radius });
+
+// Le pareti libere di una stanza, spezzate in tratti continui: un tratto e' una
+// fila di celle di muro senza porte, e li' ci sta un mobile lungo. Un tratto di
+// una cella e' lungo 3.2 m, abbastanza per una panca ma non per uno scaffale.
+function wallRuns(room) {
+  const spots = sideSpots(room);
+  const runs = [];
+  ['n', 's', 'w', 'e'].forEach((side) => {
+    const cells = [...(spots[side] || [])];
+    if (!cells.length) return;
+    const along = side === 'n' || side === 's' ? (cell) => cell.cx : (cell) => cell.cy;
+    cells.sort((a, b) => along(a) - along(b));
+    let current = [];
+    cells.forEach((cell) => {
+      const previous = current[current.length - 1];
+      if (previous && along(cell) - along(previous) !== 1) {
+        runs.push({ side, cells: current });
+        current = [];
+      }
+      current.push(cell);
+    });
+    if (current.length) runs.push({ side, cells: current });
+  });
+  return runs;
+}
+
+// Il tratto in metri: dove corre la parete e quanto e' lungo.
+function runSpan(run) {
+  const horizontal = run.side === 'n' || run.side === 's';
+  if (horizontal) {
+    const xs = run.cells.map((cell) => cell.cx);
+    const line = (run.side === 'n' ? run.cells[0].cy : run.cells[0].cy + 1) * CELL;
+    return { horizontal: true, from: Math.min(...xs) * CELL, to: (Math.max(...xs) + 1) * CELL, line };
+  }
+  const ys = run.cells.map((cell) => cell.cy);
+  const line = (run.side === 'w' ? run.cells[0].cx : run.cells[0].cx + 1) * CELL;
+  return { horizontal: false, from: Math.min(...ys) * CELL, to: (Math.max(...ys) + 1) * CELL, line };
+}
+
+// Un posto lungo il tratto, alla frazione t: il mobile e' appoggiato alla
+// parete, il suo spessore entra nella stanza. E' il punto che mancava prima.
+function wallSlot(run, t, width, depth) {
+  const span = runSpan(run);
+  const free = (span.to - span.from) - width - 0.4;
+  if (free < 0) return null;
+  const at = span.from + 0.2 + width / 2 + free * Math.min(1, Math.max(0, t));
+  const n = NORMALS[run.side];
+  return {
+    x: span.horizontal ? at : span.line + n.x * (depth / 2),
+    z: span.horizontal ? span.line + n.z * (depth / 2) : at,
+    yaw: Math.atan2(n.x, n.z),
+    side: run.side,
+  };
+}
+
 function buildProps(room) {
   const rng = mulberry32(LAYOUT_SEED + room.index * 7919);
   const rect = room.rect;
-  const inset = 0.9;
-  const floorSlots = [
-    { x: mid(rect.x0, rect.x1), z: mid(rect.z0, rect.z1), yaw: rng() * 0.6 - 0.3 },
-    { x: mid(rect.x0, rect.x1), z: rect.z0 + inset + 1.0, yaw: 0 },
-    { x: mid(rect.x0, rect.x1), z: rect.z1 - inset - 1.0, yaw: Math.PI },
-    { x: rect.x0 + inset + 1.2, z: mid(rect.z0, rect.z1), yaw: Math.PI / 2 },
-    { x: rect.x1 - inset - 1.2, z: mid(rect.z0, rect.z1), yaw: -Math.PI / 2 },
-    { x: rect.x0 + 2.2, z: rect.z0 + 2.2, yaw: rng() * 0.8 },
-    { x: rect.x1 - 2.2, z: rect.z1 - 2.2, yaw: rng() * 0.8 },
-  ];
-  const wallSlots = [
-    { x: mid(rect.x0, rect.x1), z: rect.z0 + 0.05, yaw: 0, side: 'n' },
-    { x: mid(rect.x0, rect.x1), z: rect.z1 - 0.05, yaw: Math.PI, side: 's' },
-    { x: rect.x0 + 0.05, z: mid(rect.z0, rect.z1), yaw: Math.PI / 2, side: 'w' },
-    { x: rect.x1 - 0.05, z: mid(rect.z0, rect.z1), yaw: -Math.PI / 2, side: 'e' },
-  ];
-
-  const blocked = (x, z) => {
-    if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 1.2) return true;
-    if (TERMINALS.some((terminal) => Math.hypot(x - terminal.standX, z - terminal.standZ) < 1.3)) return true;
-    return DOORS.some((door) => Math.hypot(x - door.x, z - door.z) < 1.6);
-  };
-
   const props = [];
-  const takeSlot = (anchor, kind) => {
-    const list = anchor === 'wall' ? wallSlots : floorSlots;
-    for (let attempt = 0; attempt < list.length; attempt += 1) {
-      const slot = list.splice(Math.floor(rng() * list.length), 1)[0];
-      if (!slot) return null;
-      if (!blocked(slot.x, slot.z)) return { ...slot, kind };
+  const taken = [];
+
+  // Posti che restano liberi comunque: davanti ai terminali, davanti alle porte,
+  // addosso alla partenza. Un mobile li' e' un ostacolo, non un arredo.
+  const reserved = [];
+  TERMINALS.filter((terminal) => terminal.room === room.id).forEach((terminal) => {
+    reserved.push(boxAround(terminal.standX, terminal.standZ, 1.15));
+    reserved.push(boxAround(terminal.x, terminal.z, 1.0));
+  });
+  DOORS.forEach((door) => {
+    const far = Math.hypot(door.x - room.center.x, door.z - room.center.z) > 80;
+    if (far) return;
+    if (Math.floor(door.x / CELL) < room.cells.x0 - 1 || Math.floor(door.x / CELL) > room.cells.x1 + 1) return;
+    if (Math.floor(door.z / CELL) < room.cells.y0 - 1 || Math.floor(door.z / CELL) > room.cells.y1 + 1) return;
+    reserved.push(boxAround(door.x, door.z, 1.5));
+  });
+  reserved.push(boxAround(SPAWN.x, SPAWN.z, 1.3));
+  // La parete della porta chiusa resta libera: il battente e la targa arrivano
+  // dopo, e non devono finire dentro un cartello o un armadietto.
+  if (sealedInfo && sealedInfo.room.id === room.id) {
+    const wallX = sealedInfo.side === 'w' ? rect.x0 : rect.x1;
+    const wallZ = (sealedInfo.cell.y + 0.5) * CELL;
+    reserved.push({ x0: wallX - 1.7, x1: wallX + 1.7, z0: wallZ - 1.8, z1: wallZ + 1.8 });
+  }
+  if (room.basin) reserved.push({ x0: room.basin.x0, x1: room.basin.x1, z0: room.basin.z0, z1: room.basin.z1 });
+
+  const fits = (box) => !reserved.some((area) => overlap(box, area, 0.1))
+    && !taken.some((area) => overlap(box, area, 0.25));
+
+  const runs = wallRuns(room).filter((run) => runSpan(run).to - runSpan(run).from > 2.2);
+  const points = [];
+  for (let x = rect.x0 + 2.6; x <= rect.x1 - 2.6; x += 3.1) {
+    for (let z = rect.z0 + 2.6; z <= rect.z1 - 2.6; z += 3.1) {
+      points.push({ x, z });
     }
-    return null;
+  }
+  const shuffle = (list) => {
+    const copy = [...list];
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rng() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
   };
 
-  (room.theme.props || []).forEach((kind) => {
+  const place = (kind) => {
     const size = SIZES[kind];
-    if (!size) return;
-    // La vasca riempie la stanza: sta sempre al centro, non si sposta.
-    const slot = size.anchor === 'fill'
-      ? { x: mid(rect.x0, rect.x1), z: mid(rect.z0, rect.z1), yaw: 0 }
-      : takeSlot(size.anchor, kind);
-    if (!slot) return;
-    // Un arredo spesso appoggiato alla parete va spostato dentro la stanza per
-    // meta' del suo ingombro: altrimenti resta mezzo dentro il muro.
-    let px = slot.x;
-    let pz = slot.z;
-    if (size.anchor === 'wall' && size.depth > 0.12) {
-      px += Math.sin(slot.yaw) * (size.depth / 2 - 0.03);
-      pz += Math.cos(slot.yaw) * (size.depth / 2 - 0.03);
-    }
-    props.push({
+    if (!size) return false;
+    const base = {
       room: room.id,
       kind,
-      x: px,
-      z: pz,
-      yaw: slot.yaw,
-      side: slot.side || null,
-      width: size.anchor === 'fill' ? rect.x1 - rect.x0 - 1.2 : size.width,
-      depth: size.anchor === 'fill' ? rect.z1 - rect.z0 - 1.2 : size.depth,
+      width: size.width,
+      depth: size.depth,
       height: size.full ? room.height : size.height,
-      y: size.anchor === 'wall' || size.anchor === 'ceil' || size.anchor === 'fill'
-        ? (size.anchor === 'ceil' ? room.height - 0.05 : (size.y ?? 0))
-        : 0,
       color: room.theme.light,
       text: kind === 'sign' ? room.label : null,
-    });
-  });
+      y: 0,
+      side: null,
+    };
 
-  // Il negozio ha due espositori in piu' e qualche copertina appesa: e' il posto
-  // dove i dischi si vedono davvero.
-  if (room.theme.id === 'shop') {
-    for (let index = 0; index < 2; index += 1) {
-      const slot = takeSlot('floor', 'records');
-      if (!slot) continue;
-      props.push({
-        room: room.id,
-        kind: 'records',
-        x: slot.x,
-        z: slot.z,
-        yaw: slot.yaw,
-        side: null,
-        width: SIZES.records.width,
-        depth: SIZES.records.depth,
-        height: SIZES.records.height,
-        y: 0,
-        color: room.theme.light,
-      });
+    if (size.place === 'wall') {
+      // Prima i tratti lunghi, poi le frazioni: il centro del muro libero e'
+      // il posto naturale, i bordi servono quando il centro e' gia' preso.
+      const order = shuffle(runs);
+      const fractions = shuffle([0.5, 0.2, 0.8, 0.05, 0.95, 0.35, 0.65]);
+      for (const run of order) {
+        for (const t of fractions) {
+          const slot = wallSlot(run, t, size.width, size.depth);
+          if (!slot) continue;
+          const y = size.y ?? 0;
+          const candidate = { ...base, x: slot.x, z: slot.z, yaw: slot.yaw, side: slot.side, y };
+          if (!fits(footprint(candidate))) continue;
+          props.push(candidate);
+          taken.push(footprint(candidate));
+          return true;
+        }
+      }
+      return false;
     }
+
+    if (size.place === 'ceiling') {
+      const candidate = { ...base, x: room.center.x, z: room.center.z, yaw: 0, y: room.height - 0.05 };
+      props.push(candidate);
+      return true;
+    }
+
+    // A terra: si prova una griglia di punti interni, in ordine sparso. Il
+    // margine di 2.6 m dal muro tiene l'arredo lontano dalle pareti e lascia
+    // il giro attorno alla stanza.
+    for (const point of shuffle(points)) {
+      const candidate = { ...base, x: point.x, z: point.z, yaw: 0 };
+      if (!fits(footprint(candidate))) continue;
+      props.push(candidate);
+      taken.push(footprint(candidate));
+      return true;
+    }
+    return false;
+  };
+
+  (room.theme.props || []).forEach(place);
+
+  // Il negozio ha due espositori in piu': e' il posto dove i dischi si vedono
+  // davvero, e stanno appoggiati al muro come in un negozio vero.
+  if (room.theme.id === 'shop') {
+    place('records');
+    place('records');
   }
 
   return props;
 }
+
+// ------------------------------------------------------------------ collisioni
+// Prima i muri erano l'unica cosa solida: si attraversavano le vasche, gli
+// scaffali, le auto. Adesso ogni arredo con `solid: true` lascia un ingombro a
+// terra, e le porte hanno le spalle: il passaggio e' largo 1.7 m, non 3.2.
+export const DOOR_CHEEKS = DOORS.flatMap((door) => {
+  const half = CELL / 2;
+  const cheek = Math.max(0.3, (CELL - DOOR_WIDTH) / 2);
+  if (door.axis === 'x') {
+    return [
+      { door, x0: door.x - half, x1: door.x + half, z0: door.z - half, z1: door.z - half + cheek },
+      { door, x0: door.x - half, x1: door.x + half, z0: door.z + half - cheek, z1: door.z + half },
+    ];
+  }
+  return [
+    { door, x0: door.x - half, x1: door.x - half + cheek, z0: door.z - half, z1: door.z + half },
+    { door, x0: door.x + half - cheek, x1: door.x + half, z0: door.z - half, z1: door.z + half },
+  ];
+});
+
+function pedestalBox(terminal) {
+  const halfAlong = 0.55;
+  const halfOut = 0.16;
+  const halfX = Math.abs(terminal.n.x) * halfOut + Math.abs(terminal.n.z) * halfAlong;
+  const halfZ = Math.abs(terminal.n.z) * halfOut + Math.abs(terminal.n.x) * halfAlong;
+  const cx = terminal.x + terminal.n.x * 0.16;
+  const cz = terminal.z + terminal.n.z * 0.16;
+  return { x0: cx - halfX, x1: cx + halfX, z0: cz - halfZ, z1: cz + halfZ };
+}
+
 
 const BASE_PROPS = ROOMS.flatMap((room) => buildProps(room));
 
@@ -410,53 +586,111 @@ function sealedProps() {
   const west = sealedInfo.side === 'w';
   const x = west ? rect.x0 + 0.06 : rect.x1 - 0.06;
   const yaw = west ? Math.PI / 2 : -Math.PI / 2;
-  const at = (spot) => cellEdge(spot.cx, spot.cy, spot.side).z;
-  const props = [];
-  if (sealedInfo.doorSpot) {
-    props.push({
+  const z = (sealedInfo.cell.y + 0.5) * CELL;
+  return [
+    {
       room: room.id,
       kind: 'door',
       x,
-      z: at(sealedInfo.doorSpot),
+      z,
       yaw,
       side: sealedInfo.side,
-      width: 1.0,
+      width: 1.4,
       depth: 0.08,
-      height: 2.1,
-      y: 1.05,
+      height: 2.3,
+      y: 1.15,
       color: 0x3a2a3a,
       text: null,
-    });
-  }
-  if (sealedInfo.signSpot) {
-    props.push({
+    },
+    {
       room: room.id,
       kind: 'sign',
       x,
-      z: at(sealedInfo.signSpot),
+      z,
       yaw,
       side: sealedInfo.side,
       width: 2.6,
       depth: 0.06,
       height: 0.55,
-      y: 2.55,
+      y: Math.min(room.height - 0.4, 2.9),
       color: 0xff4fa3,
       text: 'PROSSIMA USCITA',
-    });
-  }
-  return props;
+    },
+  ];
 }
 
 export const PROPS = [...BASE_PROPS, ...sealedProps()];
 
+export const SOLIDS = [
+  ...DOOR_CHEEKS.map((cheek) => ({ ...cheek, kind: 'spalla' })),
+  ...TERMINALS.map((terminal) => ({ ...pedestalBox(terminal), kind: 'leggio' })),
+  ...PROPS.filter((prop) => SIZES[prop.kind] && SIZES[prop.kind].solid)
+    .map((prop) => ({ ...footprint(prop), kind: prop.kind })),
+  ...ROOMS.filter((room) => room.basin)
+    .map((room) => ({ x0: room.basin.x0, x1: room.basin.x1, z0: room.basin.z0, z1: room.basin.z1, kind: 'vasca' })),
+];
+
+
+// Battiscopa: un filo di 18 cm lungo ogni parete di ogni stanza. Sembra un
+// dettaglio e invece e' quello che fa leggere la scala: senza, una parete da
+// sette metri e' solo un muro grigio.
+export const SKIRTS = ROOMS.flatMap((room) => {
+  const spots = sideSpots(room);
+  return ['n', 's', 'w', 'e'].flatMap((side) => (spots[side] || []).map((spot) => {
+    const n = NORMALS[side];
+    const center = cellCenter(spot.cx, spot.cy);
+    return {
+      room: room.id,
+      x: center.x - n.x * (CELL / 2 - 0.035),
+      z: center.z - n.z * (CELL / 2 - 0.035),
+      yaw: Math.atan2(n.x, n.z),
+      height: room.height,
+    };
+  }));
+});
+
+// ------------------------------------------------------------------ collisione
+// Una funzione sola per tutto: muri e ingombri. La usano il movimento, la
+// validazione e i test a piedi, cosi' non esiste il caso in cui il gioco dice
+// che un mobile e' solido e il test dice di no.
+export function pointFree(x, z, radius = RADIUS) {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  const minX = Math.floor((x - radius) / CELL);
+  const maxX = Math.floor((x + radius) / CELL);
+  const minZ = Math.floor((z - radius) / CELL);
+  const maxZ = Math.floor((z + radius) / CELL);
+  for (let cy = minZ; cy <= maxZ; cy += 1) {
+    for (let cx = minX; cx <= maxX; cx += 1) {
+      if (isOpenCell(cx, cy)) continue;
+      const nearX = Math.min(Math.max(x, cx * CELL), (cx + 1) * CELL);
+      const nearZ = Math.min(Math.max(z, cy * CELL), (cy + 1) * CELL);
+      const dx = x - nearX;
+      const dz = z - nearZ;
+      if (dx * dx + dz * dz < radius * radius) return false;
+    }
+  }
+  for (const solid of SOLIDS) {
+    const nearX = Math.min(Math.max(x, solid.x0), solid.x1);
+    const nearZ = Math.min(Math.max(z, solid.z0), solid.z1);
+    const dx = x - nearX;
+    const dz = z - nearZ;
+    if (dx * dx + dz * dz < radius * radius) return false;
+  }
+  return true;
+}
+
 // ----------------------------------------------------------------------- luci
 export const LIGHTS = ROOMS.flatMap((room) => {
   const area = (room.rect.x1 - room.rect.x0) * (room.rect.z1 - room.rect.z0);
+  // In una stanza alta la stessa lampada illumina meno: si compensa con
+  // l'altezza, altrimenti i soffitti da sei metri restano neri in cima.
+  const lift = Math.max(0, room.height - 3.2);
   const base = {
     y: room.height - 0.32,
+    ceil: room.height,
     color: room.theme.light,
-    intensity: room.theme.intensity,
-    distance: room.theme.distance,
+    intensity: room.theme.intensity * (1 + lift * 0.24),
+    distance: room.theme.distance + lift * 1.7,
     room: room.id,
   };
   if (area > 600) {
@@ -482,7 +716,8 @@ export function validateStation() {
     }
     const cellsWide = room.cells.x1 - room.cells.x0 + 1;
     const cellsTall = room.cells.y1 - room.cells.y0 + 1;
-    if (cellsWide < 4 || cellsTall < 4) problems.push(`${room.id}: stanza ${cellsWide}x${cellsTall} celle`);
+    const minTall = room.corridor ? ROUTE.corridorDepth : ROUTE.minBand;
+    if (cellsWide < 4 || cellsTall < minTall) problems.push(`${room.id}: stanza ${cellsWide}x${cellsTall} celle`);
   });
 
   // Le stanze non devono sovrapporsi.
@@ -543,10 +778,76 @@ export function validateStation() {
     if (Math.hypot(prop.x - SPAWN.x, prop.z - SPAWN.z) < 1.0) problems.push(`arredo ${prop.kind} sulla partenza`);
   });
 
-  // Soffitti e luci coerenti.
+  // Soffitti e luci coerenti, e ambiente adatto alla forma della stanza: un
+  // albergo in una sala da 20 m non ha senso, una piscina in un corridoio
+  // nemmeno.
   ROOMS.forEach((room) => {
-    if (!(room.height > 2.0 && room.height <= WALL_H + 0.01)) problems.push(`${room.id}: soffitto ${room.height}`);
+    if (!(room.height > 2.4 && room.height <= WALL_H + 0.01)) problems.push(`${room.id}: soffitto ${room.height}`);
     if (!LIGHTS.some((light) => light.room === room.id)) problems.push(`${room.id}: nessuna luce`);
+    if (room.corridor && !room.theme.low) problems.push(`${room.id}: ${room.theme.id} in un corridoio`);
+    if (room.corridor && room.height > 3.7) problems.push(`${room.id}: corridoio alto ${room.height.toFixed(1)} m`);
+    if (room.theme.basin && !room.basin) problems.push(`${room.id}: ${room.theme.id} senza vasca`);
+    if (room.basin && (room.basin.x1 - room.basin.x0 < 4 || room.basin.z1 - room.basin.z0 < 3)) problems.push(`${room.id}: vasca troppo piccola`);
+  });
+
+  // Gli arredi addossati alla parete devono toccarla: era il difetto da
+  // correggere, e se qualcuno rimette un mobile in mezzo alla stanza il test lo
+  // dice subito.
+  PROPS.forEach((prop) => {
+    const size = SIZES[prop.kind];
+    if (!size || size.place !== 'wall') return;
+    const room = ROOM_BY_ID.get(prop.room);
+    const box = footprint(prop);
+    const gaps = [box.x0 - room.rect.x0, room.rect.x1 - box.x1, box.z0 - room.rect.z0, room.rect.z1 - box.z1];
+    if (Math.min(...gaps) > 0.15) problems.push(`arredo ${prop.kind} staccato dal muro in ${prop.room}`);
+  });
+
+  // Due arredi non si sovrappongono.
+  for (let i = 0; i < PROPS.length; i += 1) {
+    for (let j = i + 1; j < PROPS.length; j += 1) {
+      if (PROPS[i].room !== PROPS[j].room) continue;
+      // Uno appeso sopra l'altro non e' una sovrapposizione: la targa sta sopra
+      // il battente, e va bene cosi'.
+      if (Math.abs((PROPS[i].y || 0) - (PROPS[j].y || 0)) > 0.3) continue;
+      if (overlap(footprint(PROPS[i]), footprint(PROPS[j]), 0.05)) {
+        problems.push(`arredi sovrapposti: ${PROPS[i].kind} e ${PROPS[j].kind} in ${PROPS[i].room}`);
+      }
+    }
+  }
+  ROOMS.filter((room) => room.basin).forEach((room) => {
+    PROPS.filter((prop) => prop.room === room.id && SIZES[prop.kind].place === 'floor').forEach((prop) => {
+      if (overlap(footprint(prop), room.basin, 0.1)) problems.push(`arredo ${prop.kind} dentro la vasca`);
+    });
+  });
+
+  // Raggiungibilita' vera, con gli ingombri: una griglia da mezzo metro, non le
+  // celle, altrimenti i mobili non contano.
+  const step = 0.5;
+  const free = (x, z) => pointFree(x, z);
+  const start = { x: SPAWN.x, z: SPAWN.z };
+  if (!free(start.x, start.z)) problems.push('la partenza e occupata');
+  const walkKey = (x, z) => `${Math.round(x / step)},${Math.round(z / step)}`;
+  const walked = new Set([walkKey(start.x, start.z)]);
+  const frontier = [start];
+  while (frontier.length) {
+    const point = frontier.shift();
+    [[step, 0], [-step, 0], [0, step], [0, -step]].forEach(([dx, dz]) => {
+      const nx = point.x + dx;
+      const nz = point.z + dz;
+      const key = walkKey(nx, nz);
+      if (walked.has(key)) return;
+      if (nx < 0 || nz < 0 || nx > grid * CELL || nz > grid * CELL) return;
+      if (!free(nx, nz)) return;
+      walked.add(key);
+      frontier.push({ x: nx, z: nz });
+    });
+  }
+  const reachable = (x, z) => walked.has(walkKey(x, z));
+  TERMINALS.forEach((terminal) => {
+    if (!reachable(terminal.standX, terminal.standZ)) problems.push(`${terminal.id}: non raggiungibile a piedi (ingombri)`);
+  });
+  ROOMS.forEach((room) => {
+    if (!reachable(room.center.x, room.center.z) && !room.basin) problems.push(`${room.id}: centro non raggiungibile`);
   });
   if (new Set(ROOMS.map((room) => room.theme.id)).size < 6) problems.push('meno di sei ambienti diversi');
 
