@@ -5,8 +5,8 @@ export const RES = { w: 320, h: 240 };
 export const ASPECT = RES.w / RES.h;
 
 export const CELL = 3.2;        // lato di una cella della griglia
-export const GRID = 13;         // 13 x 13 celle, circa 41 metri per lato
-export const WALL_H = 3.0;      // altezza dei locali
+export const GRID = 33;         // 33 x 33 celle, circa 105 metri per lato
+export const WALL_H = 6.2;      // altezza massima dei locali, i soffitti variano
 export const EYE = 1.62;        // altezza degli occhi
 
 export const WALK = 1.7;        // metri al secondo: passo lento di proposito
@@ -18,7 +18,10 @@ export const TURN = 0.0022;     // radianti per pixel di mouse
 
 export const FOCUS = 3.4;       // distanza massima per leggere un terminale
 export const FOCUS_DOT = 0.66;  // ampiezza del cono di puntamento
-export const FOG_DENSITY = 0.058;
+export const FOG_DENSITY = 0.032;
+
+// La pianta si genera da questa radice: stesso numero, stesso negozio.
+export const LAYOUT_SEED = 20261226;
 
 // L'insegna del negozio: la usano la scena, la pagina e i pannelli.
 export const SHOP = {
@@ -26,9 +29,10 @@ export const SHOP = {
   tagline: 'ascolto libero, tutta la notte',
 };
 
-// Palette: violetto quasi nero, neon magenta e ciano, tungsteno caldo sul banco.
+// Palette di base: violetto quasi nero, neon magenta e ciano, tungsteno sul banco.
+// Le stanze dietro il negozio hanno invece i colori della loro famiglia.
 export const COLORS = {
-  fog: 0x140c1c,
+  fog: 0x0a0910,
   floor: 0x1b1526,
   wall: 0x2b2336,
   ceiling: 0x120d19,
