@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Il catalogo Faircamp di tommasocroce.it come mappa da giocare, in stile Game Boy Color, con three.js.",
+  "description": "Il catalogo Faircamp di tommasocroce.it come stazione di ascolto in prima persona, resa in stile prima PlayStation con three.js.",
   "homepage": "https://toctocduck.github.io/fc-gbc/",
   "repository": {
     "type": "git",
@@ -18,15 +18,18 @@
     "test": "node scripts/smoke.mjs",
     "test:headless": "node scripts/headless.mjs",
     "licences": "node scripts/check-licences.mjs",
-    "check": "node scripts/smoke.mjs && node scripts/check-licences.mjs && node scripts/headless.mjs",
+    "check": "node scripts/smoke.mjs && node scripts/check-licences.mjs && node scripts/headless.mjs && node scripts/headless-station.mjs",
     "catalog": "node scripts/build-catalog.mjs",
-    "serve": "node scripts/serve.mjs"
+    "serve": "node scripts/serve.mjs",
+    "test:station": "node scripts/headless-station.mjs"
   },
   "keywords": [
-    "game-boy-color",
+    "first-person",
+    "playstation",
     "three.js",
     "faircamp",
     "netlabel",
-    "top-down"
+    "exploration",
+    "game-boy-color"
   ]
 }

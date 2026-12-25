@@ -2,6 +2,7 @@
 // macchina a stati. Nessun disegno: il renderer si verifica a occhio, la logica
 // si verifica qui. `npm test` deve restare eseguibile in pochi millisecondi.
 import { readFile, readdir, access } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { W, H, TILE, COLS, ROWS, PAL, CAMERA, STEP_MS } from '../js/config.js';
 import { TILE_ART, TILE_KEYS, TILE_INDEX, DOORS, WALKABLE, SOLID, NPC_TILES } from '../js/tiles.js';
 import { SPRITE_CELLS, spriteRows } from '../js/sprites.js';
@@ -21,6 +22,16 @@ import { createGame, updateGame, interact, paginate, MODES, refreshStats } from 
 import { createUI } from '../js/ui.js';
 import { createRenderer as create2dRenderer } from '../js/render2d.js';
 import { parseReleasePage, parseDuration, permalinkFor } from './parse-faircamp.mjs';
+import {
+  SPAWN as STATION_SPAWN, TERMINALS as STATION_TERMINALS, ROOMS as STATION_ROOMS,
+  WALL_CELLS, LIGHTS, WINDOWS, validateStation, isOpenCell as stationOpenCell,
+} from '../js/station/world.js';
+import {
+  createViewer, stepViewer, focusTerminal, canStand, standBefore,
+} from '../js/station/sim.js';
+import { createHud } from '../js/station/hud.js';
+import { createStationAudio } from '../js/station/audio.js';
+import { RES as STATION_RES, CELL as STATION_CELL, FOCUS } from '../js/station/config.js';
 
 let passed = 0;
 const failures = [];
@@ -537,15 +548,15 @@ await testAsync('la logica non tocca il DOM', async () => {
   }
 });
 
-await testAsync('index.html espone tutti gli id che ui.js cerca', async () => {
+await testAsync('gbc.html espone tutti gli id che ui.js cerca', async () => {
   const ui = await readFile('js/ui.js', 'utf8');
   const block = ui.match(/const ids = \[([\s\S]*?)\];/);
   assert(block, 'elenco degli id non trovato in ui.js');
   const ids = [...block[1].matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1]);
   assert(ids.length >= 15, `id dichiarati: ${ids.length}`);
-  const html = await readFile('index.html', 'utf8');
+  const html = await readFile('gbc.html', 'utf8');
   const missing = ids.filter((id) => !html.includes(`id="${id}"`));
-  assertEqual(missing.length, 0, `id mancanti in index.html: ${missing.join(', ')}`);
+  assertEqual(missing.length, 0, `id mancanti in gbc.html: ${missing.join(', ')}`);
   assert(typeof createUI === 'function', 'createUI esportato');
   assert(html.includes('three.module.js'), 'import map di three.js');
   assert(html.includes('js/main.js'), 'script del gioco');
@@ -684,7 +695,7 @@ test('il livello HTML mostra tracklist e dialoghi senza toccare il DOM vero', ()
 });
 
 await testAsync('ogni import relativo punta a un file che esiste', async () => {
-  const dirs = ['js', 'scripts'];
+  const dirs = ['js', 'js/station', 'scripts'];
   const problems = [];
   let checked = 0;
   for (const dir of dirs) {
@@ -696,7 +707,7 @@ await testAsync('ogni import relativo punta a un file che esiste', async () => {
         ...source.matchAll(/import\('(\.\.?\/[^']+)'\)/g),
       ].map((match) => match[1]);
       for (const specifier of specifiers) {
-        const candidate = `${dir}/${specifier}`.replace(/\/\.\//g, '/');
+        const candidate = resolve(dir, specifier);
         checked += 1;
         try {
           await access(candidate);
@@ -708,6 +719,141 @@ await testAsync('ogni import relativo punta a un file che esiste', async () => {
   }
   assert(checked > 30, `import controllati: ${checked}`);
   assertEqual(problems.length, 0, `import rotti: ${problems.join(', ')}`);
+});
+
+// ---------------------------------------------------------------- stazione
+test('la pianta della stazione e coerente', () => {
+  const problems = validateStation();
+  assertEqual(problems.length, 0, `problemi nella pianta: ${problems.join(', ')}`);
+  assertEqual(STATION_ROOMS.length, 5, 'cinque locali');
+  assert(WALL_CELLS.length > 40, `celle di muro: ${WALL_CELLS.length}`);
+  assertEqual(STATION_TERMINALS.length, 6, 'sei terminali');
+  assertEqual(STATION_TERMINALS.filter((item) => item.kind === 'release').length, 4, 'quattro release');
+  assert(LIGHTS.length >= 4, 'almeno quattro luci');
+  assertEqual(WINDOWS.length, 8, 'otto finestre sull acqua');
+  assertEqual(STATION_RES.w, 320, 'larghezza interna');
+  assertEqual(STATION_RES.h, 240, 'altezza interna');
+  assertEqual(STATION_CELL, 3.2, 'lato di cella');
+});
+
+test('il corpo non attraversa i muri e scivola lungo le pareti', () => {
+  assert(canStand(STATION_SPAWN.x, STATION_SPAWN.z), 'lo spawn e calpestabile');
+  assertEqual(stationOpenCell(0, 0), false, 'l angolo della griglia e muro');
+  assertEqual(canStand(1.6, 1.6), false, 'dentro un muro non si sta');
+
+  // Passo diagonale contro la parete nord: deve fermarsi e scivolare, non incastrarsi.
+  const viewer = createViewer({ x: 20.8, z: 8.0, yaw: Math.PI / 4 });
+  let minZ = viewer.z;
+  for (let i = 0; i < 200; i += 1) {
+    stepViewer(viewer, { forward: 1 }, 0.05);
+    assert(canStand(viewer.x, viewer.z), `passo ${i}: posizione dentro un muro`);
+    minZ = Math.min(minZ, viewer.z);
+  }
+  assert(minZ > 3.4, `il muro regge, z minima ${minZ.toFixed(2)}`);
+  assert(viewer.x < 20.5, `scivola lungo il muro, x ${viewer.x.toFixed(2)}`);
+});
+
+test('ogni terminale si legge da davanti e non da dietro', () => {
+  const viewer = createViewer(STATION_SPAWN);
+  STATION_TERMINALS.forEach((terminal) => {
+    assert(standBefore(viewer, terminal.id, 1.4), `${terminal.label}: posto davanti non calpestabile`);
+    const focus = focusTerminal(viewer);
+    assert(focus, `${terminal.label}: niente in focus`);
+    assertEqual(focus.id, terminal.id, `${terminal.label}: focus sul terminale sbagliato`);
+    assert(focus.distance < FOCUS, `${terminal.label}: distanza oltre il limite`);
+    viewer.yaw += Math.PI;
+    assertEqual(focusTerminal(viewer), null, `${terminal.label}: si legge anche girandosi`);
+  });
+});
+
+test('i pannelli della stazione mostrano il catalogo', () => {
+  const { doc, node } = fakeDom();
+  const played = [];
+  const hud = createHud({ document: doc, onPlay: (url) => played.push(url) });
+  const catalog = testCatalog();
+  const release = catalog.releases[1];
+  const terminal = STATION_TERMINALS.find((item) => item.kind === 'release');
+
+  hud.setStatus('4 release / 1 brani');
+  assertEqual(node('station-status').textContent, '4 release / 1 brani', 'stato in alto');
+  hud.setPrompt('MODULO NORD / E PER LEGGERE');
+  assertEqual(node('station-prompt').hidden, false, 'prompt visibile');
+
+  const panel = hud.openTerminal(terminal, { catalog, release });
+  assertEqual(panel.kind, 'release', 'pannello release');
+  assertEqual(node('panel').hidden, false, 'pannello aperto');
+  assertEqual(node('panel-kicker').textContent, terminal.label, 'etichetta del modulo');
+  assertEqual(node('panel-title').textContent, release.title, 'titolo della release');
+  assertEqual(node('panel-meta').textContent.includes('1 brani'), true, 'meta con i brani');
+  const body = node('panel-body').children[0];
+  assertEqual(body.className, 'release-body', 'corpo della release');
+  const list = body.children[0];
+  assertEqual(list.tag, 'ol', 'tracklist come lista ordinata');
+  assertEqual(list.children[0].children[1].textContent, release.tracks[0].title, 'titolo traccia');
+  assertEqual(list.children[0].children[2].textContent, formatTime(release.tracks[0].duration), 'durata');
+  const actions = node('panel-actions').children;
+  assertEqual(actions.length, 4, 'ascolta, sito, tracklist, chiudi');
+  assertEqual(actions[0].disabled, true, 'senza stream il pulsante e spento');
+  assertEqual(actions[1].href, 'https://tommasocroce.it/backwards/', 'link alla pagina vera');
+
+  // Con uno stream disponibile il pulsante si accende.
+  hud.openTerminal(terminal, { catalog, release: catalog.releases[0] });
+  assertEqual(node('panel-actions').children[0].disabled, false, 'con lo stream il pulsante e attivo');
+
+  const radio = STATION_TERMINALS.find((item) => item.kind === 'radio');
+  hud.openTerminal(radio, { catalog });
+  assertEqual(node('panel-title').textContent, 'RADIO DI BORDO', 'pannello radio');
+  assertEqual(node('panel-body').children[0].tag, 'ul', 'elenco radio');
+
+  const plaque = STATION_TERMINALS.find((item) => item.kind === 'credits');
+  hud.openTerminal(plaque, { catalog });
+  assertEqual(node('panel-title').textContent, 'CHI HA FATTO COSA', 'pannello placca');
+  assertEqual(node('panel-actions').children[0].href, 'credits.html', 'link ai credits');
+
+  assertEqual(hud.close(), true, 'chiusura');
+  assertEqual(node('panel').hidden, true, 'pannello nascosto');
+  assertEqual(doc.body.dataset.mode, 'station', 'modo tornato alla stazione');
+  assertEqual(played.length, 0, 'niente audio senza clic');
+});
+
+test('senza WebGL il catalogo resta leggibile e linkato', () => {
+  const { doc, node } = fakeDom();
+  const hud = createHud({ document: doc });
+  const catalog = testCatalog();
+  hud.fallback(catalog, 'niente WebGL');
+  assertEqual(node('station-fallback').hidden, false, 'fallback visibile');
+  const body = node('station-fallback-body');
+  assertEqual(body.children[0].textContent, 'niente WebGL', 'motivo mostrato');
+  assertEqual(body.children[1].children.length, catalog.releases.length, 'una riga per release');
+  assertEqual(body.children[1].children[0].children[0].href, 'https://tommasocroce.it/voyages/', 'link nel fallback');
+});
+
+test('senza WebAudio la stazione resta zitta invece di rompersi', () => {
+  const audio = createStationAudio({});
+  assertEqual(audio.silent, true, 'nessun contesto audio');
+  assertEqual(audio.startAmbient(), null, 'nessun ronzio');
+  assertEqual(audio.play('/x.mp3'), false, 'nessuno stream');
+  assertEqual(audio.toggleMuted(), true, 'il mute resta un interruttore');
+  audio.dispose();
+});
+
+await testAsync('index.html e la stazione, gbc.html la variante game boy', async () => {
+  const station = await readFile('index.html', 'utf8');
+  assert(station.includes('js/station/main.js'), 'la pagina carica il gioco in prima persona');
+  assert(station.includes('three.module.js'), 'import map di three.js');
+  assert(station.includes('id="station-fallback"'), 'fallback senza WebGL');
+  assert(!/onclick=/i.test(station), 'niente gestori inline');
+
+  const shared = await Promise.all(['index.html', 'gbc.html', 'credits.html'].map((file) => readFile(file, 'utf8')));
+  const dash = shared.findIndex((html) => html.includes('\u2014'));
+  assertEqual(dash, -1, 'nessun em dash nelle pagine');
+
+  const hudIds = await readFile('js/station/hud.js', 'utf8');
+  const block = hudIds.match(/const IDS = \[([\s\S]*?)\];/);
+  assert(block, 'elenco id non trovato in hud.js');
+  const ids = [...block[1].matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1]);
+  const missing = ids.filter((id) => !station.includes(`id="${id}"`));
+  assertEqual(missing.length, 0, `id mancanti in index.html: ${missing.join(', ')}`);
 });
 
 // ------------------------------------------------------------------ riepilogo

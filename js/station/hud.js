@@ -1,0 +1,277 @@
+// Livello HTML della stazione. Il canvas mostra il posto, il DOM mostra i testi:
+// tracklist, durate, link, credits. Chi non ha WebGL o usa uno screen reader
+// deve poter leggere lo stesso catalogo, quindi qui c'e' tutto e non un riassunto.
+// Le funzioni prendono il document come parametro: i test usano un DOM finto.
+import { formatTime, formatTotal, releaseTotal, releasePageUrl, jukeboxQueue } from '../catalog.js';
+
+function makeEl(doc) {
+  return (tag, className, text) => {
+    const node = doc.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+}
+
+const IDS = [
+  'station-status', 'station-progress', 'station-prompt', 'station-now',
+  'panel', 'panel-kicker', 'panel-title', 'panel-meta', 'panel-body', 'panel-actions',
+  'toast', 'station-fallback', 'station-fallback-body',
+];
+
+export function createHud(options = {}) {
+  const doc = options.document || globalThis.document;
+  const el = makeEl(doc);
+  const onClose = options.onClose || (() => {});
+  const onPlay = options.onPlay || (() => {});
+  const onInteract = options.onInteract || (() => {});
+
+  const nodes = {};
+  IDS.forEach((id) => {
+    nodes[id] = doc.getElementById(id);
+  });
+
+  const state = { open: null, prompt: '' };
+
+  function show(node, visible) {
+    if (node) node.hidden = !visible;
+  }
+
+  function button(label, variant, handler) {
+    const node = el('button', `panel-button ${variant || ''}`.trim(), label);
+    node.type = 'button';
+    node.addEventListener('click', handler);
+    return node;
+  }
+
+  function link(label, href) {
+    const node = el('a', 'panel-button ghost', label);
+    node.href = href;
+    node.target = '_blank';
+    node.rel = 'noopener';
+    return node;
+  }
+
+  function setStatus(text) {
+    if (nodes['station-status']) nodes['station-status'].textContent = text;
+  }
+
+  function setProgress(seen, total) {
+    if (!nodes['station-progress']) return;
+    nodes['station-progress'].textContent = total ? `LETTI ${seen}/${total}` : '';
+  }
+
+  function setPrompt(text) {
+    state.prompt = text || '';
+    if (!nodes['station-prompt']) return;
+    nodes['station-prompt'].textContent = state.prompt;
+    show(nodes['station-prompt'], Boolean(state.prompt));
+  }
+
+  function setNowPlaying(text) {
+    if (!nodes['station-now']) return;
+    nodes['station-now'].textContent = text || '';
+    show(nodes['station-now'], Boolean(text));
+  }
+
+  function toast(text) {
+    const node = nodes.toast;
+    if (!node) return;
+    node.textContent = text;
+    show(node, true);
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => show(node, false), 2600);
+  }
+
+  function trackList(release) {
+    const list = el('ol', 'tracklist');
+    release.tracks.forEach((track, index) => {
+      const row = el('li', 'track');
+      row.append(
+        el('span', 'track-index', String(index + 1).padStart(2, '0')),
+        el('span', 'track-title', track.title),
+        el('span', 'track-time', formatTime(track.duration)),
+      );
+      list.append(row);
+    });
+    if (!release.tracks.length) {
+      const row = el('li', 'track empty');
+      row.append(el('span', 'track-title', 'nessun brano pubblicato'));
+      list.append(row);
+    }
+    return list;
+  }
+
+  function radioList(catalog) {
+    const queue = jukeboxQueue(catalog);
+    const list = el('ul', 'radio-list');
+    if (!queue.length) {
+      const row = el('li', 'radio-row disabled');
+      row.append(el('span', 'radio-title', 'niente da mettere in onda'));
+      list.append(row);
+      return list;
+    }
+    queue.forEach((item) => {
+      const row = el('li', 'radio-row');
+      const play = el('button', 'radio-play', item.stream ? 'ASCOLTA' : 'MUTO');
+      play.type = 'button';
+      play.disabled = !item.stream;
+      play.addEventListener('click', () => {
+        if (!item.stream) {
+          toast('STREAM NON ANCORA MAPPATO');
+          return;
+        }
+        onPlay(item.stream, `${item.releaseTitle} / ${item.title}`);
+      });
+      row.append(
+        el('span', 'radio-release', item.releaseTitle),
+        el('span', 'radio-title', item.title),
+        el('span', 'radio-time', formatTime(item.duration)),
+        play,
+      );
+      list.append(row);
+    });
+    return list;
+  }
+
+  function plaqueBody() {
+    const body = el('div', 'plaque');
+    body.append(
+      el('p', null, 'Stazione di ascolto costruita su misura per il catalogo di Tommaso Croce. Geometria, texture e suono sono generati nel browser: nessuna immagine di terzi, nessun motore preconfezionato.'),
+      el('p', null, 'Motore: three.js (MIT). Codice del gioco e disegni procedurali: MIT. I brani restano di chi li ha scritti, pubblicati con Faircamp (GPL-3.0) usato solo in fase di build, mai ridistribuito qui.'),
+      el('p', null, 'Nessun tracciamento, nessun cookie, nessuna telemetria. Il gioco legge un catalogo JSON statico.'),
+    );
+    return body;
+  }
+
+  function releaseBody(release) {
+    const body = el('div', 'release-body');
+    body.append(trackList(release));
+    if (release.description) body.append(el('p', 'release-note', release.description));
+    return body;
+  }
+
+  function open(panel) {
+    state.open = panel;
+    show(nodes.panel, true);
+    if (doc.body) doc.body.dataset.mode = 'panel';
+    if (nodes['panel-kicker']) nodes['panel-kicker'].textContent = panel.kicker;
+    if (nodes['panel-title']) nodes['panel-title'].textContent = panel.title;
+    if (nodes['panel-meta']) nodes['panel-meta'].textContent = panel.meta || '';
+    if (nodes['panel-body']) nodes['panel-body'].replaceChildren(panel.body);
+    if (nodes['panel-actions']) nodes['panel-actions'].replaceChildren(...panel.actions);
+    setPrompt('');
+    return panel;
+  }
+
+  function close() {
+    if (!state.open) return false;
+    state.open = null;
+    show(nodes.panel, false);
+    if (doc.body) doc.body.dataset.mode = 'station';
+    onClose();
+    return true;
+  }
+
+  // Un terminale release: titolo, meta, tracklist, e tre vie d'uscita.
+  function releasePanel(terminal, release, catalog) {
+    const actions = [];
+    const stream = release?.stream || release?.tracks?.find((track) => track.stream)?.stream || null;
+    const play = button(stream ? 'ASCOLTA' : 'STREAM NON MAPPATO', 'primary', () => {
+      if (!stream) {
+        toast('STREAM NON ANCORA MAPPATO');
+        return;
+      }
+      onPlay(stream, release.title);
+    });
+    play.disabled = !stream;
+    actions.push(play);
+    if (release) {
+      actions.push(link('APRI SUL SITO', releasePageUrl(catalog, release.permalink)));
+      actions.push(link('TRACKLIST', releasePageUrl(catalog, release.permalink)));
+    }
+    actions.push(button('CHIUDI', 'ghost', close));
+
+    return open({
+      kind: 'release',
+      terminal,
+      release,
+      kicker: terminal.label,
+      title: release ? release.title : 'TERMINALE VUOTO',
+      meta: release
+        ? `${release.year || '----'} / ${release.tracks.length} brani / ${formatTotal(releaseTotal(release))}`
+        : 'questo modulo non ha una release assegnata',
+      body: release ? releaseBody(release) : el('p', 'release-note', 'Il catalogo non e ancora arrivato. Il resto della stazione funziona.'),
+      actions,
+    });
+  }
+
+  function radioPanel(terminal, catalog) {
+    return open({
+      kind: 'radio',
+      terminal,
+      kicker: terminal.label,
+      title: 'RADIO DI BORDO',
+      meta: 'un brano per release, in ordine di catalogo',
+      body: radioList(catalog),
+      actions: [button('CHIUDI', 'ghost', close)],
+    });
+  }
+
+  function plaquePanel(terminal) {
+    return open({
+      kind: 'plaque',
+      terminal,
+      kicker: terminal.label,
+      title: 'CHI HA FATTO COSA',
+      meta: 'licenze, autori, contatti',
+      body: plaqueBody(),
+      actions: [link('CREDITS COMPLETI', 'credits.html'), button('CHIUDI', 'ghost', close)],
+    });
+  }
+
+  function openTerminal(terminal, context = {}) {
+    if (!terminal) return null;
+    if (terminal.kind === 'radio') return radioPanel(terminal, context.catalog);
+    if (terminal.kind === 'credits' || terminal.kind === 'plaque') return plaquePanel(terminal);
+    return releasePanel(terminal, context.release, context.catalog);
+  }
+
+  // Fallback senza WebGL: niente scena, ma il catalogo resta leggibile e linkato.
+  function fallback(catalog, reason) {
+    show(nodes['station-fallback'], true);
+    const body = nodes['station-fallback-body'];
+    if (!body) return;
+    const list = el('ul', 'fallback-list');
+    catalog.releases.forEach((release) => {
+      const row = el('li');
+      const anchor = el('a', null, `${release.title} (${release.year || '----'}, ${release.tracks.length} brani)`);
+      anchor.href = releasePageUrl(catalog, release.permalink);
+      row.append(anchor);
+      list.append(row);
+    });
+    body.replaceChildren(
+      el('p', null, reason || 'Questo browser non riesce a disegnare la stazione in 3D.'),
+      list,
+    );
+  }
+
+  // Il prompt e' anche il pulsante per chi sta su touch: un tocco equivale a E.
+  nodes['station-prompt']?.addEventListener('click', () => onInteract());
+
+  return {
+    setStatus,
+    setProgress,
+    setPrompt,
+    setNowPlaying,
+    toast,
+    openTerminal,
+    releasePanel,
+    radioPanel,
+    plaquePanel,
+    fallback,
+    close,
+    isOpen: () => Boolean(state.open),
+    current: () => state.open,
+  };
+}

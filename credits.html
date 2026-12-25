@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Credits e licenze - fc-gbc</title>
-<meta name="description" content="Chi ha fatto cosa in fc-gbc, con licenza, autore e fonte di ogni componente.">
+<title>Credits e licenze - Stazione FC</title>
+<meta name="description" content="Chi ha fatto cosa nella Stazione FC e nella versione Game Boy, con licenza, autore e fonte di ogni componente.">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-mode="credits" class="credits-page">
 <main class="sheet">
-  <p class="kicker"><a href="index.html">torna al gioco</a></p>
+  <p class="kicker"><a href="index.html">torna alla stazione</a> / <a href="gbc.html">versione game boy</a></p>
   <h1>Credits e licenze</h1>
   <p class="lede">Ogni componente di questa pagina dichiara autore, fonte e licenza. La lista e' generata da
     <code>assets/manifest.json</code>, lo stesso file che <code>npm run licences</code> controlla: se un asset non ha
@@ -25,11 +25,20 @@
     file <code>data/catalog.json</code> generato dai sorgenti del sito. three.js (MIT) e' invece ridistribuito
     dal CDN e per questo compare nella tabella qui sopra.</p>
 
+  <h2>Due giochi, un catalogo</h2>
+  <p>Il gioco principale e' una stazione di ascolto in prima persona (<code>index.html</code>, moduli in
+    <code>js/station/</code>): si cammina, si leggono i terminali, ogni terminale apre una release. La versione
+    Game Boy (<code>gbc.html</code>, moduli in <code>js/</code>) resta accessibile: stessa pianta concettuale, grafica
+    a tile, stesso catalogo <code>data/catalog.json</code>. Nessuno dei due e' una demo: entrambi sono giocabili per
+    intero, e i contenuti si leggono anche senza canvas.</p>
+
   <h2>Come sono fatti i disegni</h2>
-  <p>Tile e sprite sono generati a runtime da pattern testuali di quattro colori (<code>js/tiles.js</code>,
-    <code>js/sprites.js</code>) e diventano due texture per three.js. Non c'e' nessun file immagine nel repository,
-    quindi non c'e' nessun pacchetto grafico di terzi da attribuire. Se in futuro entra un tileset esterno, va
-    dichiarato nel manifest con la sua licenza, altrimenti i test di licenza falliscono.</p>
+  <p>La versione Game Boy genera tile e sprite a runtime da pattern testuali di quattro colori
+    (<code>js/tiles.js</code>, <code>js/sprites.js</code>) e li converte in due texture per three.js. La stazione
+    disegna tutto su canvas 2D alla prima esecuzione: cemento, lamiera, acqua dietro i vetri, monitor, poster
+    (<code>js/station/scene.js</code>). Non c'e' nessun file immagine nel repository, quindi non c'e' nessun pacchetto
+    grafico di terzi da attribuire. Se in futuro entra un tileset esterno, va dichiarato nel manifest con la sua
+    licenza, altrimenti i test di licenza falliscono.</p>
 
   <h2>Perche' alcune licenze sono escluse</h2>
   <p>Il progetto e' distribuito con licenza MIT. Le licenze con copyleft forte (GPL, AGPL, LGPL) o con clausola
