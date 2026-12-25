@@ -27,8 +27,11 @@
 
   <h2>Due giochi, un catalogo</h2>
   <p>Il gioco principale e' un negozio di dischi che apre solo di notte (<code>index.html</code>, moduli in
-    <code>js/station/</code>): si cammina tra le corsie, si leggono gli espositori, ogni scaffale davanti a un
-    espositore apre una release, il banco ha il giradischi e la targa con i credits. La versione Game Boy
+    <code>js/station/</code>): si leggono gli espositori, ognuno apre una release, il banco ha il giradischi e la
+    targa con i credits. Dietro il negozio la pianta continua in stanze generate: una partizione binaria ricorsiva
+    della griglia (<code>js/station/layout.js</code>, radice in <code>LAYOUT_SEED</code>) taglia lo spazio lasciando
+    una porta per taglio, e ogni stanza prende un ambiente dalla lore dei liminal spaces
+    (<code>js/station/themes.js</code>). Stessa radice, stessa pianta; nessun file di livello. La versione Game Boy
     (<code>gbc.html</code>, moduli in <code>js/</code>) resta accessibile: stessa pianta concettuale, grafica a tile,
     stesso catalogo <code>data/catalog.json</code>. Nessuno dei due e' una demo: entrambi sono giocabili per intero,
     e i contenuti si leggono anche senza canvas.</p>
@@ -36,8 +39,9 @@
   <h2>Come sono fatti i disegni</h2>
   <p>La versione Game Boy genera tile e sprite a runtime da pattern testuali di quattro colori
     (<code>js/tiles.js</code>, <code>js/sprites.js</code>) e li converte in due texture per three.js. Il negozio
-    disegna tutto su canvas 2D alla prima esecuzione: intonaco, moquette, copertine dei dischi, dorsi sugli
-    scaffali, vetrine con la pioggia fuori, insegne al neon, monitor del banco (<code>js/station/scene.js</code>).
+    disegna tutto su canvas 2D alla prima esecuzione: intonaco, moquette, piastrelle, copertine dei dischi, dorsi
+    sugli scaffali, vetrine con la pioggia fuori, insegne al neon, monitor del banco
+    (<code>js/station/scene.js</code>).
     Non c'e' nessun file immagine nel repository, quindi non c'e' nessun pacchetto grafico di terzi da attribuire.
     Se in futuro entra un tileset esterno, va dichiarato nel manifest con la sua licenza, altrimenti i test di
     licenza falliscono.</p>

@@ -1,9 +1,16 @@
 # Dischi Notturni
 
 Il catalogo di [tommasocroce.it](https://tommasocroce.it) sotto forma di gioco: un negozio di dischi che apre
-solo di notte, da attraversare in prima persona. Un banco e quattro corsie, sei punti di lettura a parete:
-quattro scaffali con le release, uno con il giradischi, uno con la targa dei credits. Si cammina piano, si legge,
-si apre la pagina vera del sito.
+solo di notte, da attraversare in prima persona. Si entra nel negozio, sei punti di lettura a parete (quattro
+espositori con le release, un giradischi, la targa dei credits), e dietro il negozio la pianta continua.
+
+Le stanze non sono disegnate a mano: sono generate. Una partizione binaria ricorsiva prende la griglia di 33x33
+celle, la taglia lasciando un muro di una cella e una porta, e ripete la regola sui due lati fino a quattro livelli.
+E' la parte a meta' tra il randomico e il frattale: stessa regola a scale diverse, stessa radice
+(`LAYOUT_SEED`), stessa pianta a ogni visita. Ogni stanza riceve un ambiente dalla lore dei liminal spaces:
+piscina coperta, stanze gialle, galleria chiusa, uffici, parcheggio, corridoio d'albergo, reparto, sala
+partenze, supermercato vuoto, magazzino. Pavimento, soffitto, colore dei muri, luce e arredi cambiano stanza
+per stanza. Si cammina piano, si legge, si apre la pagina vera del sito.
 
 Il gioco e' l'interfaccia. Non e' una demo: e' la pagina che si pubblica.
 
@@ -26,8 +33,11 @@ alla prima esecuzione.
 Funziona: movimento a piedi con scivolamento sui muri, corsa tenendo Shift (1.9 volte il passo, circa 3.2 m/s,
 con campo visivo che si allarga appena), puntamento con il mouse (pointer lock) o con il pollice destro, lettura
 degli scaffali a distanza e in cono visivo, pannelli con tracklist e durate, giradischi,
-targa dei credits, ronzio ambientale sintetico, mute, memoria degli scaffali gia' letti, fallback testuale se
-WebGL o three.js non arrivano.
+targa dei credits, ronzio ambientale sintetico, mute, memoria degli scaffali gia' letti, nome del locale corrente
+in alto, fallback testuale se WebGL o three.js non arrivano.
+
+Limiti noti: gli arredi non sono solidi, si attraversano. La nebbia chiude l'orizzonte a pochi metri e le stanze
+lontane non si vedono: e' voluto, ma vuol dire che la pianta si scopre camminando, non guardandola.
 
 Da verificare: la riproduzione dei brani. Le playlist `playlist.m3u` che il sito pubblica accanto a ogni
 release elencano i file audio nell'ordine della tracklist, e `npm run streams` le legge per riempire
@@ -49,7 +59,7 @@ La versione Game Boy sta su `/gbc.html`.
 
 | comando | cosa fa |
 | --- | --- |
-| `npm test` | 45 test senza browser: pianta, arredi, collisioni, focus degli scaffali, pannelli, catalogo, licenze, macchina a stati GBC |
+| `npm test` | 48 test senza browser: pianta generata, porte tra stanze, arredi, collisioni, focus degli scaffali, pannelli, catalogo, licenze, macchina a stati GBC |
 | `npm run test:station` | partita simulata nel negozio: BFS sulla griglia, cammino reale fino a tutti e sei i punti di lettura e ritorno |
 | `npm run test:headless` | partita simulata della versione Game Boy: quattro porte, jukebox, salvataggio |
 | `npm run licences` | valida `assets/manifest.json` e rifiuta licenze non ammesse o file non dichiarati |

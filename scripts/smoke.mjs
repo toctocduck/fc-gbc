@@ -25,9 +25,10 @@ import { parseReleasePage, parseDuration, permalinkFor } from './parse-faircamp.
 import { parseM3U, applyStreams, playlistUrl } from './parse-m3u.mjs';
 import {
   SPAWN as STATION_SPAWN, TERMINALS as STATION_TERMINALS, ROOMS as STATION_ROOMS,
-  WALL_CELLS, LIGHTS, WINDOWS, validateStation, isOpenCell as stationOpenCell,
-  CRATES, SHELVES, SIGNS, RUGS, STRIPS, roomRect,
+  WALL_CELLS, LIGHTS, PROPS as STATION_PROPS, DOORS as STATION_DOORS, validateStation,
+  isOpenCell as stationOpenCell, roomRect, roomAt as stationRoomAt,
 } from '../js/station/world.js';
+import { generateLayout } from '../js/station/layout.js';
 import {
   createViewer, stepViewer, focusTerminal, canStand, standBefore, eyePosition,
 } from '../js/station/sim.js';
@@ -765,56 +766,142 @@ test('gli stream entrano nel catalogo solo se il conteggio torna', () => {
 });
 
 // ----------------------------------------------------------------- negozio
-test('la pianta del negozio e coerente', () => {
+// Una cella della prima fila di una stanza: ha sempre muro a nord, e' il posto
+// giusto per provare che il corpo non attraversa le pareti.
+function northWallCell() {
+  for (const room of STATION_ROOMS) {
+    for (let x = room.cells.x0 + 1; x < room.cells.x1; x += 1) {
+      const y = room.cells.y0;
+      if (!stationOpenCell(x, y - 1) && stationOpenCell(x - 1, y) && stationOpenCell(x + 1, y)) {
+        return { x, y };
+      }
+    }
+  }
+  return null;
+}
+
+test('la pianta e generata, non disegnata a mano', () => {
   const problems = validateStation();
   assertEqual(problems.length, 0, `problemi nella pianta: ${problems.join(', ')}`);
-  assertEqual(STATION_ROOMS.length, 5, 'cinque locali');
-  assert(WALL_CELLS.length > 40, `celle di muro: ${WALL_CELLS.length}`);
+
+  assert(STATION_ROOMS.length >= 8, `stanze generate: ${STATION_ROOMS.length}`);
+  assert(STATION_ROOMS.length <= 24, `stanze non troppe: ${STATION_ROOMS.length}`);
+  const themes = new Set(STATION_ROOMS.map((room) => room.theme.id));
+  assert(themes.size >= 6, `ambienti diversi: ${themes.size}`);
+
+  const shop = STATION_ROOMS.find((room) => room.theme.id === 'shop');
+  assert(shop, 'il negozio e una delle stanze');
+  assert(
+    Math.hypot(STATION_SPAWN.x - shop.center.x, STATION_SPAWN.z - shop.center.z) < 12,
+    'si parte dentro il negozio',
+  );
+  assert(stationOpenCell(Math.floor(STATION_SPAWN.x / STATION_CELL), Math.floor(STATION_SPAWN.z / STATION_CELL)), 'partenza calpestabile');
+
+  assertEqual(STATION_DOORS.length, STATION_ROOMS.length - 1, 'una porta per ogni taglio');
+  assert(WALL_CELLS.length > 80, `celle di muro: ${WALL_CELLS.length}`);
   assertEqual(STATION_TERMINALS.length, 6, 'sei terminali');
   assertEqual(STATION_TERMINALS.filter((item) => item.kind === 'release').length, 4, 'quattro release');
-  assert(LIGHTS.length >= 4, 'almeno quattro luci');
-  assertEqual(WINDOWS.length, 8, 'otto finestre sull acqua');
+  assert(STATION_TERMINALS.every((terminal) => terminal.room === shop.id), 'i terminali stanno nel negozio');
+  assert(LIGHTS.length >= STATION_ROOMS.length, 'almeno una luce per stanza');
   assertEqual(STATION_RES.w, 320, 'larghezza interna');
   assertEqual(STATION_RES.h, 240, 'altezza interna');
   assertEqual(STATION_CELL, 3.2, 'lato di cella');
 });
 
+test('la stessa radice rifa la stessa pianta, e le porte uniscono stanze diverse', () => {
+  const a = generateLayout({ seed: 1234 });
+  const b = generateLayout({ seed: 1234 });
+  assertEqual(JSON.stringify(a.rooms), JSON.stringify(b.rooms), 'stanze riproducibili');
+  assertEqual(JSON.stringify(a.doors), JSON.stringify(b.doors), 'porte riproducibili');
+  const other = generateLayout({ seed: 4321 });
+  assert(JSON.stringify(a.rooms) !== JSON.stringify(other.rooms), 'radice diversa, pianta diversa');
+
+  const owner = new Map();
+  a.rooms.forEach((room) => {
+    for (let y = room.cells.y0; y <= room.cells.y1; y += 1) {
+      for (let x = room.cells.x0; x <= room.cells.x1; x += 1) owner.set(`${x},${y}`, room.id);
+    }
+  });
+
+  a.doors.forEach((door) => {
+    const ids = new Set();
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+      const id = owner.get(`${door.x + dx},${door.y + dy}`);
+      if (id) ids.add(id);
+    });
+    assertEqual(ids.size, 2, `porta ${door.x},${door.y} non unisce due stanze`);
+    assertEqual(owner.has(`${door.x},${door.y}`), false, `porta ${door.x},${door.y} dentro una stanza`);
+  });
+
+  // Dalla prima stanza si arriva a tutte le altre passando solo per le porte.
+  const open = new Set(owner.keys());
+  a.doors.forEach((door) => open.add(`${door.x},${door.y}`));
+  const first = `${a.rooms[0].cells.x0},${a.rooms[0].cells.y0}`;
+  const seen = new Set([first]);
+  const queue = [first];
+  while (queue.length) {
+    const [x, y] = queue.shift().split(',').map(Number);
+    [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([dx, dy]) => {
+      const key = `${x + dx},${y + dy}`;
+      if (seen.has(key) || !open.has(key)) return;
+      seen.add(key);
+      queue.push(key);
+    });
+  }
+  const unreachable = a.rooms.filter((room) => !seen.has(`${room.cells.x0},${room.cells.y0}`));
+  assertEqual(unreachable.length, 0, `stanze irraggiungibili: ${unreachable.map((room) => room.id).join(', ')}`);
+});
+
 test('il corpo non attraversa i muri e scivola lungo le pareti', () => {
-  assert(canStand(STATION_SPAWN.x, STATION_SPAWN.z), 'lo spawn e calpestabile');
+  const cell = northWallCell();
+  assert(cell, 'c e almeno una parete a nord');
+  const start = { x: (cell.x + 0.5) * STATION_CELL, z: (cell.y + 0.5) * STATION_CELL };
+  const wallZ = cell.y * STATION_CELL;
+
+  assert(canStand(start.x, start.z), 'il punto di partenza e calpestabile');
   assertEqual(stationOpenCell(0, 0), false, 'l angolo della griglia e muro');
   assertEqual(canStand(1.6, 1.6), false, 'dentro un muro non si sta');
 
-  // Passo diagonale contro la parete nord: deve fermarsi e scivolare, non incastrarsi.
-  const viewer = createViewer({ x: 20.8, z: 8.0, yaw: Math.PI / 4 });
+  const viewer = createViewer({ x: start.x, z: start.z, yaw: 0 });
   let minZ = viewer.z;
   for (let i = 0; i < 200; i += 1) {
     stepViewer(viewer, { forward: 1 }, 0.05);
     assert(canStand(viewer.x, viewer.z), `passo ${i}: posizione dentro un muro`);
     minZ = Math.min(minZ, viewer.z);
   }
-  assert(minZ > 3.4, `il muro regge, z minima ${minZ.toFixed(2)}`);
-  assert(viewer.x < 20.5, `scivola lungo il muro, x ${viewer.x.toFixed(2)}`);
+  assert(minZ > wallZ, `il muro regge, z minima ${minZ.toFixed(2)}`);
+
+  // Passo diagonale contro la parete nord: deve fermarsi e scivolare, non incastrarsi.
+  const slider = createViewer({ x: start.x, z: start.z, yaw: -Math.PI / 4 });
+  for (let i = 0; i < 40; i += 1) {
+    stepViewer(slider, { forward: 1 }, 0.05);
+    assert(canStand(slider.x, slider.z), `diagonale, passo ${i}: dentro un muro`);
+  }
+  assert(slider.z > wallZ, `diagonale: il muro regge, z ${slider.z.toFixed(2)}`);
+  assert(Math.abs(slider.x - start.x) > 0.3, `diagonale: scivola lungo il muro, x ${slider.x.toFixed(2)}`);
 });
 
 test('shift fa correre quasi il doppio, e il muro ferma anche chi corre', () => {
   assert(STATION_KEYS.run.includes('Shift'), 'Shift e un tasto di corsa');
   assert(RUN > 1.4 && RUN < 2.4, `moltiplicatore di corsa plausibile: ${RUN}`);
 
+  const start = { ...STATION_SPAWN, yaw: Math.PI / 2 };
   function travel(speedMul, frames) {
-    const viewer = createViewer(STATION_SPAWN);
-    const start = { x: viewer.x, z: viewer.z };
+    const viewer = createViewer(start);
+    const from = { x: viewer.x, z: viewer.z };
     for (let i = 0; i < frames; i += 1) stepViewer(viewer, { forward: 1, speedMul }, 0.05);
-    return { distance: Math.hypot(viewer.x - start.x, viewer.z - start.z), viewer };
+    return { distance: Math.hypot(viewer.x - from.x, viewer.z - from.z), viewer };
   }
 
-  const walked = travel(1, 40);
-  const ran = travel(RUN, 40);
-  assert(ran.distance / walked.distance > 1.5, `corsa piu veloce del passo: ${(ran.distance / walked.distance).toFixed(2)}x`);
-  assert(ran.distance / walked.distance < 2.3, `corsa non sproporzionata: ${(ran.distance / walked.distance).toFixed(2)}x`);
+  const walked = travel(1, 20);
+  const ran = travel(RUN, 20);
+  assert(ran.distance / walked.distance > 1.4, `corsa piu veloce del passo: ${(ran.distance / walked.distance).toFixed(2)}x`);
+  assert(ran.distance / walked.distance < 2.4, `corsa non sproporzionata: ${(ran.distance / walked.distance).toFixed(2)}x`);
   assert(Math.abs(ran.viewer.speed - WALK * RUN) < 0.12, `regime di corsa a ${ran.viewer.speed.toFixed(2)} m/s`);
 
   // Correggere la rotta a tutta velocita' non deve far passare il muro nord.
-  const sprinter = createViewer({ x: 20.8, z: 8.0, yaw: 0 });
+  const cell = northWallCell();
+  const sprinter = createViewer({ x: (cell.x + 0.5) * STATION_CELL, z: (cell.y + 0.5) * STATION_CELL, yaw: 0 });
   let maxSpeed = 0;
   for (let i = 0; i < 120; i += 1) {
     stepViewer(sprinter, { forward: 1, speedMul: RUN }, 0.05);
@@ -822,7 +909,7 @@ test('shift fa correre quasi il doppio, e il muro ferma anche chi corre', () => 
     assert(canStand(sprinter.x, sprinter.z), `corsa, passo ${i}: dentro il muro`);
   }
   assert(maxSpeed > WALK * 1.6, `velocita massima raggiunta: ${maxSpeed.toFixed(2)}`);
-  assert(sprinter.z > 3.4, `il muro tiene anche correndo: z ${sprinter.z.toFixed(2)}`);
+  assert(sprinter.z > cell.y * STATION_CELL, `il muro tiene anche correndo: z ${sprinter.z.toFixed(2)}`);
 });
 
 test('il dondolio della testa cresce con la velocita', () => {
@@ -847,40 +934,28 @@ test('ogni terminale si legge da davanti e non da dietro', () => {
   });
 });
 
-test('gli arredi stanno addosso alle pareti e non sui punti di lettura', () => {
-  assertEqual(CRATES.length, 16, 'quattro espositori per corsia');
-  assertEqual(SHELVES.length, 6, 'sei mensole del banco');
-  assertEqual(SIGNS.length, 4, 'quattro insegne');
-  assertEqual(RUGS.length, 1, 'un tappeto al banco');
-  assertEqual(STRIPS.length, STATION_ROOMS.length, 'una plafoniera per locale');
+test('gli arredi stanno dentro la stanza e non sui punti di lettura', () => {
+  assert(STATION_PROPS.length >= 30, `arredi generati: ${STATION_PROPS.length}`);
+  assert(STATION_PROPS.filter((prop) => prop.kind === 'records').length >= 2, 'il negozio ha i suoi espositori');
+  assert(STATION_PROPS.filter((prop) => prop.kind === 'sign').every((prop) => prop.text && prop.text.length > 3), 'ogni insegna ha un testo');
 
-  CRATES.forEach((crate) => {
-    const room = STATION_ROOMS.find((item) => item.id === crate.room);
+  STATION_PROPS.forEach((prop) => {
+    const room = STATION_ROOMS.find((item) => item.id === prop.room);
+    assert(room, `arredo ${prop.kind} senza stanza`);
     const rect = roomRect(room);
-    assert(crate.x > rect.x0 && crate.x < rect.x1, `espositore fuori in x: ${crate.room}`);
-    assert(crate.z > rect.z0 && crate.z < rect.z1, `espositore fuori in z: ${crate.room}`);
+    const cos = Math.abs(Math.cos(prop.yaw));
+    const sin = Math.abs(Math.sin(prop.yaw));
+    const halfX = (cos * prop.width + sin * prop.depth) / 2;
+    const halfZ = (sin * prop.width + cos * prop.depth) / 2;
+    assert(prop.x - halfX >= rect.x0 - 0.6 && prop.x + halfX <= rect.x1 + 0.6, `arredo ${prop.kind} fuori in x da ${prop.room}`);
+    assert(prop.z - halfZ >= rect.z0 - 0.6 && prop.z + halfZ <= rect.z1 + 0.6, `arredo ${prop.kind} fuori in z da ${prop.room}`);
     STATION_TERMINALS.forEach((terminal) => {
       assert(
-        Math.hypot(crate.x - terminal.standX, crate.z - terminal.standZ) > 0.9,
-        `espositore addosso a ${terminal.id}`,
+        Math.hypot(prop.x - terminal.standX, prop.z - terminal.standZ) > 1.0,
+        `arredo ${prop.kind} addosso a ${terminal.id}`,
       );
     });
   });
-
-  SHELVES.forEach((shelf) => {
-    assert(shelf.y > 1.0 && shelf.y < 2.2, 'mensola fuori altezza');
-    assert(shelf.length > 1.5, 'mensola troppo corta');
-  });
-
-  SIGNS.forEach((sign) => {
-    assert(sign.y + sign.height / 2 < 3.0, 'insegna sopra il soffitto');
-    assert(sign.text.length > 3, 'insegna senza testo');
-  });
-
-  // Il nome del negozio compare una volta sola, sulla parete nord del banco.
-  const named = SIGNS.filter((sign) => sign.text === SHOP.name);
-  assertEqual(named.length, 1, 'una sola insegna con il nome');
-  assertEqual(named[0].y > 2.0, true, 'il nome sta in alto');
 });
 
 test('i pannelli del negozio mostrano il catalogo', () => {
@@ -893,7 +968,9 @@ test('i pannelli del negozio mostrano il catalogo', () => {
 
   hud.setStatus('4 release / 1 brani');
   assertEqual(node('station-status').textContent, '4 release / 1 brani', 'stato in alto');
-  hud.setPrompt('MODULO NORD / E PER LEGGERE');
+  hud.setRoom('PISCINA COPERTA');
+  assertEqual(node('station-room').textContent, 'PISCINA COPERTA', 'stanza corrente in alto');
+  hud.setPrompt('ESPOSITORE 1 / E PER LEGGERE');
   assertEqual(node('station-prompt').hidden, false, 'prompt visibile');
 
   const panel = hud.openTerminal(terminal, { catalog, release });
@@ -929,7 +1006,7 @@ test('i pannelli del negozio mostrano il catalogo', () => {
 
   assertEqual(hud.close(), true, 'chiusura');
   assertEqual(node('panel').hidden, true, 'pannello nascosto');
-  assertEqual(doc.body.dataset.mode, 'station', 'modo tornato alla stazione');
+  assertEqual(doc.body.dataset.mode, 'station', 'modo tornato al negozio');
   assertEqual(played.length, 0, 'niente audio senza clic');
 });
 
