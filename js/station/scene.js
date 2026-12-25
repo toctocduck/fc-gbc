@@ -1,12 +1,15 @@
 // three.js con vocazione 32 bit: risoluzione interna 320x240, nessun
 // antialiasing, nebbia densa, texture piccole con filtro nearest, geometria a
-// scatole. Il negozio e' costruito cosi': muri, espositori pieni di copertine,
-// mensole, insegne al neon, vetrine sulla strada bagnata.
+// scatole.
+//
+// La scena non conosce la pianta: la legge da world.js. Qui si traducono stanze,
+// arredi, terminali e luci in mesh. Il negozio e' la prima stanza, le altre sono
+// gli ambienti liminali che si aprono dietro, ognuno con il suo pavimento, il suo
+// soffitto, il suo colore e i suoi arredi.
 import * as THREE from 'three';
 import { RES, CELL, GRID, WALL_H, FOG_DENSITY, COLORS, SHOP } from './config.js';
 import {
-  WALL_CELLS, TERMINALS, WINDOWS, LIGHTS, ROOMS,
-  CRATES, SHELVES, SIGNS, RUGS, STRIPS,
+  WALL_CELLS, TERMINALS, LIGHTS, ROOMS, PROPS, isOpenCell, roomAt,
 } from './world.js';
 import { eyePosition } from './sim.js';
 
@@ -61,51 +64,148 @@ function wrapText(ctx, text, maxWidth) {
 }
 
 // --------------------------------------------------------------- materiali
+// Ogni stanza ha il suo pavimento: il pattern cambia con la famiglia, il colore
+// con la stanza. Il disegno e' in scala di grigi chiari e il colore lo mette il
+// materiale, cosi' una sola funzione serve undici ambienti.
+export function patternTexture(pattern = 'concrete', base = 0xcccccc, accent = null, size = 64) {
+  const dark = 'rgba(0,0,0,0.28)';
+  const light = 'rgba(255,255,255,0.16)';
+  return makeTexture(size, size, (ctx, w, h) => {
+    ctx.fillStyle = hex(base);
+    ctx.fillRect(0, 0, w, h);
+
+    if (pattern === 'wood') {
+      const plank = 8;
+      for (let y = 0; y < h; y += plank) {
+        ctx.fillStyle = `rgba(255,255,255,${0.02 + Math.random() * 0.05})`;
+        ctx.fillRect(0, y, w, plank - 1);
+        ctx.fillStyle = dark;
+        ctx.fillRect(0, y + plank - 1, w, 1);
+        const seam = Math.floor(Math.random() * w);
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.fillRect(seam, y, 1, plank - 1);
+        for (let i = 0; i < 6; i += 1) {
+          ctx.fillStyle = 'rgba(0,0,0,0.10)';
+          ctx.fillRect(Math.random() * w, y + Math.random() * (plank - 1), 4 + Math.random() * 10, 1);
+        }
+      }
+    } else if (pattern === 'tile') {
+      const tile = 16;
+      for (let y = 0; y < h; y += tile) {
+        for (let x = 0; x < w; x += tile) {
+          const shade = Math.random() < 0.5 ? 0.03 : 0.09;
+          ctx.fillStyle = `rgba(255,255,255,${shade})`;
+          ctx.fillRect(x + 1, y + 1, tile - 2, tile - 2);
+        }
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,0.30)';
+      for (let i = 0; i <= w; i += tile) {
+        ctx.beginPath();
+        ctx.moveTo(i + 0.5, 0);
+        ctx.lineTo(i + 0.5, h);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, i + 0.5);
+        ctx.lineTo(w, i + 0.5);
+        ctx.stroke();
+      }
+      // Riflesso dell'acqua sulle mattonelle.
+      ctx.fillStyle = 'rgba(200,240,255,0.10)';
+      ctx.fillRect(0, 6, w, 3);
+      ctx.fillRect(0, 38, w, 2);
+    } else if (pattern === 'wallpaper') {
+      for (let x = 0; x < w; x += 8) {
+        ctx.fillStyle = x % 16 === 0 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.07)';
+        ctx.fillRect(x, 0, 4, h);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.10)';
+      for (let y = 0; y < h; y += 12) {
+        for (let x = 4; x < w; x += 16) ctx.fillRect(x, y + 4, 2, 2);
+      }
+      // Macchie di umidita' in basso: il segnale che nessuno passa da anni.
+      ctx.fillStyle = 'rgba(90,70,20,0.14)';
+      ctx.fillRect(0, h - 12, w, 12);
+    } else if (pattern === 'linoleum') {
+      for (let i = 0; i < 260; i += 1) {
+        ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.12)';
+        ctx.fillRect(Math.random() * w, Math.random() * h, 1, 1);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(0, 31, w, 1);
+      ctx.fillRect(31, 0, 1, h);
+    } else if (pattern === 'carpet') {
+      for (let i = 0; i < 900; i += 1) {
+        ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.16)';
+        ctx.fillRect(Math.random() * w, Math.random() * h, 1, 1);
+      }
+      for (let x = 0; x < w; x += 3) {
+        ctx.fillStyle = 'rgba(0,0,0,0.05)';
+        ctx.fillRect(x, 0, 1, h);
+      }
+    } else if (pattern === 'terrazzo') {
+      ctx.fillStyle = hex(base);
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 220; i += 1) {
+        const palette = ['rgba(255,255,255,0.35)', 'rgba(0,0,0,0.25)', 'rgba(120,90,80,0.30)', 'rgba(90,120,120,0.30)'];
+        ctx.fillStyle = palette[Math.floor(Math.random() * palette.length)];
+        ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.fillRect(0, 0, w, 1);
+      ctx.fillRect(0, 0, 1, h);
+    } else if (pattern === 'white') {
+      ctx.fillStyle = hex(base);
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(0,0,0,0.06)';
+      for (let y = 0; y < h; y += 16) ctx.fillRect(0, y, w, 1);
+      for (let x = 0; x < w; x += 16) ctx.fillRect(x, 0, 1, h);
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillRect(w - 6, 0, 6, h);
+    } else {
+      for (let i = 0; i < 40; i += 1) {
+        ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.08)';
+        ctx.beginPath();
+        ctx.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(6, 0);
+      ctx.lineTo(14, h);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = accent ? hex(accent) : light;
+    ctx.globalAlpha = 0.05;
+    ctx.fillRect(0, 0, w, 2);
+    ctx.globalAlpha = 1;
+    noise(ctx, w, h, 160, 0.35);
+  });
+}
+
+// Muri: un disegno neutro, il colore arriva dall'istanza, quindi la stessa
+// texture serve undici stanze senza sbiadire.
 export function wallTexture() {
   return makeTexture(64, 64, (ctx, w, h) => {
-    ctx.fillStyle = hex(COLORS.wall);
+    ctx.fillStyle = '#c8c8c8';
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(255,255,255,0.03)';
-    ctx.fillRect(0, 0, w, 3);
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    for (let i = 0; i < 90; i += 1) {
+      ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.06)';
+      ctx.beginPath();
+      ctx.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.14)';
+    ctx.fillRect(0, h - 6, w, 6);
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
     for (let x = 0; x < w; x += 16) ctx.fillRect(x, 0, 1, h);
-    ctx.fillStyle = 'rgba(255,79,163,0.06)';
-    ctx.fillRect(0, h - 10, w, 10);
-    ctx.fillStyle = 'rgba(83,232,255,0.05)';
-    ctx.fillRect(0, 0, w, 6);
-    noise(ctx, w, h, 200, 0.4);
+    noise(ctx, w, h, 220, 0.3);
   });
 }
 
 export function floorTexture() {
-  return makeTexture(64, 64, (ctx, w, h) => {
-    ctx.fillStyle = hex(COLORS.floor);
-    ctx.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 16) {
-      for (let x = 0; x < w; x += 16) {
-        const shade = Math.random() < 0.5 ? 0.04 : 0.09;
-        ctx.fillStyle = `rgba(255,255,255,${shade})`;
-        ctx.fillRect(x, y, 16, 16);
-      }
-    }
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-    for (let i = 0; i <= w; i += 16) {
-      ctx.beginPath();
-      ctx.moveTo(i + 0.5, 0);
-      ctx.lineTo(i + 0.5, h);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, i + 0.5);
-      ctx.lineTo(w, i + 0.5);
-      ctx.stroke();
-    }
-    // Riflesso dei neon sul pavimento lucido.
-    ctx.fillStyle = 'rgba(255,79,163,0.07)';
-    ctx.fillRect(8, 0, 3, h);
-    ctx.fillStyle = 'rgba(83,232,255,0.06)';
-    ctx.fillRect(40, 0, 2, h);
-    noise(ctx, w, h, 240, 0.45);
-  });
+  return patternTexture('linoleum', COLORS.floor, COLORS.neon);
 }
 
 // Vetrina sulla strada: pioggia, insegne fuori fuoco, notte.
@@ -117,14 +217,12 @@ export function streetTexture() {
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
 
-    // Insegne lontane: rettangoli sfocati.
     for (let i = 0; i < 10; i += 1) {
       const color = Math.random() < 0.5 ? '255,79,163' : (Math.random() < 0.6 ? '83,232,255' : '255,194,122');
       ctx.fillStyle = `rgba(${color},${0.08 + Math.random() * 0.16})`;
       ctx.fillRect(Math.floor(Math.random() * w), Math.floor(Math.random() * (h * 0.6)), 1 + Math.floor(Math.random() * 4), 8 + Math.floor(Math.random() * 20));
     }
 
-    // Pioggia: righe corte, quasi verticali.
     ctx.strokeStyle = 'rgba(200,220,255,0.22)';
     ctx.lineWidth = 1;
     for (let i = 0; i < 26; i += 1) {
@@ -227,7 +325,6 @@ export function neonTexture(text, color = COLORS.neon) {
     ctx.shadowBlur = 22;
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.fillText(String(text), w / 2, h / 2);
-    // Le due estremita' del tubo.
     ctx.shadowBlur = 0;
     ctx.fillStyle = hex(color);
     ctx.fillRect(6, h / 2 - 1, 6, 2);
@@ -266,156 +363,337 @@ export function createScene(canvas, content = { bySlot: [] }) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(COLORS.fog, FOG_DENSITY);
 
-  const camera = new THREE.PerspectiveCamera(70, RES.w / RES.h, 0.06, 55);
+  const camera = new THREE.PerspectiveCamera(70, RES.w / RES.h, 0.06, 110);
   camera.rotation.order = 'YXZ';
 
-  scene.add(new THREE.AmbientLight(0x5a4468, 0.5));
+  scene.add(new THREE.AmbientLight(0x5a4468, 0.55));
 
   const slotColors = [COLORS.neon, COLORS.neonAlt, COLORS.lamp, 0x9a6bff];
 
-  // Muri: una sola geometria instanziata, le celle che toccano un locale.
+  // Fondo sotto tutto: se un buco nella pianta si vede, si vede nero, non bianco.
+  const base = new THREE.Mesh(
+    new THREE.PlaneGeometry(GRID * CELL, GRID * CELL),
+    new THREE.MeshBasicMaterial({ color: COLORS.fog }),
+  );
+  base.rotation.x = -Math.PI / 2;
+  base.position.set((GRID * CELL) / 2, -0.04, (GRID * CELL) / 2);
+  scene.add(base);
+
+  // ------------------------------------------------------- pavimenti e soffitti
+  // Una stanza, un pavimento: il pattern viene dalla famiglia, il colore pure.
+  const rainMaps = [];
+  ROOMS.forEach((room) => {
+    const width = room.rect.x1 - room.rect.x0;
+    const depth = room.rect.z1 - room.rect.z0;
+    const floorMap = patternTexture(room.theme.pattern, room.theme.floor);
+    floorMap.wrapS = THREE.RepeatWrapping;
+    floorMap.wrapT = THREE.RepeatWrapping;
+    floorMap.repeat.set(Math.max(1, width / 3.2), Math.max(1, depth / 3.2));
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, depth),
+      new THREE.MeshLambertMaterial({ map: floorMap }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(room.center.x, 0.004, room.center.z);
+    scene.add(floor);
+
+    const ceiling = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, depth),
+      new THREE.MeshLambertMaterial({ color: room.theme.ceil }),
+    );
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(room.center.x, room.height, room.center.z);
+    scene.add(ceiling);
+  });
+
+  // Le porte sono celle aperte senza stanza: pavimento e soffitto neutri.
+  const thresholdMap = patternTexture('concrete', 0x8a8a8a);
+  thresholdMap.wrapS = THREE.RepeatWrapping;
+  thresholdMap.wrapT = THREE.RepeatWrapping;
+  thresholdMap.repeat.set(1, 1);
+  const thresholdMaterial = new THREE.MeshLambertMaterial({ map: thresholdMap });
+  const thresholdCeil = new THREE.MeshLambertMaterial({ color: COLORS.ceiling });
+  const doorFloor = new THREE.PlaneGeometry(CELL, CELL);
+  for (let y = 1; y < GRID - 1; y += 1) {
+    for (let x = 1; x < GRID - 1; x += 1) {
+      const cx = (x + 0.5) * CELL;
+      const cz = (y + 0.5) * CELL;
+      if (!isOpenCell(x, y)) continue;
+      if (roomAt(cx, cz)) continue;
+      if (!roomAt(cx - CELL, cz) && !roomAt(cx + CELL, cz) && !roomAt(cx, cz - CELL) && !roomAt(cx, cz + CELL)) continue;
+      const floor = new THREE.Mesh(doorFloor, thresholdMaterial);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(cx, 0.004, cz);
+      scene.add(floor);
+      // L'architrave della porta sta all'altezza del soffitto piu' basso dei due
+      // locali: altrimenti sopra la testa si vedrebbe il vuoto nero.
+      const around = [
+        roomAt(cx - CELL, cz), roomAt(cx + CELL, cz),
+        roomAt(cx, cz - CELL), roomAt(cx, cz + CELL),
+      ].filter(Boolean);
+      const sill = around.length ? Math.min(...around.map((room) => room.height)) : WALL_H - 0.4;
+      const ceil = new THREE.Mesh(doorFloor, thresholdCeil);
+      ceil.rotation.x = Math.PI / 2;
+      ceil.position.set(cx, sill - 0.03, cz);
+      scene.add(ceil);
+    }
+  }
+
+  // Muri: una sola geometria instanziata, colore per cella preso dalla stanza
+  // che la parete chiude. E' cosi' che il corridoio d'albergo resta rosso anche
+  // quando confina con il reparto bianco.
   const wallGeometry = new THREE.BoxGeometry(CELL, WALL_H, CELL);
   const wallMaterial = new THREE.MeshLambertMaterial({ map: wallTexture() });
   const walls = new THREE.InstancedMesh(wallGeometry, wallMaterial, WALL_CELLS.length);
   const matrix = new THREE.Matrix4();
+  const tint = new THREE.Color();
   WALL_CELLS.forEach((cell, index) => {
     matrix.makeTranslation((cell.x + 0.5) * CELL, WALL_H / 2, (cell.y + 0.5) * CELL);
     walls.setMatrixAt(index, matrix);
+    // Il colore della stanza adiacente piu' vicina: prima le facce, poi gli angoli.
+    const neighbours = [
+      [cell.x + 1, cell.y], [cell.x - 1, cell.y], [cell.x, cell.y + 1], [cell.x, cell.y - 1],
+      [cell.x + 1, cell.y + 1], [cell.x - 1, cell.y - 1], [cell.x + 1, cell.y - 1], [cell.x - 1, cell.y + 1],
+    ];
+    let color = COLORS.wall;
+    for (const [nx, ny] of neighbours) {
+      const room = roomAt((nx + 0.5) * CELL, (ny + 0.5) * CELL);
+      if (room) { color = room.theme.wall; break; }
+    }
+    tint.setHex(color);
+    walls.setColorAt(index, tint);
   });
   walls.instanceMatrix.needsUpdate = true;
+  if (walls.instanceColor) walls.instanceColor.needsUpdate = true;
   scene.add(walls);
 
-  const floorMap = floorTexture();
-  floorMap.wrapS = THREE.RepeatWrapping;
-  floorMap.wrapT = THREE.RepeatWrapping;
-  floorMap.repeat.set(GRID * 1.5, GRID * 1.5);
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(GRID * CELL, GRID * CELL),
-    new THREE.MeshLambertMaterial({ map: floorMap }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set((GRID * CELL) / 2, 0, (GRID * CELL) / 2);
-  scene.add(floor);
+  // ---------------------------------------------------------------- arredi
+  const spines = [];
+  const signMeshes = [];
+  const materials = {
+    metal: new THREE.MeshLambertMaterial({ color: COLORS.metal }),
+    dark: new THREE.MeshLambertMaterial({ color: 0x141019 }),
+    wood: new THREE.MeshLambertMaterial({ color: 0x3a2b3f }),
+    water: new THREE.MeshLambertMaterial({ color: 0x2e6b78 }),
+    green: new THREE.MeshLambertMaterial({ color: 0x2f5238 }),
+  };
 
-  const ceiling = new THREE.Mesh(
-    new THREE.PlaneGeometry(GRID * CELL, GRID * CELL),
-    new THREE.MeshLambertMaterial({ color: COLORS.ceiling }),
-  );
-  ceiling.rotation.x = Math.PI / 2;
-  ceiling.position.set((GRID * CELL) / 2, WALL_H, (GRID * CELL) / 2);
-  scene.add(ceiling);
+  const addSpineRow = (x, z, yaw, length, y, color, count) => {
+    const total = count || Math.max(8, Math.floor(length / 0.075));
+    for (let i = 0; i < total; i += 1) {
+      const t = (i + 0.5) / total;
+      const along = (t - 0.5) * (length - 0.1);
+      spines.push({
+        x: x + Math.cos(yaw) * along,
+        z: z - Math.sin(yaw) * along,
+        y,
+        yaw,
+        width: 0.055 + Math.random() * 0.02,
+        height: 0.26 + Math.random() * 0.07,
+        depth: 0.02,
+        color,
+        dim: 0.35 + Math.random() * 0.5,
+      });
+    }
+  };
 
-  // Plafoniere: solo pannelli emissivi, la luce vera sono i PointLight.
-  STRIPS.forEach((strip) => {
-    const panel = new THREE.Mesh(
-      new THREE.PlaneGeometry(strip.width, strip.depth),
-      new THREE.MeshBasicMaterial({ color: strip.color }),
-    );
-    panel.rotation.x = Math.PI / 2;
-    panel.position.set(strip.x, WALL_H - 0.03, strip.z);
-    scene.add(panel);
-  });
+  function buildProp(prop) {
+    const group = new THREE.Group();
+    group.position.set(prop.x, prop.y, prop.z);
+    group.rotation.y = prop.yaw;
+    const { width: w, depth: d, height: h } = prop;
+    const accent = prop.color;
 
-  // Tappeto del banco: una decalcomania che si cammina sopra.
-  const rugMap = rugTexture();
-  RUGS.forEach((rug) => {
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(rug.width, rug.depth),
-      new THREE.MeshLambertMaterial({ map: rugMap, transparent: false }),
-    );
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(rug.x, 0.014, rug.z);
-    scene.add(mesh);
-  });
+    if (prop.kind === 'records') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), materials.wood);
+      box.position.y = h / 2;
+      group.add(box);
+      const trim = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, 0.03),
+        new THREE.MeshBasicMaterial({ color: accent }),
+      );
+      trim.position.set(0, h - 0.05, d / 2 + 0.006);
+      group.add(trim);
+      addSpineRow(prop.x, prop.z, prop.yaw, w, h + 0.15, accent);
+    } else if (prop.kind === 'desk') {
+      const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), materials.metal);
+      top.position.y = h;
+      group.add(top);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, h, 0.05), materials.dark);
+        leg.position.set(sx * (w / 2 - 0.08), h / 2, sz * (d / 2 - 0.08));
+        group.add(leg);
+      });
+    } else if (prop.kind === 'sign') {
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({
+          map: neonTexture(prop.text || SHOP.name, accent),
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      mesh.position.z = 0.02;
+      mesh.userData.phase = signMeshes.length * 2.1;
+      signMeshes.push(mesh);
+      group.add(mesh);
+    } else if (prop.kind === 'window') {
+      const map = streetTexture();
+      map.wrapS = THREE.RepeatWrapping;
+      map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(Math.max(1, w / 3.2), 1);
+      rainMaps.push(map);
+      const glass = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ map }),
+      );
+      glass.position.z = 0.03;
+      group.add(glass);
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, h + 0.16, 0.06), materials.dark);
+      rim.position.z = 0.01;
+      group.add(rim);
+    } else if (prop.kind === 'pool') {
+      const water = new THREE.Mesh(new THREE.PlaneGeometry(w, d), materials.water);
+      water.rotation.x = -Math.PI / 2;
+      water.position.y = 0.05;
+      group.add(water);
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.12, d + 0.5), new THREE.MeshLambertMaterial({ color: 0xd9eef3 }));
+      rim.position.y = 0.02;
+      group.add(rim);
+      const waterTop = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, d),
+        new THREE.MeshBasicMaterial({ color: 0x9fe4ff, transparent: true, opacity: 0.12 }),
+      );
+      waterTop.rotation.x = -Math.PI / 2;
+      waterTop.position.y = 0.07;
+      group.add(waterTop);
+    } else if (prop.kind === 'pillar') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: prop.color }));
+      box.position.y = h / 2;
+      group.add(box);
+    } else if (prop.kind === 'skylight') {
+      const light = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, d),
+        new THREE.MeshBasicMaterial({ color: 0xe8fbff }),
+      );
+      light.rotation.x = Math.PI / 2;
+      light.position.y = -0.02;
+      group.add(light);
+    } else if (prop.kind === 'puddle') {
+      const mesh = new THREE.Mesh(new THREE.CircleGeometry(w / 2, 9), new THREE.MeshLambertMaterial({ color: 0x1d2a33 }));
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.scale.set(1, d / w, 1);
+      mesh.position.y = 0.012;
+      group.add(mesh);
+    } else if (prop.kind === 'shutter') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), new THREE.MeshLambertMaterial({ color: 0x8f8f8f }));
+      group.add(box);
+      for (let i = 0; i < 8; i += 1) {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.04, 0.02), materials.dark);
+        rib.position.set(0, -h / 2 + 0.2 + i * (h / 9), 0.06);
+        group.add(rib);
+      }
+    } else if (prop.kind === 'plant') {
+      const pot = new THREE.Mesh(new THREE.BoxGeometry(w, 0.36, d), materials.dark);
+      pot.position.y = 0.18;
+      group.add(pot);
+      const leaves = new THREE.Mesh(new THREE.SphereGeometry(w * 0.55, 6, 5), materials.green);
+      leaves.position.y = h * 0.75;
+      leaves.scale.y = 1.4;
+      group.add(leaves);
+    } else if (prop.kind === 'bench') {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), materials.wood);
+      seat.position.y = h;
+      group.add(seat);
+      [[-1], [1]].forEach(([sx]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, d * 0.8), materials.metal);
+        leg.position.set(sx * (w / 2 - 0.16), h / 2, 0);
+        group.add(leg);
+      });
+    } else if (prop.kind === 'locker') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: 0x5c6470 }));
+      box.position.y = h / 2;
+      group.add(box);
+      for (let i = 1; i < 4; i += 1) {
+        const line = new THREE.Mesh(new THREE.BoxGeometry(0.02, h - 0.1, 0.02), materials.dark);
+        line.position.set(-w / 2 + (i * w) / 4, h / 2, d / 2 + 0.005);
+        group.add(line);
+      }
+    } else if (prop.kind === 'car') {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, 0.62, d), new THREE.MeshLambertMaterial({ color: 0x3c3f46 }));
+      body.position.y = 0.48;
+      group.add(body);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(w * 0.55, 0.5, d * 0.9), materials.dark);
+      cabin.position.set(-w * 0.06, 0.98, 0);
+      group.add(cabin);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 8), materials.dark);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(sx * (w / 2 - 0.5), 0.28, sz * (d / 2));
+        group.add(wheel);
+      });
+    } else if (prop.kind === 'door') {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), new THREE.MeshLambertMaterial({ color: 0x2a2028 }));
+      group.add(panel);
+      const handle = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+      handle.position.set(w / 2 - 0.14, 0, 0.05);
+      group.add(handle);
+    } else if (prop.kind === 'seats') {
+      for (let i = 0; i < 3; i += 1) {
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(w / 3 - 0.08, 0.1, d * 0.7), materials.metal);
+        seat.position.set(-w / 3 + i * (w / 3), h * 0.55, 0);
+        group.add(seat);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(w / 3 - 0.08, h * 0.6, 0.08), materials.metal);
+        back.position.set(-w / 3 + i * (w / 3), h * 0.85, -d * 0.3);
+        back.rotation.x = -0.12;
+        group.add(back);
+      }
+    } else if (prop.kind === 'shelfRow') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: 0x6a6f76 }));
+      box.position.y = h / 2;
+      group.add(box);
+      [0.4, 0.75].forEach((level) => {
+        const board = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.04, d + 0.16), materials.metal);
+        board.position.y = h * level;
+        group.add(board);
+        addSpineRow(prop.x, prop.z, prop.yaw, w - 0.2, h * level + 0.16, accent);
+      });
+    } else if (prop.kind === 'freezer') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: 0x7d8488 }));
+      box.position.y = h / 2;
+      group.add(box);
+      const lid = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, d - 0.1), new THREE.MeshBasicMaterial({ color: 0xcfeaff }));
+      lid.rotation.x = -Math.PI / 2;
+      lid.position.y = h + 0.01;
+      group.add(lid);
+    } else if (prop.kind === 'cart') {
+      const basket = new THREE.Mesh(new THREE.BoxGeometry(w, 0.4, d), new THREE.MeshLambertMaterial({ color: 0x8b8f95 }));
+      basket.position.y = h * 0.7;
+      group.add(basket);
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, 0.04), materials.metal);
+      handle.position.set(0, h, -d / 2);
+      group.add(handle);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 6), materials.dark);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(sx * (w / 2 - 0.06), 0.06, sz * (d / 2 - 0.06));
+        group.add(wheel);
+      });
+    }
 
-  // ------------------------------------------------------- espositori e copertine
-  const crateMaterial = new THREE.MeshLambertMaterial({ color: 0x241c31 });
-  CRATES.forEach((crate) => {
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(crate.length, crate.height, crate.depth),
-      crateMaterial,
-    );
-    box.position.set(crate.x, crate.height / 2, crate.z);
-    box.rotation.y = crate.yaw;
-    scene.add(box);
+    scene.add(group);
+    return group;
+  }
 
-    // Bordo luminoso sul davanti: da lontano si capisce dove sono i dischi.
-    const trim = new THREE.Mesh(
-      new THREE.PlaneGeometry(crate.length, 0.03),
-      new THREE.MeshBasicMaterial({ color: slotColors[crate.slot] || COLORS.neonAlt }),
-    );
-    trim.position.set(crate.x + Math.sin(crate.yaw) * (crate.depth / 2 + 0.005), crate.height - 0.06, crate.z + Math.cos(crate.yaw) * (crate.depth / 2 + 0.005));
-    trim.rotation.y = crate.yaw;
-    scene.add(trim);
-  });
-
-  SHELVES.forEach((shelf) => {
-    const board = new THREE.Mesh(
-      new THREE.BoxGeometry(shelf.length, 0.05, shelf.depth),
-      new THREE.MeshLambertMaterial({ color: 0x2a2138 }),
-    );
-    board.position.set(shelf.x, shelf.y, shelf.z);
-    board.rotation.y = shelf.yaw;
-    scene.add(board);
-
-    const glow = new THREE.Mesh(
-      new THREE.PlaneGeometry(shelf.length, 0.02),
-      new THREE.MeshBasicMaterial({ color: COLORS.neonAlt }),
-    );
-    glow.position.set(
-      shelf.x + Math.sin(shelf.yaw) * (shelf.depth / 2 + 0.006),
-      shelf.y - 0.035,
-      shelf.z + Math.cos(shelf.yaw) * (shelf.depth / 2 + 0.006),
-    );
-    glow.rotation.y = shelf.yaw;
-    scene.add(glow);
-  });
+  PROPS.forEach(buildProp);
 
   // Tutti i dorsi dei dischi in una sola mesh instanziata: centinaia di scatole
   // costano un draw call, che su una scheda qualsiasi del 1995 era gia' troppo.
-  const spines = [];
-  CRATES.forEach((crate) => {
-    const count = Math.max(8, Math.floor(crate.length / 0.082));
-    for (let i = 0; i < count; i += 1) {
-      const t = (i + 0.5) / count;
-      const along = (t - 0.5) * (crate.length - 0.1);
-      spines.push({
-        x: crate.x + Math.cos(crate.yaw) * along,
-        z: crate.z - Math.sin(crate.yaw) * along,
-        y: crate.height + 0.15,
-        yaw: crate.yaw,
-        width: 0.062,
-        height: 0.28 + Math.random() * 0.05,
-        depth: 0.02,
-        color: slotColors[crate.slot] || COLORS.neonAlt,
-        dim: 0.35 + Math.random() * 0.45,
-      });
-    }
-  });
-  SHELVES.forEach((shelf) => {
-    const count = Math.max(10, Math.floor(shelf.length / 0.075));
-    for (let i = 0; i < count; i += 1) {
-      const t = (i + 0.5) / count;
-      const along = (t - 0.5) * (shelf.length - 0.08);
-      spines.push({
-        x: shelf.x + Math.cos(shelf.yaw) * along,
-        z: shelf.z - Math.sin(shelf.yaw) * along,
-        y: shelf.y + 0.17,
-        yaw: shelf.yaw,
-        width: 0.055,
-        height: 0.3,
-        depth: 0.02,
-        color: slotColors[(i + Math.floor(shelf.x)) % slotColors.length],
-        dim: 0.3 + Math.random() * 0.5,
-      });
-    }
-  });
-
   const spineGeometry = new THREE.BoxGeometry(1, 1, 1);
   const spineMaterial = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const spineMesh = new THREE.InstancedMesh(spineGeometry, spineMaterial, spines.length);
+  const spineMesh = new THREE.InstancedMesh(spineGeometry, spineMaterial, Math.max(1, spines.length));
   const dummy = new THREE.Object3D();
-  const tint = new THREE.Color();
   spines.forEach((spine, index) => {
     dummy.position.set(spine.x, spine.y, spine.z);
     dummy.rotation.set(0, spine.yaw, 0);
@@ -425,29 +703,10 @@ export function createScene(canvas, content = { bySlot: [] }) {
     tint.setHex(spine.color).multiplyScalar(spine.dim);
     spineMesh.setColorAt(index, tint);
   });
+  spineMesh.count = spines.length;
   spineMesh.instanceMatrix.needsUpdate = true;
   if (spineMesh.instanceColor) spineMesh.instanceColor.needsUpdate = true;
   scene.add(spineMesh);
-
-  // ------------------------------------------------------------ insegne al neon
-  const signMeshes = SIGNS.map((sign, index) => {
-    const texture = neonTexture(sign.text, sign.color);
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(sign.width, sign.height),
-      new THREE.MeshBasicMaterial({
-        map: texture,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        opacity: 1,
-      }),
-    );
-    mesh.position.set(sign.x, sign.y, sign.z);
-    mesh.rotation.y = sign.yaw;
-    mesh.userData.phase = index * 2.1;
-    scene.add(mesh);
-    return mesh;
-  });
 
   // ------------------------------------------------------------ terminali d'ascolto
   const turntables = [];
@@ -528,30 +787,7 @@ export function createScene(canvas, content = { bySlot: [] }) {
     return { terminal, group, screen };
   });
 
-  // ------------------------------------------------- vetrine sulla strada bagnata
-  const rainMaps = [];
-  WINDOWS.forEach((window) => {
-    const map = streetTexture();
-    map.wrapS = THREE.RepeatWrapping;
-    map.wrapT = THREE.RepeatWrapping;
-    rainMaps.push(map);
-    const glass = new THREE.Mesh(
-      new THREE.PlaneGeometry(window.width, window.height),
-      new THREE.MeshBasicMaterial({ map }),
-    );
-    glass.position.set(window.x + window.n.x * 0.03, window.y, window.z + window.n.z * 0.03);
-    glass.rotation.y = Math.atan2(window.n.x, window.n.z);
-    scene.add(glass);
-
-    const rim = new THREE.Mesh(
-      new THREE.BoxGeometry(window.width + 0.16, window.height + 0.16, 0.06),
-      new THREE.MeshLambertMaterial({ color: 0x191226 }),
-    );
-    rim.position.set(window.x + window.n.x * 0.01, window.y, window.z + window.n.z * 0.01);
-    rim.rotation.y = Math.atan2(window.n.x, window.n.z);
-    scene.add(rim);
-  });
-
+  // ------------------------------------------------------------------- luci
   const lights = LIGHTS.map((item, index) => {
     const light = new THREE.PointLight(item.color, item.intensity, item.distance, 1.8);
     light.position.set(item.x, item.y, item.z);
@@ -610,7 +846,7 @@ export function createScene(canvas, content = { bySlot: [] }) {
       // Una insegna ogni tanto sfarfalla davvero, come un tubo vecchio.
       signMeshes.forEach((mesh, index) => {
         const phase = mesh.userData.phase;
-        const dip = index === 1 ? Math.max(0, Math.sin(elapsed * 7.3 + phase) - 0.94) * 8 : 0;
+        const dip = index % 5 === 1 ? Math.max(0, Math.sin(elapsed * 7.3 + phase) - 0.94) * 8 : 0;
         mesh.material.opacity = Math.max(0.55, 0.94 + 0.06 * Math.sin(elapsed * 3.1 + phase) - dip);
       });
 
@@ -635,8 +871,8 @@ export function createScene(canvas, content = { bySlot: [] }) {
       scene.traverse((node) => {
         if (node.geometry) node.geometry.dispose();
         if (node.material) {
-          const materials = Array.isArray(node.material) ? node.material : [node.material];
-          materials.forEach((material) => {
+          const list = Array.isArray(node.material) ? node.material : [node.material];
+          list.forEach((material) => {
             if (material.map) material.map.dispose();
             material.dispose();
           });
@@ -647,9 +883,7 @@ export function createScene(canvas, content = { bySlot: [] }) {
     info: () => ({
       rooms: ROOMS.length,
       walls: WALL_CELLS.length,
-      crates: CRATES.length,
-      shelves: SHELVES.length,
-      signs: SIGNS.length,
+      props: PROPS.length,
       spines: spines.length,
       consoles: consoles.length,
       lights: lights.length,
