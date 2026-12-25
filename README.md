@@ -39,10 +39,10 @@ in alto, fallback testuale se WebGL o three.js non arrivano.
 Limiti noti: gli arredi non sono solidi, si attraversano. La nebbia chiude l'orizzonte a pochi metri e le stanze
 lontane non si vedono: e' voluto, ma vuol dire che la pianta si scopre camminando, non guardandola.
 
-Da verificare: la riproduzione dei brani. Le playlist `playlist.m3u` che il sito pubblica accanto a ogni
-release elencano i file audio nell'ordine della tracklist, e `npm run streams` le legge per riempire
-`data/catalog.json`. Nessun URL viene dedotto dal titolo: se il numero di file non combacia con il numero di
-brani, quella release resta senza stream e il pulsante "Ascolta" resta spento.
+La riproduzione dei brani e' mappata: le playlist `playlist.m3u` che il sito pubblica accanto a ogni release
+elencano i file audio nell'ordine della tracklist, e `npm run streams` le legge per riempire `data/catalog.json`.
+Oggi tutti e trenta i brani hanno il loro stream. Nessun URL viene dedotto dal titolo: se il numero di file non
+combacia con il numero di brani, quella release resta senza stream e il pulsante "Ascolta" resta spento.
 
 ## Vederlo
 
