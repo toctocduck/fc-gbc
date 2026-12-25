@@ -91,6 +91,11 @@ export function installFakeThree() {
       if (prop === 'Matrix4') {
         return class Matrix4 {
           makeTranslation() { return this; }
+          makeRotationY() { return this; }
+          makeRotationX() { return this; }
+          makeRotationZ() { return this; }
+          makeScale() { return this; }
+          setPosition() { return this; }
           multiplyMatrices() { return this; }
           compose() { return this; }
           identity() { return this; }

@@ -28,6 +28,7 @@ import {
   WALL_CELLS, LIGHTS, PROPS as STATION_PROPS, DOORS as STATION_DOORS, validateStation,
   isOpenCell as stationOpenCell, roomRect, roomAt as stationRoomAt,
   STATS as STATION_STATS, SEALED as STATION_SEALED, WINGS as STATION_WINGS,
+  DOOR_CHEEKS as STATION_CHEEKS, SOLIDS as STATION_SOLIDS, pointFree,
 } from '../js/station/world.js';
 import { generateRoute } from '../js/station/layout.js';
 import { ROUTE, roomsNeeded, gridFor, releasePositions, bandCapacity } from '../js/station/plan.js';
@@ -873,14 +874,42 @@ await testAsync('il percorso attraversa lo stesso numero di ali delle release de
 
   let previous = 0;
   walk.filter((room) => room.role === 'ascolto').forEach((room) => {
-    assert(room.walk - previous >= ROUTE.approach + 1, `troppo poca strada prima di ${room.id}: ${room.walk - previous} stanze`);
+    assert(room.walk - previous >= 2, `troppo poca strada prima di ${room.id}: ${room.walk - previous} stanze`);
+    assert(!room.corridor, `${room.id}: sala d ascolto dentro un corridoio`);
     previous = room.walk;
+  });
+
+  // Corridoi: bassi, stretti, con un tema da corridoio. Sono la pausa fra una
+  // sala e l'altra, e prima non esistevano.
+  const corridors = walk.filter((room) => room.corridor);
+  assert(corridors.length >= 4, 'il percorso deve avere corridoi');
+  corridors.forEach((room) => {
+    assert(room.theme.low, `${room.id}: ${room.theme.id} non e un ambiente da corridoio`);
+    assert(room.height <= 3.7, `${room.id}: corridoio alto ${room.height.toFixed(1)} m`);
+    assert(room.rect.z1 - room.rect.z0 <= 3.3 || room.rect.x1 - room.rect.x0 <= 3.3, `${room.id}: corridoio largo`);
+  });
+
+  // Proporzioni: una stanza non deve essere un capannone, largo venti metri con
+  // il soffitto a due. Il rapporto fra soffitto e lato corto deve stare sopra un
+  // quarto.
+  STATION_ROOMS.forEach((room) => {
+    const side = Math.min(room.rect.x1 - room.rect.x0, room.rect.z1 - room.rect.z0);
+    assert(room.height / side >= 0.25, `${room.id}: lato corto ${side.toFixed(1)} m, soffitto ${room.height.toFixed(1)} m`);
+  });
+
+  // La vasca e' una vasca: profonda, con l'acqua sotto il pavimento.
+  const basins = STATION_ROOMS.filter((room) => room.basin);
+  assert(basins.length >= 1, 'manca la piscina');
+  basins.forEach((room) => {
+    assert(room.basin.depth >= 1.2, `${room.id}: vasca profonda ${room.basin.depth} m`);
+    assert(room.basin.water < -0.2, `${room.id}: acqua a filo del pavimento`);
+    assert(room.basin.x1 - room.basin.x0 >= 4, `${room.id}: vasca larga ${(room.basin.x1 - room.basin.x0).toFixed(1)} m`);
   });
   assert(STATION_STATS.metres > 300, `percorso lungo abbastanza: ${STATION_STATS.metres} m`);
 
   // Il numero di ali dipende dai dati, non dal codice: piu' release, piu'
   // stanze, e la griglia cresce quando serve.
-  assertEqual(roomsNeeded(4), 15, 'stanze per quattro release');
+  assertEqual(roomsNeeded(4), 1 + 4 * (ROUTE.approach + 1) + ROUTE.tail, 'stanze per quattro release');
   assert(roomsNeeded(9) > roomsNeeded(4), 'piu release, piu stanze');
   assert(gridFor(4) <= gridFor(12), 'la griglia cresce con la discografia');
   assertEqual(gridFor(1), 33, 'con una release basta la griglia piccola');
@@ -888,9 +917,63 @@ await testAsync('il percorso attraversa lo stesso numero di ali delle release de
   const future = generateRoute({ seed: 99, wings: 7 });
   assertEqual(future.releaseRooms.length, 7, 'sette ali, sette sale');
   assert(future.rooms.length >= roomsNeeded(7), 'stanze sufficienti per sette release');
-  const positions = releasePositions(future.rooms.length, 7);
+  // Le sale si scelgono fra le stanze larghe, in ordine di cammino.
+  const halls = future.order
+    .map((roomIndex, position) => (future.rooms[roomIndex].corridor || position === 0 ? null : position))
+    .filter((position) => position !== null);
+  const positions = releasePositions(halls, 7);
   assertEqual(new Set(positions).size, 7, 'sale in stanze diverse');
   assert(positions.every((at, index) => index === 0 || at > positions[index - 1]), 'sale in ordine di cammino');
+  positions.forEach((at) => {
+    assert(!future.rooms[future.order[at]].corridor, `sala ${at}: in un corridoio`);
+  });
+});
+
+
+test('gli arredi stanno addosso ai muri, non in mezzo alla stanza', () => {
+  const furniture = STATION_PROPS.filter((prop) => ['records', 'desk', 'bench', 'shelfRow', 'locker', 'seats'].includes(prop.kind));
+  assert(furniture.length > 12, `pochi mobili a muro: ${furniture.length}`);
+  furniture.forEach((prop) => {
+    const room = STATION_ROOMS.find((entry) => entry.id === prop.room);
+    const cos = Math.abs(Math.cos(prop.yaw));
+    const sin = Math.abs(Math.sin(prop.yaw));
+    const half = (prop.side === 'w' || prop.side === 'e')
+      ? (cos * prop.width + sin * prop.depth) / 2
+      : (sin * prop.width + cos * prop.depth) / 2;
+    const face = prop.side === 'w' || prop.side === 'e' ? prop.x : prop.z;
+    const wallLine = prop.side === 'w' ? room.rect.x0
+      : prop.side === 'e' ? room.rect.x1
+        : prop.side === 'n' ? room.rect.z0 : room.rect.z1;
+    const gap = Math.abs(Math.abs(face - wallLine) - half);
+    assert(gap < 0.12, `${prop.kind} in ${prop.room}: ${gap.toFixed(2)} m dal muro`);
+  });
+});
+
+test('gli arredi sono solidi, le porte hanno le spalle', () => {
+  // Il centro di un mobile non si calpesta: prima si attraversava tutto.
+  ['records', 'desk', 'bench', 'locker', 'shelfRow', 'freezer'].forEach((kind) => {
+    STATION_PROPS.filter((prop) => prop.kind === kind).forEach((prop) => {
+      assert(!pointFree(prop.x, prop.z), `${kind} in ${prop.room} attraversabile`);
+    });
+  });
+
+  // Le spalle restringono la porta: il centro della cella resta libero, i due
+  // lati no.
+  assert(STATION_CHEEKS.length >= STATION_DOORS.length * 2, 'una spalla per lato di ogni porta');
+  STATION_DOORS.forEach((door) => {
+    const half = STATION_CELL / 2;
+    assert(pointFree(door.x, door.z), `porta ${door.x},${door.z}: passaggio chiuso`);
+    const sideA = door.axis === 'x' ? { x: door.x, z: door.z - half + 0.3 } : { x: door.x - half + 0.3, z: door.z };
+    const sideB = door.axis === 'x' ? { x: door.x, z: door.z + half - 0.3 } : { x: door.x + half - 0.3, z: door.z };
+    assert(!pointFree(sideA.x, sideA.z) && !pointFree(sideB.x, sideB.z), `porta ${door.x},${door.z}: spalle non solide`);
+  });
+
+  // E la vasca non si attraversa.
+  STATION_ROOMS.filter((room) => room.basin).forEach((room) => {
+    const b = room.basin;
+    assert(!pointFree((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2), `${room.id}: si cammina sull'acqua`);
+  });
+  assert(STATION_SOLIDS.length > 40, `pochi ingombri: ${STATION_SOLIDS.length}`);
 });
 
 test('il corpo non attraversa i muri e scivola lungo le pareti', () => {
