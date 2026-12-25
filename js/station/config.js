@@ -9,7 +9,8 @@ export const GRID = 13;         // 13 x 13 celle, circa 41 metri per lato
 export const WALL_H = 3.0;      // altezza dei locali
 export const EYE = 1.62;        // altezza degli occhi
 
-export const WALK = 1.7;        // metri al secondo: lenti di proposito
+export const WALK = 1.7;        // metri al secondo: passo lento di proposito
+export const RUN = 1.9;         // moltiplicatore con Shift: si attraversa il negozio senza annoiarsi
 export const ACCEL = 7.0;
 export const FRICTION = 9.0;
 export const RADIUS = 0.34;     // ingombro del corpo negli angoli
@@ -48,4 +49,5 @@ export const KEYS = {
   interact: ['e', 'E', 'Enter'],
   close: ['Escape', 'x', 'X'],
   mute: ['m', 'M'],
+  run: ['Shift', 'ShiftLeft', 'ShiftRight'],
 };

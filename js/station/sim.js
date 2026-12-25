@@ -7,7 +7,7 @@ import { isOpenCell, SPAWN, TERMINALS } from './world.js';
 const clamp = (value) => Math.max(-1, Math.min(1, value));
 
 export function createViewer(spawn = SPAWN) {
-  return { x: spawn.x, z: spawn.z, yaw: spawn.yaw || 0, pitch: 0, vx: 0, vz: 0, bob: 0, eyeY: EYE };
+  return { x: spawn.x, z: spawn.z, yaw: spawn.yaw || 0, pitch: 0, vx: 0, vz: 0, speed: 0, bob: 0, eyeY: EYE };
 }
 
 // Il corpo e' un cerchio: basta per corridoi da 3.2 m e per gli angoli.
@@ -49,8 +49,10 @@ export function stepViewer(viewer, intent = {}, dt = 0.016) {
     wishZ /= length;
   }
 
-  const speed = WALK * (intent.speedMul || 1);
-  const rate = length > 0 ? ACCEL : FRICTION;
+  const multiplier = Math.max(0.4, Math.min(3, intent.speedMul || 1));
+  const speed = WALK * multiplier;
+  // Chi corre accelera anche piu' in fretta, altrimenti i primi passi sembrano frenati.
+  const rate = length > 0 ? ACCEL * (0.6 + 0.4 * multiplier) : FRICTION;
   const blend = Math.min(1, rate * step);
   viewer.vx += (wishX * speed - viewer.vx) * blend;
   viewer.vz += (wishZ * speed - viewer.vz) * blend;
@@ -64,12 +66,16 @@ export function stepViewer(viewer, intent = {}, dt = 0.016) {
   else viewer.vz = 0;
 
   const speedNow = Math.hypot(viewer.vx, viewer.vz);
-  viewer.bob += speedNow * step * 7.5;
+  viewer.speed = speedNow;
+  viewer.bob += speedNow * step * (speedNow > WALK * 1.2 ? 5.6 : 7.5);
   return { moved: speedNow * step, speed: speedNow };
 }
 
+// L'ampiezza del passo cresce con la velocita': a 3 m/s la testa balla di piu'.
 export function eyePosition(viewer) {
-  return { x: viewer.x, y: viewer.eyeY + Math.sin(viewer.bob) * 0.02, z: viewer.z };
+  const speed = viewer.speed || 0;
+  const amplitude = 0.018 + Math.min(0.026, speed * 0.007);
+  return { x: viewer.x, y: viewer.eyeY + Math.sin(viewer.bob) * amplitude, z: viewer.z };
 }
 
 // Il terminale si legge da vicino e guardandolo: distanza e cono, non un raggio

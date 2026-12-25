@@ -23,8 +23,9 @@ alla prima esecuzione.
 
 ## Stato
 
-Funziona: movimento a piedi con scivolamento sui muri, puntamento con il mouse (pointer lock) o con il pollice
-destro, lettura degli scaffali a distanza e in cono visivo, pannelli con tracklist e durate, giradischi,
+Funziona: movimento a piedi con scivolamento sui muri, corsa tenendo Shift (1.9 volte il passo, circa 3.2 m/s,
+con campo visivo che si allarga appena), puntamento con il mouse (pointer lock) o con il pollice destro, lettura
+degli scaffali a distanza e in cono visivo, pannelli con tracklist e durate, giradischi,
 targa dei credits, ronzio ambientale sintetico, mute, memoria degli scaffali gia' letti, fallback testuale se
 WebGL o three.js non arrivano.
 
@@ -47,7 +48,7 @@ La versione Game Boy sta su `/gbc.html`.
 
 | comando | cosa fa |
 | --- | --- |
-| `npm test` | 43 test senza browser: pianta, arredi, collisioni, focus degli scaffali, pannelli, catalogo, licenze, macchina a stati GBC |
+| `npm test` | 45 test senza browser: pianta, arredi, collisioni, focus degli scaffali, pannelli, catalogo, licenze, macchina a stati GBC |
 | `npm run test:station` | partita simulata nel negozio: BFS sulla griglia, cammino reale fino a tutti e sei i punti di lettura e ritorno |
 | `npm run test:headless` | partita simulata della versione Game Boy: quattro porte, jukebox, salvataggio |
 | `npm run licences` | valida `assets/manifest.json` e rifiuta licenze non ammesse o file non dichiarati |
@@ -89,6 +90,10 @@ npm run catalog -- /percorso/del/build
 Lo script percorre il build, riconosce le pagine release, estrae titolo, anno, tracklist, durate e link ai file
 audio, e riscrive `data/catalog.json` con URL assoluti. Il parser e' in `scripts/parse-faircamp.mjs` ed e'
 coperto da test con un fixture: se il markup di Faircamp cambia, il test lo dice prima del sito.
+
+Comandi: WASD o frecce per muoversi, mouse per guardare, Shift per correre, E per leggere, Esc o X per chiudere,
+M per il silenzio. Su touch: meta' schermo sinistra per muoversi (pollice oltre il bordo per correre), meta'
+destra per guardare, tocco sul prompt per leggere.
 
 Le quattro release attuali sono state lette dalle pagine vere: Voyages (11 brani), Backwards (4), teenage
 furious (5), Ambients (10). Titoli e durate sono reali; gli stream sono `null` perche' il build non e'

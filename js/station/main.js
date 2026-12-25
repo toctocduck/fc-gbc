@@ -1,6 +1,6 @@
 // Avvio del negozio. Il gioco non e' un contenuto dentro una pagina: la
 // pagina e' il gioco, e tutto il testo leggibile passa dal DOM (hud.js).
-import { KEYS, TURN } from './config.js';
+import { KEYS, RUN, TURN } from './config.js';
 import { SPAWN, TERMINALS, validateStation } from './world.js';
 import { createViewer, stepViewer, focusTerminal } from './sim.js';
 import { createHud } from './hud.js';
@@ -71,11 +71,15 @@ function intent() {
   if (KEYS.back.some((key) => keys.has(key))) forward -= 1;
   if (KEYS.right.some((key) => keys.has(key))) strafe += 1;
   if (KEYS.left.some((key) => keys.has(key))) strafe -= 1;
+
+  let speedMul = KEYS.run.some((key) => keys.has(key)) ? RUN : 1;
   if (touchMove) {
     forward = Math.max(-1, Math.min(1, forward - touchMove.y));
     strafe = Math.max(-1, Math.min(1, strafe + touchMove.x));
+    // Su touch non c'e' Shift: si corre spingendo il pollice oltre il bordo del pad.
+    if (Math.hypot(touchMove.x, touchMove.y) > 0.86) speedMul = RUN;
   }
-  return { forward, strafe };
+  return { forward, strafe, speedMul };
 }
 
 function markSeen(id) {

@@ -594,6 +594,14 @@ export function createScene(canvas, content = { bySlot: [] }) {
       camera.position.set(eye.x, eye.y, eye.z);
       camera.rotation.set(viewer.pitch, viewer.yaw, 0);
 
+      // Correndo il campo visivo si allarga di poco: e' l'unico segnale di velocita'
+      // che non costa geometria, e a 320x240 si vede subito.
+      const targetFov = 70 + Math.min(1, (viewer.speed || 0) / 3.2) * 4;
+      if (Math.abs(camera.fov - targetFov) > 0.01) {
+        camera.fov += (targetFov - camera.fov) * 0.12;
+        camera.updateProjectionMatrix();
+      }
+
       lights.forEach((light) => {
         const flicker = 0.92 + 0.08 * Math.sin(elapsed * 2.1 + light.userData.phase) + 0.02 * Math.sin(elapsed * 13.3);
         light.intensity = light.userData.base * flicker;

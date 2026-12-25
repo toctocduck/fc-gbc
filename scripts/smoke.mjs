@@ -28,11 +28,11 @@ import {
   CRATES, SHELVES, SIGNS, RUGS, STRIPS, roomRect,
 } from '../js/station/world.js';
 import {
-  createViewer, stepViewer, focusTerminal, canStand, standBefore,
+  createViewer, stepViewer, focusTerminal, canStand, standBefore, eyePosition,
 } from '../js/station/sim.js';
 import { createHud } from '../js/station/hud.js';
 import { createStationAudio } from '../js/station/audio.js';
-import { RES as STATION_RES, CELL as STATION_CELL, FOCUS, SHOP } from '../js/station/config.js';
+import { RES as STATION_RES, CELL as STATION_CELL, FOCUS, SHOP, KEYS as STATION_KEYS, WALK, RUN } from '../js/station/config.js';
 
 let passed = 0;
 const failures = [];
@@ -752,6 +752,44 @@ test('il corpo non attraversa i muri e scivola lungo le pareti', () => {
   }
   assert(minZ > 3.4, `il muro regge, z minima ${minZ.toFixed(2)}`);
   assert(viewer.x < 20.5, `scivola lungo il muro, x ${viewer.x.toFixed(2)}`);
+});
+
+test('shift fa correre quasi il doppio, e il muro ferma anche chi corre', () => {
+  assert(STATION_KEYS.run.includes('Shift'), 'Shift e un tasto di corsa');
+  assert(RUN > 1.4 && RUN < 2.4, `moltiplicatore di corsa plausibile: ${RUN}`);
+
+  function travel(speedMul, frames) {
+    const viewer = createViewer(STATION_SPAWN);
+    const start = { x: viewer.x, z: viewer.z };
+    for (let i = 0; i < frames; i += 1) stepViewer(viewer, { forward: 1, speedMul }, 0.05);
+    return { distance: Math.hypot(viewer.x - start.x, viewer.z - start.z), viewer };
+  }
+
+  const walked = travel(1, 40);
+  const ran = travel(RUN, 40);
+  assert(ran.distance / walked.distance > 1.5, `corsa piu veloce del passo: ${(ran.distance / walked.distance).toFixed(2)}x`);
+  assert(ran.distance / walked.distance < 2.3, `corsa non sproporzionata: ${(ran.distance / walked.distance).toFixed(2)}x`);
+  assert(Math.abs(ran.viewer.speed - WALK * RUN) < 0.12, `regime di corsa a ${ran.viewer.speed.toFixed(2)} m/s`);
+
+  // Correggere la rotta a tutta velocita' non deve far passare il muro nord.
+  const sprinter = createViewer({ x: 20.8, z: 8.0, yaw: 0 });
+  let maxSpeed = 0;
+  for (let i = 0; i < 120; i += 1) {
+    stepViewer(sprinter, { forward: 1, speedMul: RUN }, 0.05);
+    maxSpeed = Math.max(maxSpeed, sprinter.speed);
+    assert(canStand(sprinter.x, sprinter.z), `corsa, passo ${i}: dentro il muro`);
+  }
+  assert(maxSpeed > WALK * 1.6, `velocita massima raggiunta: ${maxSpeed.toFixed(2)}`);
+  assert(sprinter.z > 3.4, `il muro tiene anche correndo: z ${sprinter.z.toFixed(2)}`);
+});
+
+test('il dondolio della testa cresce con la velocita', () => {
+  const slow = { x: 0, z: 0, eyeY: 1.62, bob: Math.PI / 2, speed: 0 };
+  const fast = { x: 0, z: 0, eyeY: 1.62, bob: Math.PI / 2, speed: WALK * RUN };
+  const slowRise = eyePosition(slow).y - slow.eyeY;
+  const fastRise = eyePosition(fast).y - fast.eyeY;
+  assert(slowRise > 0 && fastRise > 0, 'la testa sale mentre si cammina');
+  assert(fastRise > slowRise * 1.5, `corsa piu marcata: ${fastRise.toFixed(3)} contro ${slowRise.toFixed(3)}`);
 });
 
 test('ogni terminale si legge da davanti e non da dietro', () => {
