@@ -22,6 +22,7 @@ import { createGame, updateGame, interact, paginate, MODES, refreshStats } from 
 import { createUI } from '../js/ui.js';
 import { createRenderer as create2dRenderer } from '../js/render2d.js';
 import { parseReleasePage, parseDuration, permalinkFor } from './parse-faircamp.mjs';
+import { parseM3U, applyStreams, playlistUrl } from './parse-m3u.mjs';
 import {
   SPAWN as STATION_SPAWN, TERMINALS as STATION_TERMINALS, ROOMS as STATION_ROOMS,
   WALL_CELLS, LIGHTS, WINDOWS, validateStation, isOpenCell as stationOpenCell,
@@ -720,6 +721,47 @@ await testAsync('ogni import relativo punta a un file che esiste', async () => {
   }
   assert(checked > 30, `import controllati: ${checked}`);
   assertEqual(problems.length, 0, `import rotti: ${problems.join(', ')}`);
+});
+
+// ------------------------------------------------------- playlist M3U del sito
+test('le playlist m3u danno gli stream nell ordine della tracklist', () => {
+  const text = '\uFEFF#EXTM3U\r\n#EXTINF:318,Nature Design\r\nhttps://tommasocroce.it/voyages/nature-design.mp3\r\n#EXTINF:326,Blip\r\n/nope/blip.mp3\r\n\r\n';
+  const urls = parseM3U(text, 'https://tommasocroce.it/voyages/playlist.m3u');
+  assertEqual(urls.length, 2, 'due voci nella playlist');
+  assertEqual(urls[0], 'https://tommasocroce.it/voyages/nature-design.mp3', 'URL assoluto invariato');
+  assertEqual(urls[1], 'https://tommasocroce.it/nope/blip.mp3', 'URL relativo risolto sulla radice');
+
+  const relative = parseM3U('1-a.mp3\n2-b.mp3\n', 'https://tommasocroce.it/voyages/playlist.m3u');
+  assertEqual(relative[1], 'https://tommasocroce.it/voyages/2-b.mp3', 'relativo alla cartella della playlist');
+
+  assertEqual(parseM3U('', 'https://x/').length, 0, 'playlist vuota');
+  assertEqual(parseM3U('#EXTM3U\nfile:///etc/passwd', 'https://x/').length, 0, 'protocolli non http scartati');
+  assertEqual(parseM3U('https://a/1.mp3\nhttps://a/1.mp3', '').length, 1, 'duplicati rimossi');
+
+  assertEqual(playlistUrl('https://tommasocroce.it/', '/voyages/'), 'https://tommasocroce.it/voyages/playlist.m3u', 'URL della playlist');
+  assertEqual(playlistUrl('https://tommasocroce.it', 'voyages'), 'https://tommasocroce.it/voyages/playlist.m3u', 'permalink senza barra finale');
+});
+
+test('gli stream entrano nel catalogo solo se il conteggio torna', () => {
+  const catalog = testCatalog();
+  const { catalog: next, report } = applyStreams(catalog, {
+    '/backwards/': ['https://tommasocroce.it/backwards/paper-tide.mp3'],
+    '/teenage-furious/': [
+      'https://tommasocroce.it/teenage-furious/a.mp3',
+      'https://tommasocroce.it/teenage-furious/b.mp3',
+    ],
+  });
+  const backwards = next.releases.find((release) => release.permalink === '/backwards/');
+  assertEqual(backwards.tracks[0].stream, 'https://tommasocroce.it/backwards/paper-tide.mp3', 'stream del brano');
+  assertEqual(backwards.stream, 'https://tommasocroce.it/backwards/paper-tide.mp3', 'stream della release');
+
+  const furious = next.releases.find((release) => release.permalink === '/teenage-furious/');
+  assertEqual(furious.tracks[0].stream, null, 'conteggio diverso: resta null');
+  const ambients = next.releases.find((release) => release.permalink === '/ambients/');
+  assertEqual(ambients.stream, null, 'release senza playlist: resta null');
+
+  assertEqual(catalog.releases[1].tracks[0].stream, null, 'il catalogo di partenza non viene mutato');
+  assertEqual(report.map((row) => row.status).join(','), 'manca,ok,conteggio,manca', 'resoconto per release');
 });
 
 // ----------------------------------------------------------------- negozio

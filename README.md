@@ -29,9 +29,10 @@ degli scaffali a distanza e in cono visivo, pannelli con tracklist e durate, gir
 targa dei credits, ronzio ambientale sintetico, mute, memoria degli scaffali gia' letti, fallback testuale se
 WebGL o three.js non arrivano.
 
-Non funziona ancora: la riproduzione audio dei brani. Gli URL degli stream Faircamp non sono indovinabili (gli
-slug non seguono il titolo) e non vengono inventati: `data/catalog.json` li tiene a `null` finche' non si
-rigenera dai sorgenti del sito. Il pulsante "Ascolta" resta spento invece di fingere.
+Da verificare: la riproduzione dei brani. Le playlist `playlist.m3u` che il sito pubblica accanto a ogni
+release elencano i file audio nell'ordine della tracklist, e `npm run streams` le legge per riempire
+`data/catalog.json`. Nessun URL viene dedotto dal titolo: se il numero di file non combacia con il numero di
+brani, quella release resta senza stream e il pulsante "Ascolta" resta spento.
 
 ## Vederlo
 
@@ -53,7 +54,8 @@ La versione Game Boy sta su `/gbc.html`.
 | `npm run test:headless` | partita simulata della versione Game Boy: quattro porte, jukebox, salvataggio |
 | `npm run licences` | valida `assets/manifest.json` e rifiuta licenze non ammesse o file non dichiarati |
 | `npm run check` | tutti e quattro, in fila |
-| `npm run catalog -- <cartella-build>` | rigenera `data/catalog.json` leggendo un build Faircamp |
+| `npm run catalog -- <cartella-build>` | rigenera `data/catalog.json` leggendo un build Faircamp, playlist comprese |
+| `npm run streams` | riempie gli stream leggendo le `playlist.m3u` pubblicate accanto a ogni release: `--dry` per provare, `--dir <build>` per leggerle da un build locale |
 | `npm run serve` | server statico locale sulla porta 8080 |
 
 ## Struttura
@@ -96,8 +98,7 @@ M per il silenzio. Su touch: meta' schermo sinistra per muoversi (pollice oltre 
 destra per guardare, tocco sul prompt per leggere.
 
 Le quattro release attuali sono state lette dalle pagine vere: Voyages (11 brani), Backwards (4), teenage
-furious (5), Ambients (10). Titoli e durate sono reali; gli stream sono `null` perche' il build non e'
-disponibile qui, e non sono stati inventati.
+furious (5), Ambients (10). Titoli e durate sono reali; gli stream restano vuoti finche' `npm run streams` non li legge dalle playlist del sito, e non sono indovinati.
 
 ## Licenze
 
