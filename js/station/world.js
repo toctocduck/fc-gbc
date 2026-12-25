@@ -66,8 +66,8 @@ export function roomRect(room) {
 const mid = (a, b) => (a + b) / 2;
 
 // ------------------------------------------------------------- scelta del negozio
-// Il negozio deve stare piu' o meno al centro e avere almeno una parete lunga
-// abbastanza per quattro espositori.
+// Il negozio e' l'ingresso: prima stanza del percorso, con una parete libera
+// abbastanza per il giradischi e la targa.
 const NORMALS = { n: { x: 0, z: 1 }, s: { x: 0, z: -1 }, w: { x: 1, z: 0 }, e: { x: -1, z: 0 } };
 const OUT_OF = { n: (cell) => ({ x: cell.x, y: cell.y - 1 }), s: (cell) => ({ x: cell.x, y: cell.y + 1 }), w: (cell) => ({ x: cell.x - 1, y: cell.y }), e: (cell) => ({ x: cell.x + 1, y: cell.y }) };
 
