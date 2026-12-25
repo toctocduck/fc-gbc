@@ -2,7 +2,7 @@
   "schema": 1,
   "site": "https://tommasocroce.it",
   "generated": "2026-12-25",
-  "note": "Stream non ancora letti: si riempiono con `npm run streams`, che legge le playlist M3U pubblicate dal sito accanto a ogni release. Gli URL non sono dedotti dal titolo.",
+  "note": "Stream letti dalle playlist M3U pubblicate dal sito con scripts/m3u-streams.mjs.",
   "releases": [
     {
       "title": "Voyages",
@@ -10,63 +10,63 @@
       "year": 2026,
       "permalink": "/voyages/",
       "cover": null,
-      "stream": null,
+      "stream": "https://tommasocroce.it/voyages-nature-design/opus-96/C2CrSqTupSs/01%20Tommaso%20Croce%20-%20Nature%20Design.opus",
       "description": "Album elettronico campionato, registrato dal vivo su Teenage Engineering EP-133 KO II.",
       "tracks": [
         {
           "title": "Nature Design",
           "duration": 318,
-          "stream": null
+          "stream": "https://tommasocroce.it/voyages-nature-design/opus-96/C2CrSqTupSs/01%20Tommaso%20Croce%20-%20Nature%20Design.opus"
         },
         {
           "title": "Blip Blop Blues",
           "duration": 326,
-          "stream": null
+          "stream": "https://tommasocroce.it/voyages-blip-blop-blues/opus-96/1R2MMNopGR0/02%20Tommaso%20Croce%20-%20Blip%20Blop%20Blues.opus"
         },
         {
           "title": "Summertime Forever",
           "duration": 584,
-          "stream": null
+          "stream": "https://tommasocroce.it/voyages-summertime-forever/opus-96/01qCbwcFA4k/03%20Tommaso%20Croce%20-%20Summertime%20Forever.opus"
         },
         {
           "title": "Salami",
           "duration": 417,
-          "stream": null
+          "stream": "https://tommasocroce.it/voyages-salami/opus-96/53GgWvELoGI/04%20Tommaso%20Croce%20-%20Salami.opus"
         },
         {
           "title": "sand potato",
           "duration": 366,
-          "stream": null
+          "stream": "https://tommasocroce.it/voyages-sand-potato/opus-96/-qcCpdP2kE4/05%20Tommaso%20Croce%20-%20sand%20potato.opus"
         },
         {
           "title": "Ragazzetta Beach",
           "duration": 558,
-          "stream": null
+          "stream": "https://tommasocroce.it/voyages-ragazzetta-beach/opus-96/51dl-Zke7i4/06%20Tommaso%20Croce%20-%20Ragazzetta%20Beach.opus"
         },
         {
           "title": "Calculator Stomp",
           "duration": 295,
-          "stream": null
+          "stream": "https://tommasocroce.it/voyages-calculator-stomp/opus-96/_mFCPIcfs5g/07%20Tommaso%20Croce%20-%20Calculator%20Stomp.opus"
         },
         {
           "title": "Generic Sloppy Dub",
           "duration": 316,
-          "stream": null
+          "stream": "https://tommasocroce.it/voyages-generic-sloppy-dub/opus-96/fFNnd0v_Im4/08%20Tommaso%20Croce%20-%20Generic%20Sloppy%20Dub.opus"
         },
         {
           "title": "Sleep Deprivation",
           "duration": 452,
-          "stream": null
+          "stream": "https://tommasocroce.it/voyages-sleep-deprivation/opus-96/IFBHxedt60M/09%20Tommaso%20Croce%20-%20Sleep%20Deprivation.opus"
         },
         {
           "title": "Hybrid",
           "duration": 308,
-          "stream": null
+          "stream": "https://tommasocroce.it/voyages-hybrid/opus-96/mg9u2izs6Ps/10%20Tommaso%20Croce%20-%20Hybrid.opus"
         },
         {
           "title": "Street Fairies",
           "duration": 319,
-          "stream": null
+          "stream": "https://tommasocroce.it/voyages-street-fairies/opus-96/Z_7AuJqiN8Q/11%20Tommaso%20Croce%20-%20Street%20Fairies.opus"
         }
       ]
     },
@@ -76,28 +76,28 @@
       "year": 2026,
       "permalink": "/backwards/",
       "cover": null,
-      "stream": null,
+      "stream": "https://tommasocroce.it/backwards-paper-tide/opus-96/PIRKLUH4-aI/01%20Tommaso%20Croce%20-%20Paper%20Tide.opus",
       "description": "Quattro brani ambient registrati dal vivo su Korg Volca Sample e M-VAVE FM-1 con firmware alternativo.",
       "tracks": [
         {
           "title": "Paper Tide",
           "duration": 284,
-          "stream": null
+          "stream": "https://tommasocroce.it/backwards-paper-tide/opus-96/PIRKLUH4-aI/01%20Tommaso%20Croce%20-%20Paper%20Tide.opus"
         },
         {
           "title": "Sampledelic",
           "duration": 182,
-          "stream": null
+          "stream": "https://tommasocroce.it/backwards-sampledelic/opus-96/BrUTOcKG3II/02%20Tommaso%20Croce%20-%20Sampledelic.opus"
         },
         {
           "title": "Dissonant Memories",
           "duration": 607,
-          "stream": null
+          "stream": "https://tommasocroce.it/backwards-dissonant-memories/opus-96/cjjSfJH55bg/03%20Tommaso%20Croce%20-%20Dissonant%20Memories.opus"
         },
         {
           "title": "Empty Theater",
           "duration": 855,
-          "stream": null
+          "stream": "https://tommasocroce.it/backwards-empty-theater/opus-96/yNGe-zW9rU8/04%20Tommaso%20Croce%20-%20Empty%20Theater.opus"
         }
       ]
     },
@@ -107,33 +107,33 @@
       "year": null,
       "permalink": "/teenage-furious/",
       "cover": null,
-      "stream": null,
+      "stream": "https://tommasocroce.it/teenage-furious-i-need-to-declutter/opus-96/NbkChDODUr8/01%20Jangwa%20-%20i%20need%20to%20declutter.opus",
       "description": "Jam improvvisate sul campionatore EP-133: techno, house e hip-hop lo-fi.",
       "tracks": [
         {
           "title": "i need to declutter",
           "duration": 105,
-          "stream": null
+          "stream": "https://tommasocroce.it/teenage-furious-i-need-to-declutter/opus-96/NbkChDODUr8/01%20Jangwa%20-%20i%20need%20to%20declutter.opus"
         },
         {
           "title": "rush-hour pigeon",
           "duration": 189,
-          "stream": null
+          "stream": "https://tommasocroce.it/teenage-furious-rush-hour-pigeon/opus-96/GYnjooA1djk/02%20Jangwa%20-%20rush-hour%20pigeon.opus"
         },
         {
           "title": "slop is the norm",
           "duration": 316,
-          "stream": null
+          "stream": "https://tommasocroce.it/teenage-furious-slop-is-the-norm/opus-96/bkNV9SlQ7M4/03%20Jangwa%20-%20slop%20is%20the%20norm.opus"
         },
         {
           "title": "stock beat",
           "duration": 148,
-          "stream": null
+          "stream": "https://tommasocroce.it/teenage-furious-stock-beat/opus-96/49p8vuiWtVw/04%20Jangwa%20-%20stock%20beat.opus"
         },
         {
           "title": "the infinite flu",
           "duration": 254,
-          "stream": null
+          "stream": "https://tommasocroce.it/teenage-furious-the-infinite-flu/opus-96/nAPY2FA3s0I/05%20Jangwa%20-%20the%20infinite%20flu.opus"
         }
       ]
     },
@@ -143,58 +143,58 @@
       "year": null,
       "permalink": "/ambients/",
       "cover": null,
-      "stream": null,
+      "stream": "https://tommasocroce.it/ambients-krasis/opus-96/B4UrpQf5O_A/01%20Jangwa%20-%20Krasis.opus",
       "description": "Collezione strumentale ispirata alla kosmische musik con elementi elettronici.",
       "tracks": [
         {
           "title": "Krasis",
           "duration": 131,
-          "stream": null
+          "stream": "https://tommasocroce.it/ambients-krasis/opus-96/B4UrpQf5O_A/01%20Jangwa%20-%20Krasis.opus"
         },
         {
           "title": "Frumento",
           "duration": 107,
-          "stream": null
+          "stream": "https://tommasocroce.it/ambients-frumento/opus-96/dhiqOG9WOJI/02%20Jangwa%20-%20Frumento.opus"
         },
         {
           "title": "Termination Land",
           "duration": 168,
-          "stream": null
+          "stream": "https://tommasocroce.it/ambients-termination-land/opus-96/nEzaWlk1RuQ/03%20Jangwa%20-%20Termination%20Land.opus"
         },
         {
           "title": "Distressed",
           "duration": 316,
-          "stream": null
+          "stream": "https://tommasocroce.it/ambients-distressed/opus-96/CD0v4FQu590/04%20Jangwa%20-%20Distressed.opus"
         },
         {
           "title": "Cosmic Breath",
           "duration": 367,
-          "stream": null
+          "stream": "https://tommasocroce.it/ambients-cosmic-breath/opus-96/gf5IWK-Suv8/05%20Jangwa%20-%20Cosmic%20Breath.opus"
         },
         {
           "title": "Snail Summer",
           "duration": 284,
-          "stream": null
+          "stream": "https://tommasocroce.it/ambients-snail-summer/opus-96/N90KFK9H618/06%20Jangwa%20-%20Snail%20Summer.opus"
         },
         {
           "title": "Stalagmites",
           "duration": 346,
-          "stream": null
+          "stream": "https://tommasocroce.it/ambients-stalagmites/opus-96/6pL-RJFq7kQ/07%20Jangwa%20-%20Stalagmites.opus"
         },
         {
           "title": "Inner City",
           "duration": 436,
-          "stream": null
+          "stream": "https://tommasocroce.it/ambients-inner-city/opus-96/OTqVxdD4b1g/08%20Jangwa%20-%20Inner%20City.opus"
         },
         {
           "title": "Murder On A Solitary Beach",
           "duration": 620,
-          "stream": null
+          "stream": "https://tommasocroce.it/ambients-murder-on-a-solitary-beach/opus-96/GM1cHGjUim4/09%20Jangwa%20-%20Murder%20On%20A%20Solitary%20Beach.opus"
         },
         {
           "title": "November Sky",
           "duration": 315,
-          "stream": null
+          "stream": "https://tommasocroce.it/ambients-november-sky/opus-96/ogbgtyBPq2g/10%20Jangwa%20-%20November%20Sky.opus"
         }
       ]
     }
