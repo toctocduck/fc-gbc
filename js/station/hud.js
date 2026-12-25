@@ -1,8 +1,9 @@
-// Livello HTML della stazione. Il canvas mostra il posto, il DOM mostra i testi:
+// Livello HTML del negozio. Il canvas mostra il posto, il DOM mostra i testi:
 // tracklist, durate, link, credits. Chi non ha WebGL o usa uno screen reader
 // deve poter leggere lo stesso catalogo, quindi qui c'e' tutto e non un riassunto.
 // Le funzioni prendono il document come parametro: i test usano un DOM finto.
 import { formatTime, formatTotal, releaseTotal, releasePageUrl, jukeboxQueue } from '../catalog.js';
+import { SHOP } from './config.js';
 
 function makeEl(doc) {
   return (tag, className, text) => {
@@ -107,7 +108,7 @@ export function createHud(options = {}) {
     const list = el('ul', 'radio-list');
     if (!queue.length) {
       const row = el('li', 'radio-row disabled');
-      row.append(el('span', 'radio-title', 'niente da mettere in onda'));
+      row.append(el('span', 'radio-title', 'niente da mettere sul piatto'));
       list.append(row);
       return list;
     }
@@ -137,9 +138,10 @@ export function createHud(options = {}) {
   function plaqueBody() {
     const body = el('div', 'plaque');
     body.append(
-      el('p', null, 'Stazione di ascolto costruita su misura per il catalogo di Tommaso Croce. Geometria, texture e suono sono generati nel browser: nessuna immagine di terzi, nessun motore preconfezionato.'),
-      el('p', null, 'Motore: three.js (MIT). Codice del gioco e disegni procedurali: MIT. I brani restano di chi li ha scritti, pubblicati con Faircamp (GPL-3.0) usato solo in fase di build, mai ridistribuito qui.'),
-      el('p', null, 'Nessun tracciamento, nessun cookie, nessuna telemetria. Il gioco legge un catalogo JSON statico.'),
+      el('p', null, `${SHOP.name}. ${SHOP.tagline}: un negozio di dischi che esiste solo qui dentro, con gli scaffali pieni del catalogo di Tommaso Croce.`),
+      el('p', null, 'Geometria, copertine, insegne e suono sono generati nel browser: nessuna immagine di terzi, nessun motore preconfezionato, nessun file da scaricare oltre al gioco stesso.'),
+      el('p', null, 'Motore: three.js (MIT). Codice e disegni procedurali: MIT. I brani restano di chi li ha scritti, pubblicati con Faircamp (GPL-3.0) usato solo in fase di build, mai ridistribuito qui.'),
+      el('p', null, 'Nessun tracciamento, nessun cookie, nessuna telemetria. Il negozio legge un catalogo JSON statico.'),
     );
     return body;
   }
@@ -197,11 +199,11 @@ export function createHud(options = {}) {
       terminal,
       release,
       kicker: terminal.label,
-      title: release ? release.title : 'TERMINALE VUOTO',
+      title: release ? release.title : 'SCAFFALE VUOTO',
       meta: release
         ? `${release.year || '----'} / ${release.tracks.length} brani / ${formatTotal(releaseTotal(release))}`
-        : 'questo modulo non ha una release assegnata',
-      body: release ? releaseBody(release) : el('p', 'release-note', 'Il catalogo non e ancora arrivato. Il resto della stazione funziona.'),
+        : 'questo scaffale non ha una release assegnata',
+      body: release ? releaseBody(release) : el('p', 'release-note', 'Il catalogo non e ancora arrivato. Il resto del negozio funziona.'),
       actions,
     });
   }
@@ -211,8 +213,8 @@ export function createHud(options = {}) {
       kind: 'radio',
       terminal,
       kicker: terminal.label,
-      title: 'RADIO DI BORDO',
-      meta: 'un brano per release, in ordine di catalogo',
+      title: 'GIRADISCHI',
+      meta: 'un brano per release, in ordine di catalogo. Il piatto gira anche quando non suona niente.',
       body: radioList(catalog),
       actions: [button('CHIUDI', 'ghost', close)],
     });
@@ -223,8 +225,8 @@ export function createHud(options = {}) {
       kind: 'plaque',
       terminal,
       kicker: terminal.label,
-      title: 'CHI HA FATTO COSA',
-      meta: 'licenze, autori, contatti',
+      title: 'LA BOTTEGA',
+      meta: 'chi ha fatto cosa, licenze, contatti',
       body: plaqueBody(),
       actions: [link('CREDITS COMPLETI', 'credits.html'), button('CHIUDI', 'ghost', close)],
     });
@@ -237,7 +239,7 @@ export function createHud(options = {}) {
     return releasePanel(terminal, context.release, context.catalog);
   }
 
-  // Fallback senza WebGL: niente scena, ma il catalogo resta leggibile e linkato.
+  // Fallback senza WebGL: niente negozio, ma il catalogo resta leggibile e linkato.
   function fallback(catalog, reason) {
     show(nodes['station-fallback'], true);
     const body = nodes['station-fallback-body'];
@@ -251,7 +253,7 @@ export function createHud(options = {}) {
       list.append(row);
     });
     body.replaceChildren(
-      el('p', null, reason || 'Questo browser non riesce a disegnare la stazione in 3D.'),
+      el('p', null, reason || 'Questo browser non riesce a disegnare il negozio in 3D.'),
       list,
     );
   }
