@@ -1,7 +1,7 @@
 // Avvio del negozio. Il gioco non e' un contenuto dentro una pagina: la
 // pagina e' il gioco, e tutto il testo leggibile passa dal DOM (hud.js).
 import { KEYS, RUN, TURN, OPENING_TRACK } from './config.js';
-import { SPAWN, TERMINALS, validateStation, roomAt } from './world.js';
+import { SPAWN, TERMINALS, WINGS, validateStation, roomAt } from './world.js';
 import { createViewer, stepViewer, focusTerminal } from './sim.js';
 import { createHud } from './hud.js';
 import { createStationAudio } from './audio.js';
@@ -177,7 +177,7 @@ function interact() {
   audio.blip(720);
   markSeen(focus.id);
   const release = focus.kind === 'release' ? releaseForDoor(catalog, focus.slot + 1) : null;
-  hud.openTerminal(focus, { catalog, release });
+  hud.openTerminal(focus, { catalog, release, wings: WINGS });
   try {
     document.exitPointerLock?.();
   } catch (error) {
@@ -189,8 +189,15 @@ function updateRoom() {
   const room = roomAt(viewer.x, viewer.z);
   const label = room ? room.label : '';
   if (label === lastRoomLabel) return;
+  const previous = lastRoomLabel;
   lastRoomLabel = label;
   hud.setRoom(label);
+  // Arrivare in una sala d'ascolto e' il momento per cui si cammina: si dice
+  // quale release c'e' sul leggio, senza aprire niente.
+  if (room && room.role === 'ascolto' && previous !== null) {
+    const release = releaseForDoor(catalog, room.releaseSlot + 1);
+    hud.toast(release ? `SALA / ${release.title.toUpperCase()}` : 'SALA D ASCOLTO');
+  }
 }
 
 function updatePrompt() {
@@ -339,7 +346,12 @@ async function boot() {
 
   startOpeningTrack();
 
-  const bySlot = [0, 1, 2, 3].map((slot) => catalog.releases[slot] || null);
+  // Una release per sala d'ascolto: il percorso e' la discografia in ordine.
+  const bySlot = catalog.releases.map((release) => release);
+  if (catalog.releases.length !== WINGS) {
+    console.warn(`catalogo con ${catalog.releases.length} release, percorso con ${WINGS} ali: rifai la build del catalogo`);
+    hud.toast(`CATALOGO ${catalog.releases.length} / PERCORSO ${WINGS}`);
+  }
 
   if (!canvas) {
     showFallback('Manca il canvas nella pagina: la scena non ha dove disegnare.');

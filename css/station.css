@@ -236,6 +236,18 @@ body[data-started="1"] .start-hint { display: none; }
 .panel-body { margin: 0 0 1.2rem; }
 .release-note { margin: 0.9rem 0 0; color: var(--dim); font-size: 0.86rem; }
 
+/* La porta chiusa in fondo al percorso: un pannello che spiega perche' finisce li'. */
+.sealed-body p { margin: 0 0 0.8rem; font-size: 0.9rem; }
+.sealed-list { list-style: none; margin: 0 0 0.8rem; padding: 0; }
+.sealed-list li {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid rgba(58, 43, 72, 0.6);
+  font-size: 0.9rem;
+}
+.sealed-list a { color: var(--screen); text-decoration: none; }
+.sealed-list a:hover { text-decoration: underline; }
+.sealed-tail { color: var(--dim); font-size: 0.8rem; letter-spacing: 0.06em; }
+
 .tracklist {
   list-style: none;
   margin: 0;

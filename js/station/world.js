@@ -1,13 +1,19 @@
 // Il mondo come dato: pianta delle stanze, celle aperte, muri, porte, terminali
 // d'ascolto, arredi e luci. Nessuna dipendenza dal rendering, cosi' i test
 // possono percorrerlo davvero senza browser.
-import { CELL, LAYOUT_SEED, SHOP, WALL_H } from './config.js';
+import { CELL, GRID, LAYOUT_SEED, SHOP, WALL_H } from './config.js';
 import { LIMINAL_THEMES, THEME_BY_ID } from './themes.js';
-import { generateLayout, mulberry32 } from './layout.js';
+import { generateRoute, mulberry32 } from './layout.js';
+import { RELEASE_COUNT } from './wings.js';
 
 export const WALL_HEIGHT = WALL_H;
 
-export const LAYOUT = generateLayout({ seed: LAYOUT_SEED });
+// Quante ali ha il percorso: una sala d'ascolto per release del catalogo.
+export const WINGS = RELEASE_COUNT;
+
+// La pianta dipende dal catalogo, non da un numero scritto a mano: quando la
+// discografia cresce, il percorso si allunga di un'ala.
+export const LAYOUT = generateRoute({ seed: LAYOUT_SEED, grid: GRID, wings: WINGS });
 const { grid } = LAYOUT;
 
 // ------------------------------------------------------------------ griglia
@@ -86,46 +92,31 @@ function sideSpots(room) {
   return spots;
 }
 
-function chooseShop() {
-  const center = (grid - 1) / 2;
-  const ranked = [...LAYOUT.rooms]
-    .map((room) => {
-      const spots = sideSpots(room);
-      const bestSide = Object.values(spots).sort((a, b) => b.length - a.length)[0] || [];
-      const cx = mid(room.cells.x0, room.cells.x1);
-      const cy = mid(room.cells.y0, room.cells.y1);
-      const score = Math.abs(cx - center) + Math.abs(cy - center)
-        + Math.max(0, room.width - 7) * 1.1
-        + Math.max(0, room.height - 7) * 1.1
-        + Math.max(0, 6 - room.width) * 0.6
-        + Math.max(0, 6 - room.height) * 0.6;
-      return { room, spots, bestSide, score };
-    })
-    .filter((item) => item.bestSide.length >= 4 && item.room.width >= 4 && item.room.height >= 4)
-    .sort((a, b) => a.score - b.score);
-  if (!ranked.length) throw new Error('nessuna stanza abbastanza grande per il negozio');
-  return ranked[0];
+// Il negozio e' la prima stanza del percorso: si entra da li' e si cammina
+// sempre in avanti. Deve avere pareti libere per il giradischi e la targa.
+function pickShop() {
+  const room = LAYOUT.rooms[0];
+  const spots = sideSpots(room);
+  const free = Object.values(spots).reduce((sum, list) => sum + list.length, 0);
+  if (free < 2) throw new Error('la prima stanza non ha pareti libere per il negozio');
+  return { room, spots };
 }
 
-const shopChoice = chooseShop();
+const shopChoice = pickShop();
 
-// Temi: il negozio, poi le stanze in ordine di distanza dal negozio, pescando
-// da un sacchetto mescolato. Nessuna stanza ripete il tema della precedente.
+// Temi: il negozio all'ingresso, una sala d'ascolto per ogni release, e in
+// mezzo le stanze liminali pescate da un sacchetto mescolato. Nessuna stanza
+// ripete il tema della precedente: attraversare il percorso deve sembrare di
+// cambiare edificio, non di girare in tondo.
 function assignThemes() {
   const rng = mulberry32(LAYOUT_SEED ^ 0x9e3779b9);
-  const shopRoom = shopChoice.room;
-  const shopCenter = { x: mid(shopRoom.cells.x0, shopRoom.cells.x1), y: mid(shopRoom.cells.y0, shopRoom.cells.y1) };
-  const rest = LAYOUT.rooms
-    .filter((room) => room.id !== shopRoom.id)
-    .map((room) => ({
-      room,
-      distance: Math.abs(mid(room.cells.x0, room.cells.x1) - shopCenter.x)
-        + Math.abs(mid(room.cells.y0, room.cells.y1) - shopCenter.y),
-    }))
-    .sort((a, b) => a.distance - b.distance);
+  const themes = new Map([[LAYOUT.rooms[0].id, THEME_BY_ID.shop]]);
+
+  const listening = new Set(LAYOUT.releaseRooms.map((entry) => LAYOUT.rooms[entry.index].id));
+  listening.forEach((id) => themes.set(id, THEME_BY_ID.ascolto));
 
   let bag = [];
-  let last = null;
+  let last = THEME_BY_ID.shop.id;
   const draw = () => {
     if (!bag.length) {
       bag = [...LIMINAL_THEMES];
@@ -139,21 +130,39 @@ function assignThemes() {
     return last;
   };
 
-  const themes = new Map([[shopRoom.id, THEME_BY_ID.shop]]);
-  rest.forEach((item) => themes.set(item.room.id, draw()));
+  // L'ordine di cammino decide la sequenza dei temi, non l'indice della stanza:
+  // cosi' il cambio di ambiente segue chi cammina.
+  LAYOUT.order.forEach((index) => {
+    const room = LAYOUT.rooms[index];
+    if (themes.has(room.id)) {
+      last = themes.get(room.id).id;
+      return;
+    }
+    themes.set(room.id, draw());
+  });
   return themes;
 }
 
 const THEMES_BY_ROOM = assignThemes();
 
+// L'ordine di cammino di ogni stanza: 0 e' l'ingresso. Non coincide con
+// l'indice, perche' le fasce dispari si percorrono al contrario.
+const ORDER_OF = new Map(LAYOUT.order.map((index, position) => [index, position]));
+const SLOT_OF = new Map(LAYOUT.releaseRooms.map((entry) => [entry.index, entry.slot]));
+
 export const ROOMS = LAYOUT.rooms.map((room) => {
   const theme = THEMES_BY_ROOM.get(room.id);
   const rect = roomRect(room);
+  const slot = SLOT_OF.has(room.index) ? SLOT_OF.get(room.index) : null;
   return {
     ...room,
     theme,
-    label: theme.id === 'shop' ? SHOP.name : theme.label,
-    kind: theme.id === 'shop' ? 'shop' : (Math.max(room.width, room.height) >= room.width * 2.6 ? 'corridoio' : 'stanza'),
+    label: theme.id === 'shop' ? SHOP.name : (LAYOUT.sealed.room === room.index ? `${theme.label} / PROSSIMA USCITA` : theme.label),
+    kind: theme.id === 'shop' ? 'shop' : (slot !== null ? 'ascolto' : 'stanza'),
+    role: theme.id === 'shop' ? 'shop' : (slot !== null ? 'ascolto' : 'passaggio'),
+    releaseSlot: slot,
+    walk: ORDER_OF.get(room.index) ?? 0,
+    sealed: LAYOUT.sealed.room === room.index,
     height: Math.min(theme.height, WALL_H - 0.2),
     rect,
     center: { x: mid(rect.x0, rect.x1), z: mid(rect.z0, rect.z1) },
@@ -186,68 +195,80 @@ export const WALL_CELLS = (() => {
 })();
 
 // ------------------------------------------------------------------ terminali
-function buildTerminals(room, spots) {
-  const order = ['n', 'e', 's', 'w'];
-  const bins = order
-    .map((side) => ({ side, list: spots[side] }))
-    .sort((a, b) => b.list.length - a.list.length)[0];
-
-  const pickEven = (list, count) => {
-    if (list.length <= count) return list;
-    const step = (list.length - 1) / (count - 1);
-    return Array.from({ length: count }, (_, index) => list[Math.round(index * step)]);
+// Un terminale e' un leggio davanti a una parete: il muro ha la copertina, il
+// leggio lo schermo. Si legge da vicino, guardandolo.
+function terminalFor(spot, room, kind, label, extra = {}) {
+  const edge = cellEdge(spot.cx, spot.cy, spot.side);
+  const stand = cellCenter(spot.cx, spot.cy);
+  return {
+    id: extra.id || kind,
+    kind,
+    slot: extra.slot ?? null,
+    room: room.id,
+    cell: spot.out,
+    side: spot.side,
+    n: spot.n,
+    x: edge.x,
+    z: edge.z,
+    standX: stand.x,
+    standZ: stand.z,
+    stand: { cx: spot.cx, cy: spot.cy },
+    look: { x: -spot.n.x, z: -spot.n.z },
+    label,
   };
-
-  const used = new Set();
-  const take = (spot) => {
-    used.add(`${spot.cx},${spot.cy}`);
-    return spot;
-  };
-
-  const binSpots = pickEven(bins.list, 4).map(take);
-  const freeFor = (sides) => {
-    for (const side of sides) {
-      for (const spot of spots[side]) {
-        if (used.has(`${spot.cx},${spot.cy}`)) continue;
-        return spot;
-      }
-    }
-    return null;
-  };
-
-  const turntable = freeFor(['w', 'e', 's', 'n']);
-  if (turntable) take(turntable);
-  const plaque = freeFor(['s', 'e', 'w', 'n']);
-  if (plaque) take(plaque);
-
-  const make = (spot, index, kind, label) => {
-    const edge = cellEdge(spot.cx, spot.cy, spot.side);
-    const stand = cellCenter(spot.cx, spot.cy);
-    return {
-      id: kind === 'release' ? `espositore-${index + 1}` : kind,
-      kind,
-      slot: kind === 'release' ? index : null,
-      room: room.id,
-      cell: spot.out,
-      side: spot.side,
-      n: spot.n,
-      x: edge.x,
-      z: edge.z,
-      standX: stand.x,
-      standZ: stand.z,
-      stand: { cx: spot.cx, cy: spot.cy },
-      look: { x: -spot.n.x, z: -spot.n.z },
-      label,
-    };
-  };
-
-  const terminals = binSpots.map((spot, index) => make(spot, index, 'release', `ESPOSITORE ${index + 1}`));
-  if (turntable) terminals.push(make(turntable, 0, 'radio', 'GIRADISCHI'));
-  if (plaque) terminals.push(make(plaque, 0, 'credits', 'TARGA'));
-  return terminals;
 }
 
-export const TERMINALS = buildTerminals(shopChoice.room, shopChoice.spots);
+// Il lato piu' lungo della stanza, con le celle prese a intervalli regolari.
+function bestSpots(spots, count) {
+  const side = Object.values(spots).sort((a, b) => b.length - a.length)[0] || [];
+  if (side.length < count) return null;
+  if (count === 1) return [side[Math.floor(side.length / 2)]];
+  const step = (side.length - 1) / (count - 1);
+  return Array.from({ length: count }, (_, index) => side[Math.round(index * step)]);
+}
+
+// Nel negozio restano il giradischi e la targa: le release ora hanno una stanza
+// ciascuna, in fondo al percorso.
+const shopSpots = bestSpots(shopChoice.spots, 2) || [];
+
+export const RELEASE_TERMINALS = LAYOUT.releaseRooms.map((entry) => {
+  const room = LAYOUT.rooms[entry.index];
+  const spots = bestSpots(sideSpots(room), 1);
+  if (!spots) throw new Error(`la sala d'ascolto ${room.id} non ha una parete libera`);
+  return terminalFor(spots[0], room, 'release', `ESPOSITORE ${entry.slot + 1}`, {
+    id: `espositore-${entry.slot + 1}`,
+    slot: entry.slot,
+  });
+});
+
+// -------------------------------------------------------------- porta chiusa
+// Il fondo del percorso. Oggi e' un muro con una porta murata e una targa: dice
+// che il negozio non finisce qui, finisce dove finisce la discografia. Quando
+// arriva una release nuova, la pianta si rigenera con un'ala in piu' e questa
+// porta diventa il passaggio per la stanza successiva.
+function buildSealed() {
+  const room = LAYOUT.rooms[LAYOUT.sealed.room];
+  const spots = [...(sideSpots(room)[LAYOUT.sealed.side] || [])].sort((a, b) => a.cy - b.cy || a.cx - b.cx);
+  if (!spots.length) return null;
+  const middle = Math.floor(spots.length / 2);
+  const terminalSpot = spots[middle];
+  const doorSpot = spots[middle - 1] || spots[middle + 1] || null;
+  const signSpot = spots[middle + 1] || spots[middle - 1] || null;
+  const terminal = terminalFor(terminalSpot, room, 'sealed', 'PROSSIMA USCITA', { id: 'porta-chiusa' });
+  return { room, side: LAYOUT.sealed.side, cell: { x: LAYOUT.sealed.x, y: LAYOUT.sealed.y }, terminal, doorSpot, signSpot };
+}
+
+const sealedInfo = buildSealed();
+export const SEALED = sealedInfo
+  ? { room: sealedInfo.room.id, side: sealedInfo.side, cell: sealedInfo.cell, terminal: sealedInfo.terminal }
+  : null;
+
+export const TERMINALS = [
+  ...(shopSpots[0] ? [terminalFor(shopSpots[0], shopChoice.room, 'radio', 'GIRADISCHI')] : []),
+  ...(shopSpots[1] ? [terminalFor(shopSpots[1], shopChoice.room, 'credits', 'TARGA')] : []),
+  ...RELEASE_TERMINALS,
+  ...(sealedInfo ? [sealedInfo.terminal] : []),
+];
 
 const shopRoom = ROOM_BY_ID.get(shopChoice.room.id);
 
@@ -377,7 +398,56 @@ function buildProps(room) {
   return props;
 }
 
-export const PROPS = ROOMS.flatMap((room) => buildProps(room));
+const BASE_PROPS = ROOMS.flatMap((room) => buildProps(room));
+
+// La porta chiusa: un battente murato e una targa, sulla parete di fondo
+// dell'ultima stanza. Sono arredi come gli altri, quindi si disegnano con lo
+// stesso codice: se un giorno diventa un passaggio, sparisce e restano le stanze.
+function sealedProps() {
+  if (!sealedInfo) return [];
+  const room = ROOM_BY_ID.get(sealedInfo.room.id);
+  const rect = room.rect;
+  const west = sealedInfo.side === 'w';
+  const x = west ? rect.x0 + 0.06 : rect.x1 - 0.06;
+  const yaw = west ? Math.PI / 2 : -Math.PI / 2;
+  const at = (spot) => cellEdge(spot.cx, spot.cy, spot.side).z;
+  const props = [];
+  if (sealedInfo.doorSpot) {
+    props.push({
+      room: room.id,
+      kind: 'door',
+      x,
+      z: at(sealedInfo.doorSpot),
+      yaw,
+      side: sealedInfo.side,
+      width: 1.0,
+      depth: 0.08,
+      height: 2.1,
+      y: 1.05,
+      color: 0x3a2a3a,
+      text: null,
+    });
+  }
+  if (sealedInfo.signSpot) {
+    props.push({
+      room: room.id,
+      kind: 'sign',
+      x,
+      z: at(sealedInfo.signSpot),
+      yaw,
+      side: sealedInfo.side,
+      width: 2.6,
+      depth: 0.06,
+      height: 0.55,
+      y: 2.55,
+      color: 0xff4fa3,
+      text: 'PROSSIMA USCITA',
+    });
+  }
+  return props;
+}
+
+export const PROPS = [...BASE_PROPS, ...sealedProps()];
 
 // ----------------------------------------------------------------------- luci
 export const LIGHTS = ROOMS.flatMap((room) => {
@@ -434,8 +504,24 @@ export function validateStation() {
     const dist = Math.hypot(terminal.x - terminal.standX, terminal.z - terminal.standZ);
     if (dist > 2.2) problems.push(`${terminal.id}: troppo lontano (${dist.toFixed(2)} m)`);
   });
-  if (TERMINALS.filter((terminal) => terminal.kind === 'release').length !== 4) {
-    problems.push('servono quattro espositori');
+  // Un espositore per release, e uno solo, nella sua sala d'ascolto.
+  const releases = TERMINALS.filter((terminal) => terminal.kind === 'release');
+  if (releases.length !== WINGS) problems.push(`espositori ${releases.length}, attesi ${WINGS}`);
+  RELEASE_TERMINALS.forEach((terminal) => {
+    const room = ROOM_BY_ID.get(terminal.room);
+    if (!room || room.role !== 'ascolto') problems.push(`${terminal.id}: non sta in una sala d'ascolto`);
+    if (room && room.releaseSlot !== terminal.slot) problems.push(`${terminal.id}: slot ${terminal.slot} in una stanza di slot ${room.releaseSlot}`);
+  });
+  const slots = new Set(releases.map((terminal) => terminal.slot));
+  if (slots.size !== releases.length) problems.push('due espositori sullo stesso slot');
+
+  // La porta chiusa: un muro, non un passaggio, e un terminale davanti.
+  if (!SEALED) {
+    problems.push('manca la porta chiusa in fondo al percorso');
+  } else {
+    if (isOpenCell(SEALED.cell.x, SEALED.cell.y)) problems.push('la porta chiusa e aperta');
+    const last = ROOMS.reduce((best, room) => (room.walk > best.walk ? room : best), ROOMS[0]);
+    if (SEALED.room !== last.id) problems.push(`la porta chiusa non e nell ultima stanza (${SEALED.room} / ${last.id})`);
   }
 
   // Arredi: dentro la stanza e non addosso a chi legge.
@@ -492,11 +578,28 @@ export function validateStation() {
   return problems;
 }
 
+// Quanta strada c'e' fra l'ingresso e la porta chiusa, misurata sulle stanze
+// nell'ordine in cui si attraversano. Serve a capire quanto e' lungo il percorso
+// senza farlo a piedi.
+function metreWalk() {
+  let total = 0;
+  let previous = null;
+  ROOMS.forEach((room) => {
+    if (previous) total += Math.hypot(room.center.x - previous.center.x, room.center.z - previous.center.z);
+    previous = room;
+  });
+  return Math.round(total);
+}
+
 export const STATS = {
   rooms: ROOMS.length,
   doors: DOORS.length,
   walls: WALL_CELLS.length,
   props: PROPS.length,
   lights: LIGHTS.length,
+  wings: WINGS,
+  bands: LAYOUT.bands.length,
+  metres: metreWalk(),
+  sealed: SEALED ? `${SEALED.cell.x},${SEALED.cell.y}` : null,
   themes: new Set(ROOMS.map((room) => room.theme.id)).size,
 };

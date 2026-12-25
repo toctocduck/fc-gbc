@@ -142,11 +142,51 @@ export function createHud(options = {}) {
     return list;
   }
 
+  // La porta chiusa in fondo al percorso: non si apre, si legge. Dice a che
+  // punto sta la discografia e cosa succede quando cresce.
+  function sealedPanel(terminal, context = {}) {
+    const catalog = context.catalog || { releases: [] };
+    const wings = context.wings || 0;
+    const planned = catalog.releases.slice(0, wings);
+    const pending = catalog.releases.slice(wings);
+    const body = el('div', 'sealed-body');
+
+    body.append(el('p', null, `Il percorso finisce qui perche' qui finisce la discografia: ${planned.length} ${planned.length === 1 ? 'release' : 'release'}, ${planned.length} ${planned.length === 1 ? 'sala d ascolto' : 'sale d ascolto'}, e una porta che non si apre.`));
+    body.append(el('p', null, 'Quando esce una release nuova il negozio si allunga da solo: la pianta si rigenera dal catalogo, questa parete diventa un passaggio e dietro c e la stanza successiva, con il suo leggio e la sua tracklist. Le stanze non si disegnano a mano, si contano.'));
+    if (pending.length) {
+      const list = el('ul', 'sealed-list');
+      pending.forEach((release) => {
+        const row = el('li');
+        const anchor = el('a', null, `${release.title} (${release.year || '----'})`);
+        anchor.href = releasePageUrl(catalog, release.permalink);
+        anchor.target = '_blank';
+        anchor.rel = 'noopener';
+        row.append(anchor);
+        list.append(row);
+      });
+      body.append(el('p', null, 'Gia nel catalogo, non ancora nella pianta: basta rifare la build del catalogo e il percorso si allunga.'));
+      body.append(list);
+    }
+    if (planned.length) {
+      body.append(el('p', 'sealed-tail', `Ultima sala: ${planned[planned.length - 1].title}.`));
+    }
+
+    return open({
+      kind: 'sealed',
+      terminal,
+      kicker: terminal.label,
+      title: 'PROSSIMA USCITA',
+      meta: `${catalog.releases.length} release nel catalogo / ${wings} ali nel percorso`,
+      body,
+      actions: [link('IL SITO', catalog.site || 'https://tommasocroce.it'), button('CHIUDI', 'ghost', close)],
+    });
+  }
+
   function plaqueBody() {
     const body = el('div', 'plaque');
     body.append(
       el('p', null, `${SHOP.name}. ${SHOP.tagline}: un negozio di dischi che esiste solo qui dentro, con gli scaffali pieni del catalogo di Tommaso Croce.`),
-      el('p', null, 'Dietro il banco il negozio non finisce: la pianta si apre in stanze generate da una radice fissa (sempre la stessa pianta), una piscina coperta, un corridoio d albergo, un parcheggio vuoto, una sala partenze. Nessuna porta porta fuori.'),
+      el('p', null, 'Il negozio e l ingresso di un percorso: una sala d ascolto per ogni release, e in mezzo stanze generate da una radice fissa, una piscina coperta, un corridoio d albergo, un parcheggio vuoto, una sala partenze. Si arriva alla release successiva camminando. In fondo c e una porta chiusa: e il posto della prossima uscita.'),
       el('p', null, 'Geometria, copertine, insegne e suono sono generati nel browser: nessuna immagine di terzi, nessun motore preconfezionato, nessun file da scaricare oltre al gioco stesso.'),
       el('p', null, 'Motore: three.js (MIT). Codice e disegni procedurali: MIT. I brani restano di chi li ha scritti, pubblicati con Faircamp (GPL-3.0) usato solo in fase di build, mai ridistribuito qui.'),
       el('p', null, 'Nessun tracciamento, nessun cookie, nessuna telemetria. Il negozio legge un catalogo JSON statico.'),
@@ -243,6 +283,7 @@ export function createHud(options = {}) {
   function openTerminal(terminal, context = {}) {
     if (!terminal) return null;
     if (terminal.kind === 'radio') return radioPanel(terminal, context.catalog);
+    if (terminal.kind === 'sealed') return sealedPanel(terminal, context);
     if (terminal.kind === 'credits' || terminal.kind === 'plaque') return plaquePanel(terminal);
     return releasePanel(terminal, context.release, context.catalog);
   }
@@ -280,6 +321,7 @@ export function createHud(options = {}) {
     releasePanel,
     radioPanel,
     plaquePanel,
+    sealedPanel,
     fallback,
     close,
     isOpen: () => Boolean(state.open),

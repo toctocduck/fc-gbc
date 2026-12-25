@@ -731,11 +731,15 @@ export function createScene(canvas, options = {}) {
   const turntables = [];
   const consoles = TERMINALS.map((terminal) => {
     const release = terminal.kind === 'release' ? content.bySlot[terminal.slot] : null;
-    const accent = terminal.kind === 'release' ? slotColors[terminal.slot] : COLORS.lamp;
+    const accent = terminal.kind === 'release'
+      ? slotColors[terminal.slot % slotColors.length]
+      : (terminal.kind === 'sealed' ? COLORS.neon : COLORS.lamp);
     const title = terminal.kind === 'release' ? (release?.title || 'VUOTO') : terminal.label;
     const sub = terminal.kind === 'release'
       ? (release ? `${release.tracks.length} brani` : 'nessuna release')
-      : (terminal.kind === 'radio' ? 'premi per ascoltare' : 'autori e licenze');
+      : (terminal.kind === 'radio'
+        ? 'premi per ascoltare'
+        : (terminal.kind === 'sealed' ? 'porta chiusa' : 'autori e licenze'));
 
     const group = new THREE.Group();
     group.position.set(terminal.x + terminal.n.x * 0.16, 0, terminal.z + terminal.n.z * 0.16);
