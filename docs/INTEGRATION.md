@@ -60,6 +60,25 @@ summary) and `npm run check` stops on a syntax error.
 The parser is covered by tests on the real playlist: duplicate streams, missing covers and inconsistent counts
 make the check fail. As long as the playlist stays the source, there is no Faircamp markup to chase.
 
+## The sea is five waves, not an ocean
+
+`js/station/sea.js` is the only file in the project that came from someone else's code, and very little of it: the
+JONSWAP energy density with the two-sided sigma, and the empirical relations for peak frequency and peak alpha, both
+adapted from `baditaflorin/threejs-water-free` (MIT, Florin Badita). That project generates the surface with an FFT
+on WebGPU and needs a newer three.js than the 0.160 loaded here; what survives is the spectrum, rewritten by hand.
+
+From the spectrum come the amplitudes: `seaWaves` samples five frequencies between 0.75 and 2.2 times the peak,
+takes `sqrt(2 * S * dOmega)` for each, then rescales the whole set so that four times the standard deviation of the
+surface is exactly the requested significant height (0.55 m). `seaHeight` sums five sines along their own
+directions, `seaSlope` gives the derivative for the normals, `foamAt` mixes the crest height with the distance from
+the waterline. The mesh is a `PlaneGeometry(360, 120, 48, 30)` whose vertices are moved every frame and whose
+normals are recomputed every third frame: five waves, 1.5 thousand vertices, no shaders of our own.
+
+What is deliberately missing: reflections, refractions, caustics and depth. `jeantimex/threejs-water` (MIT, original
+work Evan Wallace 2011, modifications Yong Su 2026) does exactly that with a raytracer in a shader, and it is the
+wrong tool for a 320x240 canvas with an integrated card. The adaptation is declared in `assets/manifest.json` as a
+modified component with its `changes` field, and `npm run licences` fails if that field goes missing.
+
 ## The floor plan does not depend on the catalogue
 
 The plan is not a file of coordinates: it is a function of `ROUTE.arms` (3) and `ROUTE.wings` (12 per arm). With 59
@@ -78,12 +97,27 @@ minutes. Twelve wings per arm were not a guess either: the binding constraint wi
 grid, not the standing room, and twelve is where each arm still clears sixteen minutes on foot while the whole plan
 stays inside 140 m per arm.
 
-At the bottom of every arm there is a closed door with its plate: it no longer lists missing releases, because
-nothing is missing, it is only the exit. There are three, one per arm (`EXITS` in `world.js`, `EXIT` is the first for
-backwards compatibility), and using one does not end the game: `sim.backToStart(viewer)` puts the body back at
-`SPAWN`, facing the counter, and `main.js` counts the lap and says so in a line at the bottom. The plates are read
-from up close and by looking at them, and the focus picks the exit with the best angle, so standing between two
-never picks the wrong one.
+At the bottom of every arm there is a door with its plate. There are three, one per arm (`EXITS` in `world.js`,
+`EXIT` is still exported as the first for backwards compatibility), and using one does not end the game:
+`sim.backToStart(viewer)` puts the body back at `SPAWN`, facing the counter, and `main.js` counts the lap and says so
+in a line at the bottom. The plates are read from up close and by looking at them, and the focus picks the exit with
+the best angle, so standing between two never picks the wrong one.
+
+The plate lies on purpose. Every exit carries `plate: { far, near }`: at seven metres or more the sign says `EXIT?`,
+closer than that it says what the door actually does. Two of them say `NO EXIT`, because they take you back to the
+shop; one says `EXIT`, and it is the only one that is telling the truth. `scene.js` keeps a `Map` of what each sign
+currently says, redraws the canvas texture of that plate only when the text changes (`updatePlates`, `paintSign`), so
+the cost is one texture per approach, not one per frame.
+
+Behind that door there is not a room, there is a second world: `js/station/beach.js` holds the beach at Rimini in
+February, five kilometres away in coordinates (`OFFSET.x = 5200`) so that the two scenes never see each other. The
+sand is 140 by 45 m, water is solid at `waterline` 45.6 m, the props are boxes with the same collision contract as
+the furniture, and the door of the closed bathing establishment (`DOOR`, plate `BACK`) is the way home. `sim.js`
+carries the two worlds in a small table (`WORLDS = { station, beach }`) with its own `canStand`, its own zones and
+its own doors: `setWorld(name)` switches, `goToBeach(viewer)` and `backToStart(viewer)` move the body, and
+`focusExit` iterates `activeDoors()` so that on the sand the only usable door is the one that brings you back. The
+beach uses the same walk code, the same collision radius and the same head bob: nothing in the movement knows that
+the ground has changed, only `canStand` does.
 
 Alternate wings are corridors one cell deep (3.2 m): low ceiling, corridor theme (hotel, offices, ward, car park,
 yellow rooms). Even wings are halls three or four cells deep, and their ceiling starts from the theme and rises
@@ -304,7 +338,10 @@ cells, the footprints of solid furniture (`SOLIDS`), door jambs (`DOOR_CHEEKS`),
 (`sim.js`), by world validation and by the simulated run (`scripts/headless-station.mjs`), which does a flood fill
 on a half-metre grid with the same function, checks that all 177 rooms have at least one reachable point, and then
 walks one full lap per arm: to the exit of that arm, up close, looking at it, and back to the shop through
-`backToStart`, plus one return on foot so the arms are not one-way streets. If a piece of furniture closes a passage,
+`backToStart`, plus one return on foot so the arms are not one-way streets. Then it does the same on the beach with
+a second flood fill, built from `beachFree` instead of `pointFree`: it walks from the arrival point to two metres
+from the waterline (and fails if the body ends up past it), walks back to the door of the bathing establishment,
+checks that this is the only door in focus, and comes home. If a piece of furniture closes a passage,
 the walking test never arrives and the suite fails. It also fails if an arm comes out shorter than ten minutes,
 which is what happened at 1.6 m of deck around the basins: the body passed, the step got caught in the corners, and
 the bot stopped forty metres short of the door. The deck is 2.5 m now, and the bot needed two fixes of its own

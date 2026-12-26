@@ -23,6 +23,18 @@
       "file": null,
       "modified": false,
       "usedFor": "walk logic, generated floor plan, catalogue, iPod, torch, HTML layer"
+    },
+    {
+      "id": "sea-spectrum",
+      "name": "JONSWAP wave spectrum (adattato da threejs-water-free)",
+      "kind": "code",
+      "author": "Florin Badita",
+      "source": "https://github.com/baditaflorin/threejs-water-free",
+      "license": "MIT",
+      "file": null,
+      "modified": true,
+      "usedFor": "lo spettro JONSWAP e le relazioni empiriche di picco per le cinque onde del mare davanti alla spiaggia, in js/station/sea.js; il generatore FFT su WebGPU del progetto non e' stato usato",
+      "changes": "tenuta la sola formula dello spettro (densita' di energia, sigma a due lati, relazioni empiriche di picco e alpha) e riscritta a mano in js/station/sea.js con cinque onde sinusoidali sommate sulla CPU; rimossi FFT, WebGPU, TSL e il rendering della superficie, incompatibili con three 0.160 e con il canvas 320x240"
     }
   ]
 }

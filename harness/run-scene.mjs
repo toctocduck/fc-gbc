@@ -122,6 +122,72 @@ for (let frame = 0; frame < 90; frame += 1) {
 const back = scene.fog().density;
 if (!(back > 0.025)) problems.push(`tornando dentro la nebbia resta rada: ${back.toFixed(3)}`);
 
+// La spiaggia. E' un mondo a parte, quindi si controlla tre volte: che gli
+// oggetti esistano, che le targhe dicano il vero avvicinandosi, e che passando
+// di livello nebbia e ambiente cambino davvero invece di restare quelli della
+// stazione (una spiaggia dentro la nebbia di un sotterraneo non e' una spiaggia).
+const beach = scene.info().beach || {};
+const beachModule = await import('../js/station/beach.js');
+if (!(beach.props >= 13)) problems.push(`la spiaggia ha ${beach.props} oggetti`);
+if (beach.gulls !== 3) problems.push(`gabbiani: ${beach.gulls}`);
+if (!(beach.horizon >= 20)) problems.push(`orizzonte: ${beach.horizon} barre`);
+if (beach.waves !== 5) problems.push(`onde: ${beach.waves}`);
+if (!(beach.waveHeight > 0.3 && beach.waveHeight < 1)) problems.push(`onde alte ${beach.waveHeight} m`);
+if (!(beach.x > 1000)) problems.push('la spiaggia sta addosso alla stazione');
+if (beach.sand < 100) problems.push(`sabbia lunga ${beach.sand} m`);
+
+const plates = scene.info().plates || {};
+if (plates.exits !== world.EXITS.length) problems.push(`targhe: ${plates.exits} per ${world.EXITS.length} porte`);
+const plateTexts = () => (scene.info().plates || {}).text || [];
+const farTexts = plateTexts();
+if (farTexts.some((text) => text !== 'EXIT?')) problems.push(`da lontano una targa dice ${farTexts.find((text) => text !== 'EXIT?')}`);
+let honest = 0;
+world.EXITS.forEach((exit) => {
+  const at = {
+    x: exit.standX, z: exit.standZ, yaw: Math.atan2(exit.n.x, exit.n.z), pitch: 0, speed: 0, bob: 0, eyeY: 1.62,
+  };
+  for (let frame = 0; frame < 3; frame += 1) scene.render(at, 33);
+  const near = plateTexts();
+  const wanted = exit.plate.near;
+  if (!near.includes(wanted)) problems.push(`${exit.id}: da vicino nessuna targa dice ${wanted}`);
+  if (wanted === 'EXIT') honest += 1;
+  // E allontanandosi torna a chiedere. L'ordine dei testi e' quello delle
+  // porte, quindi si guarda la propria, non l'elenco intero.
+  const index = world.EXITS.findIndex((item) => item.id === exit.id);
+  const away = { ...at, x: at.x + exit.n.x * 30, z: at.z + exit.n.z * 30 };
+  for (let frame = 0; frame < 3; frame += 1) scene.render(away, 33);
+  if (index >= 0 && plateTexts()[index] !== 'EXIT?') {
+    problems.push(`${exit.id}: allontanandosi la targa resta ${plateTexts()[index]}`);
+  }
+});
+if (honest !== 1) problems.push(`${honest} porte dicono EXIT invece di una`);
+
+// Il passaggio di livello: sulla sabbia la nebbia si apre e la luce sale.
+scene.setLevel('beach');
+const onBeach = { x: beachModule.beachSpawn.x, z: beachModule.beachSpawn.z, yaw: beachModule.beachSpawn.yaw, pitch: 0, speed: 0, bob: 0, eyeY: 1.62 };
+for (let frame = 0; frame < 120; frame += 1) {
+  try {
+    scene.render(onBeach, 33);
+  } catch (error) {
+    problems.push(`spiaggia, frame ${frame}: ${error.message}`);
+    break;
+  }
+}
+const seaFog = scene.fog().density;
+if (!(Math.abs(seaFog - beachModule.STAGE.fog.density) < 0.004)) {
+  problems.push(`nebbia della spiaggia ${seaFog.toFixed(4)} invece di ${beachModule.STAGE.fog.density}`);
+}
+if ((scene.info().beach || {}).level !== 'beach') problems.push('la scena non sa di essere sulla spiaggia');
+// Sulla spiaggia non ci sono targhe da ridisegnare e nessuno da incontrare.
+const beachPresence = scene.presence();
+if (beachPresence.alpha > 0.05) problems.push('sulla spiaggia c e ancora la sagoma');
+scene.setLevel('station');
+for (let frame = 0; frame < 120; frame += 1) {
+  scene.render({ x: world.SPAWN.x, z: world.SPAWN.z, yaw: 0, pitch: 0, speed: 0, bob: 0, eyeY: 1.62 }, 33);
+}
+if (!(scene.fog().density > 0.02)) problems.push(`tornando dal mare la nebbia resta ${scene.fog().density.toFixed(4)}`);
+if ((scene.info().beach || {}).level !== 'station') problems.push('la scena non torna in stazione');
+
 // Con meno movimento richiesto la scena si costruisce e disegna lo stesso: il
 // dondolio sparisce, la camminata no.
 const still = createScene(canvas, { three: THREE, motion: false });
@@ -289,4 +355,4 @@ if (problems.length) {
   problems.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, fog ${inside.toFixed(3)} inside, ${outside.toFixed(3)} outside, ${back.toFixed(3)} walking back in, less motion ok`);
+console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${beach.props} beach props with ${beach.waves} waves at ${beach.x} m, ${plates.exits} door plates with only one honest, fog ${inside.toFixed(3)} inside, ${outside.toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the beach, less motion ok`);

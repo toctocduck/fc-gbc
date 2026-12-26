@@ -24,7 +24,9 @@ seemed to come out from behind the player, which is exactly what it was doing.
 The route is generated: a shop with three wings coming off it, 177 rooms, 176 doors. Each wing is a walk of its
 own, about 1700 metres on foot and sixteen minutes at walking pace, and it ends at a door that takes you back to the
 shop. There is no end to reach: there are three routes to choose from, and the door at the bottom of a wing puts you
-back at the counter with one more lap counted. The rooms are not drawn by hand, they are counted and then built.
+back at the counter with one more lap counted. One of the three doors does not lie: its plate stops asking and says
+`EXIT`, and behind it there is a beach at Rimini in February. The rooms are not drawn by hand, they are counted and
+then built.
 
 A wing is a row of rooms side by side, randomly wide between a minimum and whatever is left, separated by a
 one-cell wall with a door. Wings interlock one under the other and the door between two wings always sits at the
@@ -39,10 +41,15 @@ with its own cathedral, shopping centre, gate, play area and zen garden, so ther
 measured on foot come out at 1805, 1655 and 1685 metres, that is 17.7, 16.2 and 16.5 minutes at 1.7 m/s, the length
 the simulated walk in `npm run test:station` measures with the real collisions.
 
-At the bottom of every wing there is a door with a plate that says `EXIT`. In front of it, Enter does not close the
-game: it puts you back in the shop, facing the counter, with the lap counter one higher and a line at the bottom
-that says so. Walk the same wing again, or take a different corridor: the three routes add up to 5145 metres on
-foot, four thousand two hundred as the crow flies, and nothing is ever finished. The plate is the only promise the building makes and it keeps it.
+At the bottom of every wing there is a door with a plate. From a distance all three say `EXIT?`, and the question
+mark is the honest part: walk the last few metres and the plate rewrites itself, `NO EXIT`, because that door does
+not lead out of anything, it leads back to the shop. In front of it, Enter puts you back in the shop, facing the
+counter, with the lap counter one higher and a line at the bottom that says so. Walk the same wing again, or take a
+different corridor: the three routes add up to 5145 metres on foot, four thousand two hundred as the crow flies, and
+nothing is ever finished.
+
+One door only keeps its promise. The plate stops asking, says `EXIT`, and the plate is not a promise the building
+can keep on its own: it opens on the sea.
 
 The cost of branching is rooms: 177 against 66, three times the plan for three walks of the same length. The lights
 are not three times as many: 214 lamps exist as objects, but only eighteen `PointLight`s are live at any moment, the
@@ -74,6 +81,31 @@ it is the outside of the same plan. The outdoor wing is a single space, as long 
 your head a dome of sky with stars, beyond the parapet the shape of the city, and the walls that only touch the
 courtyard are parapets as tall as it instead of the usual 7.6 metres. Walls that also touch an indoor room stay
 tall: they are the facade of the building you walked out of.
+
+## The door that says EXIT without a question mark
+
+One of the three wings ends at a door that tells the truth, and behind it there is not a room: there is a second
+world, five kilometres away in coordinates so that the two never see each other. A beach at Rimini in February,
+which is the only season in which that beach is worth walking: 140 metres of cold sand, a closed bathing
+establishment with the shutters down, a second one further along, a wooden walkway running down to the water,
+umbrellas tied in a bundle, two bins, three breakwater blocks, puddles holding the grey sky, three gulls that do
+nothing, and the hotels and two cranes of the port on the horizon (`js/station/beach.js`).
+
+The sea is five sine waves summed on the CPU (`js/station/sea.js`), with the amplitudes coming from a JONSWAP
+spectrum: nine metres per second of wind, a short fetch, half a metre of significant wave height, which is what the
+Adriatic does in winter. The surface is a 360 by 120 metre plane with 48 by 30 segments, moved vertex by vertex,
+normals recomputed every third frame, and a foam strip at the waterline whose opacity breathes. There are no
+reflections, no refractions, no caustics: WebGL Water and its ports are raytracers and they do not fit in 320x240.
+
+Water is solid, like the pool: you walk to the edge and stop, you do not wade. The sand is dry sand and the props
+are boxes, so the same collision function that stops you against a pillar box stops you against the closed bathing
+establishment. The door of that establishment, with a plate that says `BACK`, takes you back to the shop with one
+more lap, because on this beach the only exit is the one you came in by.
+
+Two things change when you cross: the fog (density 0.0072, a grey-blue, thin enough to see the horizon) and the
+ambient light (1.25, flat and high, a February sky). The sky dome, the stars and the city silhouette belong to the
+station and switch off; a second dome with a grey gradient switches on. The torch still works and is useless. The
+silhouette that follows you in the dark stays at home: there is nobody on that beach.
 
 ## The pool that goes through the walls
 
@@ -324,8 +356,8 @@ stays quiet for the rest of the walk.
 
 | command | what it does |
 | --- | --- |
-| `npm test` | 41 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, three independent wings, each lasting at least ten minutes, the six requested places present in every wing, a canal per wing spanning at least two rooms, a ball pit per wing that slows the step and lowers the head, one absurd object per environment with its plaque, a golden statue of Grisbino at twice the size of the cat, and every exit taking you back to the shop instead of ending the game |
-| `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, and one full lap per wing: walk to the exit, look at it, use it, and check that it puts you back in the shop. Length checked in minutes per wing (1805, 1655 and 1685 metres, 17.7, 16.2 and 16.5) |
+| `npm test` | 45 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, three independent wings, each lasting at least ten minutes, the six requested places present in every wing, a canal per wing spanning at least two rooms, a ball pit per wing that slows the step and lowers the head, one absurd object per environment with its plaque, a golden statue of Grisbino at twice the size of the cat, the three plates that say `EXIT?` from afar and lie when you get close except one, the beach as a world of its own with solid water and a door that brings you back, the JONSWAP spectrum behind its five waves, and every exit taking you back to the shop instead of ending the game |
+| `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, and one full lap per wing: walk to the exit, look at it, use it, and check that it puts you back in the shop. Length checked in minutes per wing (1805, 1655 and 1685 metres, 17.7, 16.2 and 16.5). Then the beach: a second flood fill on the sand, a walk to the waterline that has to stop short of it, the way back to the door of the bathing establishment, and the return to the shop |
 | `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
 | `npm run test:help` | the command bar and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows and does not answer a click, no HUD element takes a tap, the page holds exactly one `<button>` (the start screen), the panel opens and closes, and every id the HUD looks for exists in the page |
 | `npm run test:mechanics` | torch, silhouette and listening without a browser: ninety seconds of light, recharge walking and standing, flicker below the threshold, silhouette inside the limits of every room and still in its place when the head turns, wait and cooldown of the listening |
@@ -337,7 +369,7 @@ stays quiet for the rest of the walk.
 
 In-game commands: WASD or arrows to move, mouse to look, Shift to run, F for the torch, C held down to listen, E to
 save or remove the track, N and P to change track, space to pause and resume, L for the list, H for the command
-table, Enter in front of the `EXIT` at the bottom of a wing to go back to the shop, M for silence, Esc to close the panels. At the bottom,
+table, Enter in front of the `EXIT` at the bottom of a wing to go back to the shop (and, on the beach, in front of the door of the bathing establishment to come back), M for silence, Esc to close the panels. At the bottom,
 while walking, stay the bar of the seven essential commands, as text: nothing in the HUD is a button. On touch: left
 half of the screen to move (thumb past the edge to run), right half to look. Nothing more.
 
@@ -351,6 +383,9 @@ js/station/plan.js      how many wings, how many rooms, how big the grid: the pl
 js/station/layout.js    the shop, the two corridors, the three wings, the doors, the walking order, the exits
 js/station/themes.js    environments: colours, heights, fog, furniture kit
 js/station/world.js     grid, rooms, furniture, lights, closed door, exit; route validation
+js/station/beach.js     the beach: sand, props, gulls, horizon, the door back, its collisions
+js/station/sea.js       the JONSWAP spectrum and the five waves summed on the CPU
+js/station/sim.js       the two worlds, the step, the door focus, the way back
 js/station/playlist.js  shuffle deck, favourites, m3u text (no DOM, testable)
 js/station/ipod.js      the iPod: body, canvas screen, cover, heart, cable, hand
 js/station/flashlight.js the torch in the left hand: barrel, head, glow, fingers, and the lens the beam starts from
