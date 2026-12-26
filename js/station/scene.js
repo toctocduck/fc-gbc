@@ -7,10 +7,10 @@
 // ambienti liminali che si aprono dietro, ognuno con il suo pavimento, il suo
 // soffitto, il suo colore e i suoi arredi. L'unica cosa che non appartiene a
 // nessuna stanza e' l'iPod: sta in mano, attaccato alla camera.
-import { RES, CELL, GRID, WALL_H, FOG_DENSITY, COLORS, SHOP, TORCH } from './config.js';
+import { RES, CELL, WALL_H, FOG_DENSITY, COLORS, SHOP, TORCH } from './config.js';
 import {
   WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, SKIRTS, DOORS, DOOR_CHEEKS,
-  CANALS, CANAL_CELLS, ZONES, STATUE_SCALE,
+  CANALS, CANAL_CELLS, ZONES, STATUE_SCALE, GRID_W, GRID_H, EXITS,
   isOpenCell, roomAt, roomRect, wallHeightAt, pointFree,
 } from './world.js';
 import { eyePosition } from './sim.js';
@@ -356,7 +356,11 @@ export function createScene(canvas, options = {}) {
     new THREE.SphereGeometry(SKY_RADIUS, 16, 12),
     new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false, depthWrite: false }),
   );
-  sky.position.set((GRID * CELL) / 2, 0, (GRID * CELL) / 2);
+  // La stazione non e' quadrata: il centro della pianta e' il centro della
+  // griglia, non il centro di un lato.
+  const worldW = GRID_W * CELL;
+  const worldD = GRID_H * CELL;
+  sky.position.set(worldW / 2, 0, worldD / 2);
   sky.renderOrder = -2;
   scene.add(sky);
 
@@ -394,9 +398,9 @@ export function createScene(canvas, options = {}) {
     const height = 9 + Math.random() * 22;
     const block = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), skylineMaterial);
     block.position.set(
-      (GRID * CELL) / 2 + Math.cos(angle) * distance,
+      worldW / 2 + Math.cos(angle) * distance,
       height / 2 - 0.4,
-      (GRID * CELL) / 2 + Math.sin(angle) * distance,
+      worldD / 2 + Math.sin(angle) * distance,
     );
     block.rotation.y = Math.random() * Math.PI;
     skyline.add(block);
@@ -419,11 +423,11 @@ export function createScene(canvas, options = {}) {
   // Fondo sotto tutto: se un buco nella pianta si vede, si vede nero, non bianco.
   // Sta sotto il fondo delle vasche, altrimenti coprirebbe l'acqua.
   const base = new THREE.Mesh(
-    new THREE.PlaneGeometry(GRID * CELL, GRID * CELL),
+    new THREE.PlaneGeometry(worldW, worldD),
     new THREE.MeshBasicMaterial({ color: COLORS.fog }),
   );
   base.rotation.x = -Math.PI / 2;
-  base.position.set((GRID * CELL) / 2, -2.6, (GRID * CELL) / 2);
+  base.position.set(worldW / 2, -2.6, worldD / 2);
   scene.add(base);
 
   // ------------------------------------------------------- pavimenti e soffitti
@@ -626,8 +630,8 @@ export function createScene(canvas, options = {}) {
   thresholdMap.repeat.set(1, 1);
   const thresholdMaterial = new THREE.MeshLambertMaterial({ map: thresholdMap });
   const doorFloor = new THREE.PlaneGeometry(CELL, CELL);
-  for (let y = 1; y < GRID - 1; y += 1) {
-    for (let x = 1; x < GRID - 1; x += 1) {
+  for (let y = 1; y < GRID_H - 1; y += 1) {
+    for (let x = 1; x < GRID_W - 1; x += 1) {
       const cx = (x + 0.5) * CELL;
       const cz = (y + 0.5) * CELL;
       if (!isOpenCell(x, y)) continue;
@@ -924,24 +928,64 @@ export function createScene(canvas, options = {}) {
   scene.add(spineMesh);
 
   // ------------------------------------------------------------------- luci
-  const lights = LIGHTS.map((item, index) => {
-    const light = new THREE.PointLight(item.color, item.intensity, item.distance, 1.8);
-    light.position.set(item.x, item.y, item.z);
-    light.userData.phase = index * 1.7;
-    light.userData.base = item.intensity;
-    // La stanza di ogni lampada: quando un locale e' gia' stato attraversato le
-    // sue luci restano un filo piu' basse, cosi' il percorso davanti e' sempre
-    // la parte piu' leggibile della pianta.
-    const owner = roomAt(item.x, item.z);
-    light.userData.room = owner ? owner.id : '';
+  // Le lampade sono duecento: una per stanza, e le stanze sono centosettanta.
+  // Accenderle tutte vorrebbe dire un ciclo da duecento luci per ogni pixel, che
+  // a 320x240 si sente e su una scheda integrata non parte nemmeno. Se ne
+  // accendono diciotto per volta, le piu' vicine: la nebbia a trenta metri
+  // nasconde gia' tutto, quindi la stanza illuminata e' sempre quella in cui si
+  // sta e quella che si vede dalla porta.
+  const POOL_SIZE = 18;
+  const LIGHT_RADIUS = 46;
+  const visitedRooms = new Set();
+  const pool = [];
+  for (let i = 0; i < POOL_SIZE; i += 1) {
+    const light = new THREE.PointLight(0xffffff, 0, 1, 1.8);
+    light.color = new THREE.Color(0xffffff);
+    light.position.set(0, -60, 0);
+    light.userData.phase = i * 1.7;
+    light.userData.base = 0;
+    light.userData.room = '';
     light.userData.dim = 1;
     scene.add(light);
+    pool.push(light);
+  }
+  let poolAt = { x: NaN, z: NaN };
+  function aimLights(x, z) {
+    const near = [];
+    LIGHTS.forEach((item, index) => {
+      const distance = Math.hypot(item.x - x, item.z - z);
+      if (distance > LIGHT_RADIUS) return;
+      near.push({ item, index, distance });
+    });
+    near.sort((a, b) => a.distance - b.distance);
+    pool.forEach((light, slot) => {
+      const pick = near[slot];
+      if (!pick) {
+        light.intensity = 0;
+        light.userData.base = 0;
+        light.userData.room = '';
+        light.position.set(0, -60, 0);
+        return;
+      }
+      const item = pick.item;
+      light.position.set(item.x, item.y, item.z);
+      if (light.color && light.color.setHex) light.color.setHex(item.color);
+      light.distance = item.distance;
+      light.userData.phase = pick.index * 1.7;
+      light.userData.base = item.intensity;
+      const owner = roomAt(item.x, item.z);
+      const roomId = owner ? owner.id : '';
+      light.userData.room = roomId;
+      light.userData.dim = visitedRooms.has(roomId) ? TORCH.dimVisited : 1;
+    });
+    poolAt = { x, z };
+  }
+  const lights = pool;
 
-    // Una lampada appesa: filo, paralume e bulbo. Il filo e' quello che fa
-    // capire quanto e' alto il soffitto, che era l'altro difetto delle stanze.
-    // Fuori non c'e' un filo a cui appendere niente: la luce e' alta e senza
-    // apparecchio, e il lampione che si vede e' un arredo, non questa luce.
-    if (item.outdoor) return light;
+  // Gli apparecchi restano tutti: il filo, il paralume, il bulbo. Sono quello
+  // che fa capire quanto e' alto il soffitto, e costano una scatola a stanza.
+  LIGHTS.forEach((item) => {
+    if (item.outdoor) return;
     const drop = Math.max(0.3, (item.ceil || item.y + 1) - (item.y + 0.1));
     const cord = new THREE.Mesh(
       new THREE.CylinderGeometry(0.012, 0.012, drop, 4),
@@ -961,9 +1005,8 @@ export function createScene(canvas, options = {}) {
       new THREE.SphereGeometry(0.09, 6, 4),
       new THREE.MeshBasicMaterial({ color: item.color }),
     );
-    bulb.position.copy(light.position);
+    bulb.position.set(item.x, item.y + 0.1, item.z);
     scene.add(bulb);
-    return light;
   });
 
   // ------------------------------------------------------------------- l'iPod
@@ -1045,9 +1088,9 @@ export function createScene(canvas, options = {}) {
   const dustGeometry = new THREE.BufferGeometry();
   const positions = new Float32Array(dustCount * 3);
   for (let i = 0; i < dustCount; i += 1) {
-    positions[i * 3] = Math.random() * GRID * CELL;
+    positions[i * 3] = Math.random() * worldW;
     positions[i * 3 + 1] = Math.random() * WALL_H;
-    positions[i * 3 + 2] = Math.random() * GRID * CELL;
+    positions[i * 3 + 2] = Math.random() * worldD;
   }
   dustGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   const dust = new THREE.Points(
@@ -1071,6 +1114,7 @@ export function createScene(canvas, options = {}) {
     // Le stanze gia' attraversate restano un po' piu' scure: il percorso davanti
     // si vede meglio di quello che ci si e' lasciati dietro.
     markVisited(id) {
+      visitedRooms.add(id);
       lights.forEach((light) => {
         if (light.userData.room === id) light.userData.dim = TORCH.dimVisited;
       });
@@ -1090,7 +1134,11 @@ export function createScene(canvas, options = {}) {
         camera.updateProjectionMatrix();
       }
 
+      // Le diciotto lampade accese seguono chi cammina: si ricalcola l'elenco
+      // solo quando ci si e' spostati di quattro metri, non a ogni fotogramma.
+      if (!(Math.hypot(eye.x - poolAt.x, eye.z - poolAt.z) < 4)) aimLights(eye.x, eye.z);
       lights.forEach((light) => {
+        if (!light.userData.base) return;
         const flicker = 0.92 + 0.08 * Math.sin(elapsed * 2.1 + light.userData.phase) + 0.02 * Math.sin(elapsed * 13.3);
         light.intensity = light.userData.base * flicker * (light.userData.dim || 1);
       });
@@ -1219,6 +1267,8 @@ export function createScene(canvas, options = {}) {
       torch: true,
       presence: true,
       lights: lights.length,
+      lightFixtures: LIGHTS.length,
+      exits: EXITS.length,
       // L'acqua che passa sotto i muri: quanti canali, quante celle d'acqua e
       // quante piscine di palline. Sono i tre numeri che dicono se la scena ha
       // davvero costruito quello che la pianta ha deciso.
