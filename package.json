@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Il catalogo Faircamp di tommasocroce.it come negozio di dischi in prima persona, reso in stile prima PlayStation con three.js, con stanze liminali generate dietro il banco.",
+  "description": "La discografia completa di tommasocroce.it come camminata in prima persona con un iPod Classic in mano: shuffle dei 289 brani, preferiti salvati e scaletta esportata in m3u. Ambienti liminali generati, resi con three.js in stile prima PlayStation.",
   "homepage": "https://toctocduck.github.io/fc-gbc/",
   "repository": {
     "type": "git",
@@ -19,21 +19,22 @@
     "test:headless": "node scripts/headless.mjs",
     "licences": "node scripts/check-licences.mjs",
     "check": "node scripts/smoke.mjs && node scripts/check-licences.mjs && node scripts/headless.mjs && node scripts/headless-station.mjs && node harness/run-scene.mjs",
-    "catalog": "node scripts/build-catalog.mjs",
-    "streams": "node scripts/m3u-streams.mjs",
+    "catalog": "node scripts/catalog-from-m3u.mjs",
     "serve": "node scripts/serve.mjs",
     "test:station": "node scripts/headless-station.mjs",
     "test:scene": "node harness/run-scene.mjs"
   },
   "keywords": [
     "first-person",
-    "playstation",
+    "ipod",
+    "playlist",
+    "m3u",
     "three.js",
     "faircamp",
     "netlabel",
     "exploration",
     "liminal-spaces",
     "procedural-generation",
-    "game-boy-color"
+    "playstation"
   ]
 }

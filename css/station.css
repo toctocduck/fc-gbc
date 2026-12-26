@@ -236,17 +236,49 @@ body[data-started="1"] .start-hint { display: none; }
 .panel-body { margin: 0 0 1.2rem; }
 .release-note { margin: 0.9rem 0 0; color: var(--dim); font-size: 0.86rem; }
 
-/* La porta chiusa in fondo al percorso: un pannello che spiega perche' finisce li'. */
-.sealed-body p { margin: 0 0 0.8rem; font-size: 0.9rem; }
-.sealed-list { list-style: none; margin: 0 0 0.8rem; padding: 0; }
-.sealed-list li {
-  padding: 0.4rem 0;
+/* La scaletta: quello che si e' salvato camminando, con la copertina del disco. */
+.playlist-body { margin: 0 0 1rem; }
+
+.saved-list { list-style: none; margin: 0 0 1rem; padding: 0; }
+
+.saved-row {
+  display: grid;
+  grid-template-columns: 2.6rem 1fr auto;
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.45rem 0;
   border-bottom: 1px solid rgba(58, 43, 72, 0.6);
-  font-size: 0.9rem;
 }
-.sealed-list a { color: var(--screen); text-decoration: none; }
-.sealed-list a:hover { text-decoration: underline; }
-.sealed-tail { color: var(--dim); font-size: 0.8rem; letter-spacing: 0.06em; }
+
+.saved-cover {
+  width: 2.6rem;
+  height: 2.6rem;
+  object-fit: cover;
+  display: block;
+  background: rgba(27, 33, 48, 0.9);
+  border: 1px solid var(--line);
+}
+
+.saved-cover.empty { background: repeating-linear-gradient(45deg, #1b2130, #1b2130 4px, #101620 4px, #101620 8px); }
+
+.saved-text { display: grid; gap: 0.15rem; min-width: 0; }
+.saved-title { color: var(--ink); font-size: 0.9rem; }
+.saved-meta { color: var(--dim); font-size: 0.74rem; letter-spacing: 0.04em; }
+
+.saved-remove {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  padding: 0.28rem 0.5rem;
+  cursor: pointer;
+}
+
+.saved-remove:hover { border-color: var(--pink, #ff4fa3); color: var(--ink); }
+
+.saved-empty { color: var(--dim); font-size: 0.86rem; padding: 0.6rem 0; }
+.playlist-note { color: var(--dim); font-size: 0.8rem; margin: 0; }
 
 .tracklist {
   list-style: none;
@@ -270,81 +302,6 @@ body[data-started="1"] .start-hint { display: none; }
 .track-time { color: var(--dim); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
 .track.empty .track-title { color: var(--dim); }
 
-.radio-list { list-style: none; margin: 0; padding: 0; }
-
-.radio-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas: "release play" "title play";
-  gap: 0 0.8rem;
-  align-items: center;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid rgba(58, 43, 72, 0.6);
-}
-
-.radio-release { grid-area: release; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--screen); opacity: 0.75; }
-.radio-title { grid-area: title; font-size: 0.9rem; }
-.radio-time { display: none; }
-.radio-play {
-  grid-area: play;
-  padding: 0.28rem 0.6rem;
-  background: transparent;
-  border: 1px solid var(--line);
-  color: var(--ink);
-  font-size: 0.66rem;
-  letter-spacing: 0.12em;
-  cursor: pointer;
-}
-.radio-play:hover:not(:disabled) { background: var(--screen); color: #100a17; }
-.radio-play:disabled { color: var(--dim); cursor: default; opacity: 0.6; }
-
-.plaque p { margin: 0 0 0.7rem; font-size: 0.88rem; color: var(--ink); }
-
-.panel-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.panel-button {
-  display: inline-block;
-  padding: 0.45rem 0.75rem;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.panel-button:hover:not(:disabled) { border-color: var(--screen); color: #ffffff; }
-.panel-button.primary { border-color: var(--screen); color: var(--screen); }
-.panel-button.primary:hover:not(:disabled) { background: var(--screen); color: #100a17; }
-.panel-button.ghost { color: var(--dim); }
-.panel-button:disabled { opacity: 0.45; cursor: default; }
-
-/* ------------------------------------------------------------------ toast */
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 4.4rem;
-  transform: translateX(-50%);
-  margin: 0;
-  padding: 0.45rem 0.85rem;
-  background: rgba(16, 10, 23, 0.92);
-  border: 1px solid rgba(83, 232, 255, 0.35);
-  color: var(--screen);
-  font-size: 0.7rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  z-index: 12;
-}
-
-/* -------------------------------------------------------------- fallback */
-.fallback .panel-card { border-color: rgba(255, 79, 163, 0.45); }
-.fallback .kicker { color: var(--amber); }
 .fallback-list { list-style: none; margin: 1rem 0; padding: 0; }
 .fallback-list li { padding: 0.35rem 0; border-bottom: 1px solid rgba(58, 43, 72, 0.6); }
 

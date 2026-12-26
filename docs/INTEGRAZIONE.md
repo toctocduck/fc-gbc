@@ -10,9 +10,10 @@ tommasocroce.it/play/    questo gioco, pubblicato a parte
 
 ## Due giochi, un catalogo
 
-`index.html` e' il negozio di dischi in prima persona (moduli in `js/station/`). `gbc.html` e' la versione top-down in
-stile Game Boy Color (moduli in `js/`). Sono entrambe complete: nessuna delle due e' una demo. Leggono lo stesso
-`data/catalog.json` tramite `js/catalog.js`, quindi non esistono due copie dei dati da tenere allineate.
+`index.html` e' la camminata in prima persona con l'iPod in mano (moduli in `js/station/`). `gbc.html` e' la
+versione top-down in stile Game Boy Color (moduli in `js/`). Sono entrambe complete: nessuna delle due e' una demo.
+Leggono lo stesso `data/catalog.json` tramite `js/catalog.js`, quindi non esistono due copie dei dati da tenere
+allineate.
 
 ## Perche' non si legge l'HTML del sito dal browser
 
@@ -20,35 +21,38 @@ Faircamp non espone API, non pubblica una sitemap e gli slug delle release non d
 `/voyages/` esiste, `/quests-music-for-roleplaying/` risponde 404). Un cliente che prova a indovinare gli URL
 produce 404 e, se il sito cambia tema, smette di funzionare in silenzio.
 
-Per questo il gioco legge `data/catalog.json`, generato una volta per build da `npm run catalog`. Nel JSON gli
-URL sono assoluti e verificati alla fonte.
+Per questo il gioco legge `data/catalog.json`, generato da `npm run catalog` a partire dalla playlist completa
+pubblicata dal sito. Nel JSON gli URL sono assoluti e presi dalla playlist, non costruiti a mano.
 
 ## Rigenerare il catalogo
 
 ```
-faircamp build --destination /tmp/sito
-npm run catalog -- /tmp/sito --merge data/catalog.json
-npm test && npm run test:headless
+npm run catalog
+npm run check
 ```
 
-Lo script:
+Lo script `scripts/catalog-from-m3u.mjs`:
 
-1. percorre il build e prende ogni `index.html`;
-2. ricava il permalink dalla posizione della cartella (`/voyages/`);
-3. estrae titolo, anno, descrizione, tracklist, durate e link ai file audio;
-4. normalizza i link in URL assoluti sul sito;
-5. se un link audio manca, riusa quello gia' presente in `data/catalog.json` per la stessa release e la stessa
-   posizione nella tracklist. Non inventa nulla.
+1. legge `data/playlist.m3u` (intestazione `#EXTM3U`, `#PLAYLIST`, `#EXTALB`, `#EXTINF`, `#EXTIMG`);
+2. apre una release a ogni `#EXTALB` e raccoglie i brani che la seguono;
+3. prende dall'`#EXTIMG` della release la copertina e ne ricava il permalink dal percorso (`/voyages/`);
+4. somma le durate degli `#EXTINF` e le scrive nel blocco `counts` del JSON;
+5. conserva anno e descrizione gia' presenti in `data/catalog.json` per le release con lo stesso titolo;
+6. attribuisce all'autore dell'album i 31 brani in cui il tag non nomina l'artista (Time Cracks, Novo Dia,
+   A Found Box), e lo dichiara come assunto invece di inventare un nome.
 
-Il parser e' tollerante di proposito: cerca testo e durate nel blocco di ogni voce di lista, non selettori CSS
-che cambiano a ogni versione di Faircamp. Quando il markup cambia, il fixture in `scripts/smoke.mjs` va
-aggiornato e il test lo segnala.
+Il parser e' coperto da test con la playlist vera: stream duplicati, copertine mancanti e conteggi incoerenti
+fanno fallire il controllo. Finche' la playlist resta la fonte, non c'e' markup di Faircamp da inseguire.
 
-## La pianta dipende dal catalogo
+## La pianta non dipende dal catalogo
 
-La pianta del negozio non e' un file di coordinate: e' una funzione del numero di release. Ogni release ha la sua
-sala d'ascolto, con il suo leggio e la sua copertina; fra una sala e la successiva ci sono stanze di
-avvicinamento, e in fondo al percorso una porta chiusa, che e' il posto della release successiva.
+La pianta non e' un file di coordinate: e' una funzione di `ROUTE.wings`, un numero fisso (5). Con 59 release una
+stanza per release non sta in piedi: il percorso diventerebbe lungo centinaia di metri e ogni uscita cambierebbe
+la mappa sotto i piedi di chi l'aveva imparata. La discografia sta nell'iPod, non nel numero di stanze.
+
+Il percorso ha 26 stanze in 6 fasce, 756 m in linea d'aria e 647 m a piedi fino alla porta in fondo. In fondo al
+percorso c'e' una porta chiusa con la targa: non elenca piu' release mancanti, perche' non manca niente, e' solo
+l'uscita. Si usa da vicino e guardandola, e quando si e' davanti il comando di scarico e' attivo.
 
 Le fasce alternate sono corridoi profondi una cella (3,2 m): soffitto basso, tema da corridoio (albergo, uffici,
 reparto, parcheggio, stanze gialle). Le fasce pari sono sale profonde tre o quattro celle, e il loro soffitto
@@ -79,46 +83,54 @@ cammina in un cortile e controlla che la densita' scenda sotto 0,02 e risalga ri
 Il cielo (calotta con gradiente, stelle, skyline) e' escluso dalla nebbia: altrimenti sarebbe nero. Da dentro non
 si vede perche' il soffitto lo copre, ed e' esattamente il punto: l'uscita si riconosce dal cielo sopra la testa.
 
-Il numero di ali vive in `js/station/wings.js`, che nessuno scrive a mano: lo riscrivono `npm run catalog` e
-`npm run streams` leggendo `data/catalog.json`. Quindi l'ordine di lavoro quando esce una release e':
+Quando esce una release nuova si rigenera solo il catalogo:
 
 ```
-faircamp build --destination /tmp/sito
-npm run catalog -- /tmp/sito --merge data/catalog.json
+npm run catalog
 npm run check
 ```
 
-`npm run check` fallisce se `wings.js` e il catalogo non dicono lo stesso numero. Se invece si pubblica senza
-rifare la build, il gioco non finge: il pannello della porta chiusa elenca le release presenti nel catalogo ma
-non ancora nella pianta, e l'HUD avvisa con un toast.
+La mappa non cambia, cambia la scaletta: un brano in piu' nel mazzo, una copertina in piu' sullo schermo. Se
+invece si vuole una camminata piu' lunga, si gira `ROUTE.wings` in `plan.js` e la griglia si adegua
+(`gridFor`): 33 celle fino a cinque ali, 49 fino a nove, 65 oltre. I test controllano che ogni stanza resti
+raggiungibile a piedi qualunque sia il numero.
 
-Cosa cambia quando la discografia cresce: il numero di stanze (una sala piu' `ROUTE.approach` stanze di
-avvicinamento per release, piu' `ROUTE.tail` in fondo), il numero di uscite all'aperto, la lunghezza del percorso
-e, quando le stanze non ci stanno piu', il lato della griglia: 33 celle fino a quattro release, 49 fino a undici,
-65 oltre. Con quattro release il percorso e' di 21 stanze, 10 parapetti, 576 m in linea d'aria e 1154 a piedi;
-con dodici i cortili diventano due. Non cambia una
-riga di codice: `ROUTE` in `plan.js` e' l'unico posto con i numeri da girare.
+## L'iPod e la scaletta
+
+`js/station/playlist.js` non tocca il DOM: e' un mazzo mescolato con il `Math.random` iniettato, un cursore, e
+le operazioni `next`, `prev`, `pick`, `toggle`, `remove`, `favourites`, `clearFavourites`. A fine mazzo si
+rimescola evitando di ripartire con il brano appena ascoltato. `toM3U` scrive intestazione, `#PLAYLIST`, una riga
+`#EXTINF` per brano con durata e autore, e l'URL assoluto.
+
+`js/station/ipod.js` costruisce l'oggetto: corpo giallo, dorso cromato, schermo come `CanvasTexture` 256x192
+ridisegnata quattro volte al secondo, click wheel, jack, cavo in `TubeGeometry` che esce dal basso
+dell'inquadratura, pollice. La copertina e' un `Image` con `crossOrigin='anonymous'`: se il sito non manda CORS
+l'immagine non entra nel canvas e resta la tessera con le iniziali. Non e' un errore da nascondere, e' un limite
+del browser che dipende dal sito.
+
+`js/station/main.js` collega tutto: `Blob` piu' `URL.createObjectURL` per il file, `localStorage` sotto
+`fc-station-saved` per i preferiti, un `Audio` solo con listener `ended` per il brano successivo.
 
 ## Collisioni
 
 Una funzione sola, `pointFree(x, z, radius)` in `js/station/world.js`, decide se un punto e' calpestabile: celle
 di muro, ingombri degli arredi solidi (`SOLIDS`), spalle delle porte (`DOOR_CHEEKS`), vasca. La usano il
-movimento (`sim.js`), la validazione del mondo e la partita simulata (`scripts/headless-station.mjs`), che cerca
-il cammino su una griglia da mezzo metro con la stessa funzione. Se un mobile chiude un passaggio, il test a piedi
-non arriva al terminale e la suite fallisce.
+movimento (`sim.js`), la validazione del mondo e la partita simulata (`scripts/headless-station.mjs`), che fa un
+flood fill su una griglia da mezzo metro con la stessa funzione, verifica che tutte le 26 stanze abbiano almeno un
+punto raggiungibile, e poi cammina davvero fino alla porta in fondo e torna indietro. Se un mobile chiude un
+passaggio, il test a piedi non arriva e la suite fallisce.
 
 ## Stato degli stream
 
-`data/catalog.json` contiene quattro release reali con titoli, tracklist e durate verificate, e 30 brani su 30
-con lo stream preso dalle `playlist.m3u` che Faircamp pubblica accanto a ogni release. Il pulsante "Ascolta" e'
-quindi attivo sia nei pannelli del negozio sia nel jukebox della versione Game Boy. Se un giorno una release
-resta senza playlist, quella release torna senza stream: la regola e' che se il numero di file non combacia con
-il numero di brani, non si indovina niente.
+`data/catalog.json` contiene la discografia completa: 59 release, 289 brani, 86192 secondi, 59 copertine. Ogni
+brano ha il suo stream, preso dall'URL assoluto nella playlist del sito: nessun URL e' dedotto dal titolo. Se un
+giorno la playlist smette di elencare un file, quel brano resta senza stream e il player lo salta invece di
+inventare un indirizzo.
 
 ## Pubblicazione
 
 1. Il repository `toctocduck/fc-gbc` ha Pages attivo dal branch `main`, cartella `/ (root)`, con `.nojekyll`.
-   La radice serve il negozio, `/gbc.html` la versione Game Boy, `/credits.html` le licenze.
+   La radice serve la camminata, `/gbc.html` la versione Game Boy, `/credits.html` le licenze.
 2. Il gioco risponde su `https://toctocduck.github.io/fc-gbc/`.
 3. Per servirlo sotto `tommasocroce.it/play/` ci sono due strade: un reverse proxy che monta il repository
    accanto al build Faircamp, oppure una copia dei file del gioco dentro `play/` nella cartella pubblicata da
