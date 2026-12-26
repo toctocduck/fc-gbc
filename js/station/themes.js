@@ -223,9 +223,9 @@ export const THEMES = [
     props: ['gateSeats', 'gateSeats', 'gateSeats', 'board', 'gateDoor', 'window', 'plant'],
   },
   {
-    // La cattedrale: navata alta, colonne, banchi, vetrate. Il soffitto e' il
-    // massimo che il muro permette, e le colonne sono l'unico arredo che arriva
-    // in cima: e' quello che fa leggere una navata e non una sala.
+    // La cattedrale: navata alta, due arcate, rosone. Il soffitto e' il massimo
+    // che il muro permette, e serve fino in cima: sugli archi ci corre la fascia
+    // che arriva al soffitto.
     id: 'cattedrale',
     sign: 'TREMENDUM',
     label: 'CATHEDRAL',
@@ -237,7 +237,10 @@ export const THEMES = [
     intensity: 18,
     distance: 20,
     height: 7.2,
-    props: ['column', 'column', 'pew', 'pew', 'stainedGlass', 'altar', 'candle'],
+    // Gli arredi della navata (pilastri, banchi, altare, ceri) non stanno qui:
+    // li mette `NAVES` in world.js, in fila e lungo l'asse. Un kit di arredi
+    // pescati a caso e' esattamente quello che rendeva questa stanza una sala.
+    props: [],
   },
   {
     // Il parco giochi al chiuso: tutto troppo grande, e in mezzo la piscina di
