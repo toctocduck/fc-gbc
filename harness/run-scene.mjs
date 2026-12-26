@@ -2,22 +2,29 @@
 // errore di codice (non di resa) senza aprire un browser.
 import { installFakeThree } from './fake-three.mjs';
 
+const problems0 = [];
+
 const THREE = installFakeThree();
 const { createScene } = await import('../js/station/scene.js');
 const world = await import('../js/station/world.js');
-const { RELEASE_COUNT } = await import('../js/station/wings.js');
 
 const canvas = globalThis.document.createElement('canvas');
-const bySlot = Array.from({ length: RELEASE_COUNT }, (_, index) => ({
-  title: `Release ${index + 1}`,
-  year: 2026,
-  tracks: [{ title: 'uno', duration: 100 }, { title: 'due', duration: 120 }],
-  stream: 'https://example.invalid/x.opus',
-  permalink: `/r${index + 1}/`,
-}));
+const scene = createScene(canvas, { three: THREE });
 
-const scene = createScene(canvas, { bySlot, three: THREE });
-const problems = [];
+// L'iPod in mano: deve esistere, essere agganciato alla camera e reggere un
+// cambio di brano senza errori. Non ci sono piu' console ne' jukebox.
+const info0 = scene.info();
+if (info0.ipod !== true) problems0.push('iPod non agganciato alla camera');
+if (info0.consoles) problems0.push('la scena disegna ancora console o jukebox');
+try {
+  scene.nowPlaying({ title: 'Prova', artist: 'Tommaso Croce', release: 'Novo Dia', cover: '/covers/x.jpg' });
+  scene.elapsed(42);
+  scene.saved(true);
+  scene.saved(false);
+} catch (error) {
+  problems0.push(`iPod: ${error.message}`);
+}
+const problems = problems0;
 for (let frame = 0; frame < 12; frame += 1) {
   try {
     scene.render({

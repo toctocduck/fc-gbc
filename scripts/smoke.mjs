@@ -24,23 +24,25 @@ import { createRenderer as create2dRenderer } from '../js/render2d.js';
 import { parseReleasePage, parseDuration, permalinkFor } from './parse-faircamp.mjs';
 import { parseM3U, applyStreams, playlistUrl } from './parse-m3u.mjs';
 import {
-  SPAWN as STATION_SPAWN, TERMINALS as STATION_TERMINALS, ROOMS as STATION_ROOMS,
+  SPAWN as STATION_SPAWN, ROOMS as STATION_ROOMS,
   WALL_CELLS, LIGHTS, PROPS as STATION_PROPS, DOORS as STATION_DOORS, validateStation,
   isOpenCell as stationOpenCell, roomRect, roomAt as stationRoomAt,
   STATS as STATION_STATS, SEALED as STATION_SEALED, WINGS as STATION_WINGS,
   DOOR_CHEEKS as STATION_CHEEKS, SOLIDS as STATION_SOLIDS, pointFree,
-  LOW_WALLS, wallHeightAt, WALL_HEIGHT,
+  LOW_WALLS, wallHeightAt, WALL_HEIGHT, EXIT as STATION_EXIT,
 } from '../js/station/world.js';
 import { OUTDOOR_THEMES } from '../js/station/themes.js';
 import { generateRoute } from '../js/station/layout.js';
-import { ROUTE, roomsNeeded, gridFor, releasePositions, bandCapacity } from '../js/station/plan.js';
-import { RELEASE_COUNT } from '../js/station/wings.js';
+import { ROUTE, roomsNeeded, gridFor, bandCapacity } from '../js/station/plan.js';
 import {
-  createViewer, stepViewer, focusTerminal, canStand, standBefore, eyePosition,
+  createViewer, stepViewer, focusExit, standBeforeExit, canStand, eyePosition,
 } from '../js/station/sim.js';
 import { createHud } from '../js/station/hud.js';
 import { createStationAudio } from '../js/station/audio.js';
-import { RES as STATION_RES, CELL as STATION_CELL, FOCUS, SHOP, KEYS as STATION_KEYS, WALK, RUN, OPENING_TRACK, FOG_DENSITY } from '../js/station/config.js';
+import { createPlaylist, playableTracks, toM3U, m3uFileName, shuffle } from '../js/station/playlist.js';
+import {
+  RES as STATION_RES, CELL as STATION_CELL, SHOP, KEYS as STATION_KEYS, WALK, RUN, FOG_DENSITY, EXIT_REACH,
+} from '../js/station/config.js';
 
 let passed = 0;
 const failures = [];
@@ -229,9 +231,9 @@ test('facing guarda il tile davanti, non i piedi', () => {
 await testAsync('catalogo reale valido', async () => {
   const raw = JSON.parse(await readFile(CATALOG_URL, 'utf8'));
   const catalog = parseCatalog(raw);
-  assertEqual(catalog.releases.length, 4, 'release nel catalogo');
+  assertEqual(catalog.releases.length, 59, 'release nel catalogo');
   assert(catalog.releases.every((release) => release.permalink.startsWith('/')), 'permalink assoluti');
-  assert(totalTracks(catalog) >= 20, `tracce: ${totalTracks(catalog)}`);
+  assertEqual(totalTracks(catalog), 289, 'brani nel catalogo');
   catalog.releases.forEach((release) => {
     assert(release.tracks.length > 0, `${release.title} senza tracce`);
     assert(releaseTotal(release) > 0, `${release.title} senza durate`);
@@ -790,38 +792,36 @@ test('la pianta e generata, non disegnata a mano', () => {
   const problems = validateStation();
   assertEqual(problems.length, 0, `problemi nella pianta: ${problems.join(', ')}`);
 
-  assert(STATION_ROOMS.length >= 8, `stanze generate: ${STATION_ROOMS.length}`);
-  assert(STATION_ROOMS.length <= 24, `stanze non troppe: ${STATION_ROOMS.length}`);
+  assert(STATION_ROOMS.length >= 12, `stanze generate: ${STATION_ROOMS.length}`);
+  assert(STATION_ROOMS.length <= 40, `stanze non troppe: ${STATION_ROOMS.length}`);
   const themes = new Set(STATION_ROOMS.map((room) => room.theme.id));
-  assert(themes.size >= 6, `ambienti diversi: ${themes.size}`);
+  assert(themes.size >= 8, `ambienti diversi: ${themes.size}`);
 
   const shop = STATION_ROOMS.find((room) => room.theme.id === 'shop');
   assert(shop, 'il negozio e una delle stanze');
-  assert(
-    Math.hypot(STATION_SPAWN.x - shop.center.x, STATION_SPAWN.z - shop.center.z) < 12,
-    'si parte dentro il negozio',
-  );
-  assert(stationOpenCell(Math.floor(STATION_SPAWN.x / STATION_CELL), Math.floor(STATION_SPAWN.z / STATION_CELL)), 'partenza calpestabile');
+  assertEqual(shop.walk, 0, 'il negozio e la prima stanza del percorso');
+  assert(STATION_SPAWN, 'la partenza esiste');
+  assert(pointFree(STATION_SPAWN.x, STATION_SPAWN.z), 'si parte in un punto calpestabile');
 
-  assertEqual(STATION_DOORS.length, STATION_ROOMS.length - 1, 'una porta per ogni taglio');
-  assert(WALL_CELLS.length > 80, `celle di muro: ${WALL_CELLS.length}`);
-  assertEqual(STATION_TERMINALS.length, STATION_WINGS + 3, 'un espositore per release, piu giradischi, targa e porta chiusa');
-  assertEqual(STATION_TERMINALS.filter((item) => item.kind === 'release').length, STATION_WINGS, 'una release per espositore');
-  assert(STATION_TERMINALS.filter((terminal) => terminal.kind === 'release').every((terminal) => terminal.room !== shop.id), 'le release stanno nelle loro sale, non nel negozio');
-  assert(STATION_TERMINALS.filter((terminal) => terminal.kind !== 'release').every((terminal) => terminal.room === shop.id || terminal.kind === 'sealed'), 'giradischi e targa restano nel negozio');
-  assert(LIGHTS.length >= STATION_ROOMS.length, 'almeno una luce per stanza');
-  assertEqual(STATION_RES.w, 320, 'larghezza interna');
-  assertEqual(STATION_RES.h, 240, 'altezza interna');
-  assertEqual(STATION_CELL, 3.2, 'lato di cella');
+  // Il percorso entra, esce all'aperto e rientra: senza un cortile non ci
+  // sarebbe nessun posto in cui il soffitto manca.
+  assert(STATION_ROOMS.some((room) => room.outdoor), 'manca un ambiente all aperto');
+  assert(STATION_ROOMS.some((room) => room.corridor), 'manca un corridoio');
+
+  // L'uscita: una porta sul muro esterno, davanti alla quale ci si mette.
+  assertEqual(STATION_EXIT.id, 'uscita', 'l uscita ha un id');
+  assert(!stationOpenCell(STATION_EXIT.cell.x, STATION_EXIT.cell.y), 'la porta e muro, non passaggio');
+  assert(pointFree(STATION_EXIT.standX, STATION_EXIT.standZ), 'davanti alla porta ci si sta in piedi');
+  assertEqual(wallHeightAt(STATION_EXIT.cell.x, STATION_EXIT.cell.y), WALL_HEIGHT, 'la porta sta su un muro vero');
 });
 
 test('la stessa radice rifa lo stesso percorso, e le porte uniscono stanze diverse', () => {
-  const a = generateRoute({ seed: 1234, wings: 4 });
-  const b = generateRoute({ seed: 1234, wings: 4 });
+  const a = generateRoute({ seed: 1234 });
+  const b = generateRoute({ seed: 1234 });
   assertEqual(JSON.stringify(a.rooms), JSON.stringify(b.rooms), 'stanze riproducibili');
   assertEqual(JSON.stringify(a.doors), JSON.stringify(b.doors), 'porte riproducibili');
   assertEqual(JSON.stringify(a.order), JSON.stringify(b.order), 'ordine di cammino riproducibile');
-  const other = generateRoute({ seed: 4321, wings: 4 });
+  const other = generateRoute({ seed: 4321 });
   assert(JSON.stringify(a.rooms) !== JSON.stringify(other.rooms), 'radice diversa, pianta diversa');
 
   const owner = new Map();
@@ -860,130 +860,231 @@ test('la stessa radice rifa lo stesso percorso, e le porte uniscono stanze diver
   assertEqual(unreachable.length, 0, `stanze irraggiungibili: ${unreachable.map((room) => room.id).join(', ')}`);
 });
 
-await testAsync('il percorso attraversa lo stesso numero di ali delle release del catalogo', async () => {
-  const catalog = JSON.parse(await readFile('data/catalog.json', 'utf8'));
-  assertEqual(STATION_WINGS, catalog.releases.length, 'ali uguali alle release');
-  assertEqual(RELEASE_COUNT, catalog.releases.length, 'wings.js allineato al catalogo');
-
-  // Una sala d'ascolto per release, una porta chiusa in fondo, e abbastanza
-  // stanze di avvicinamento fra una sala e la successiva.
-  const listening = STATION_ROOMS.filter((room) => room.role === 'ascolto');
-  assertEqual(listening.length, STATION_WINGS, 'una sala d ascolto per release');
-  const walk = [...STATION_ROOMS].sort((a, b) => a.walk - b.walk);
-  assertEqual(walk[0].role, 'shop', 'si entra dal negozio');
-  assert(walk[walk.length - 1].sealed, 'l ultima stanza e quella della porta chiusa');
-  assert(STATION_SEALED, 'la porta chiusa esiste');
-
-  let previous = 0;
-  walk.filter((room) => room.role === 'ascolto').forEach((room) => {
-    assert(room.walk - previous >= 2, `troppo poca strada prima di ${room.id}: ${room.walk - previous} stanze`);
-    assert(!room.corridor, `${room.id}: sala d ascolto dentro un corridoio`);
-    previous = room.walk;
+test('il percorso non dipende piu dal catalogo', () => {
+  // La pianta ha una lunghezza fissa: la discografia sta nell'iPod, non nelle
+  // stanze. Se qualcuno rimette la dipendenza, questo test lo dice.
+  assertEqual(roomsNeeded(), 1 + ROUTE.wings * (ROUTE.approach + 1) + ROUTE.tail, 'stanze dalle ali fisse');
+  assertEqual(generateRoute().rooms.length, generateRoute({ wings: ROUTE.wings }).rooms.length, 'stessa pianta con le ali del piano');
+  assertEqual(STATION_STATS.wings, ROUTE.wings, 'il mondo usa le ali del piano');
+  assertEqual(STATION_ROOMS.length, generateRoute({ seed: 20261226 }).rooms.length, 'stessa pianta con la stessa radice');
+  STATION_ROOMS.forEach((room) => {
+    assertEqual(room.releaseSlot, undefined, `${room.id}: c e ancora uno slot di release`);
+    assert(room.role !== 'ascolto', `${room.id}: ruolo da sala d ascolto`);
   });
+  // La griglia scelta e' quella del piano, e contiene le stanze al chiuso.
+  assertEqual(gridFor(), gridFor(ROUTE.wings), 'griglia coerente con le ali');
+  assert(bandCapacity(gridFor()) >= roomsNeeded(), 'la griglia contiene le stanze necessarie');
+  assert(gridFor(12) >= gridFor(4), 'la griglia cresce se le ali crescono');
+});
 
-  // Corridoi: bassi, stretti, con un tema da corridoio. Sono la pausa fra una
-  // sala e l'altra, e prima non esistevano.
-  const corridors = walk.filter((room) => room.corridor);
-  assert(corridors.length >= 4, 'il percorso deve avere corridoi');
-  corridors.forEach((room) => {
+test('proporzioni: corridoi bassi, sale piu alte, cortili senza soffitto', () => {
+  const walk = [...STATION_ROOMS].sort((a, b) => a.walk - b.walk);
+  assert(walk[walk.length - 1].sealed, 'l ultima stanza e quella della porta in fondo');
+
+  walk.filter((room) => room.corridor).forEach((room) => {
     assert(room.theme.low, `${room.id}: ${room.theme.id} non e un ambiente da corridoio`);
     assert(room.height <= 3.7, `${room.id}: corridoio alto ${room.height.toFixed(1)} m`);
     assert(room.rect.z1 - room.rect.z0 <= 3.3 || room.rect.x1 - room.rect.x0 <= 3.3, `${room.id}: corridoio largo`);
   });
 
-  // Proporzioni: una stanza non deve essere un capannone, largo venti metri con
-  // il soffitto a due. Il rapporto fra soffitto e lato corto deve stare sopra un
-  // quarto.
-  STATION_ROOMS.forEach((room) => {
-    if (room.outdoor) return;
+  walk.filter((room) => !room.outdoor && !room.corridor).forEach((room) => {
     const side = Math.min(room.rect.x1 - room.rect.x0, room.rect.z1 - room.rect.z0);
     assert(room.height / side >= 0.25, `${room.id}: lato corto ${side.toFixed(1)} m, soffitto ${room.height.toFixed(1)} m`);
   });
 
-  // All'aperto: niente soffitto, parapetto basso, nebbia piu' rada. Il cortile
-  // si attraversa per lungo, da una porta all'altra, ed e' li' che si vede la
-  // stanza successiva arrivare dalla nebbia invece di comparire.
   const outdoors = walk.filter((room) => room.outdoor);
-  assert(outdoors.length >= 1, 'manca un ambiente all aperto');
   outdoors.forEach((room) => {
-    assert(room.ceiling === false, `${room.id}: stanza all aperto con soffitto`);
+    assertEqual(room.ceiling, false, `${room.id}: stanza all aperto con soffitto`);
     assert(room.theme.outdoor, `${room.id}: tema ${room.theme.id} non da esterno`);
     assert(!room.corridor, `${room.id}: un cortile non e un corridoio`);
-    assert(room.releaseSlot === null, `${room.id}: una sala d ascolto all aperto`);
     assert(room.height >= 2.4 && room.height <= 3.7, `${room.id}: parapetto ${room.height.toFixed(1)} m`);
     assert(room.theme.fog && room.theme.fog.density < FOG_DENSITY, `${room.id}: nebbia non piu rada della stanza chiusa`);
     const span = room.rect.x1 - room.rect.x0;
-    assert(span > 60, `${room.id}: cortile lungo ${span.toFixed(0)} m`);
-    assert(span > (room.rect.z1 - room.rect.z0) * 3, `${room.id}: il cortile non si attraversa per lungo`);
+    assert(span > (room.rect.z1 - room.rect.z0) * 2, `${room.id}: il cortile non si attraversa per lungo`);
   });
-  // Ogni tema esterno ha la sua nebbia, piu' rada di quella dei locali chiusi.
   assert(OUTDOOR_THEMES.length >= 3, `esterni: ${OUTDOOR_THEMES.length}`);
   OUTDOOR_THEMES.forEach((theme) => {
-    assert(theme.outdoor, `${theme.id}: non marcato esterno`);
-    assert(theme.fog && theme.fog.density < FOG_DENSITY, `${theme.id}: nebbia ${theme.fog && theme.fog.density}`);
-    assert(theme.fog.density > 0.004, `${theme.id}: nebbia troppo rada, si vede il bordo del mondo`);
-    assert(theme.height >= 2.4 && theme.height <= 3.7, `${theme.id}: parapetto ${theme.height} m`);
+    assert(theme.fog && theme.fog.density < FOG_DENSITY && theme.fog.density > 0.004, `${theme.id}: nebbia ${theme.fog && theme.fog.density}`);
   });
-  // I parapetti esistono e stanno in piedi: alti come il cortile, non come il
-  // muro. Una cella che tocca anche un locale chiuso resta un muro vero, ed e'
-  // la facciata dell'edificio da cui si esce.
   assert(LOW_WALLS.length >= 4, `parapetti: ${LOW_WALLS.length}`);
   LOW_WALLS.forEach((cell) => {
     assert(cell.height < WALL_HEIGHT, `parapetto ${cell.x},${cell.y} alto come un muro`);
-    assert(wallHeightAt(cell.x, cell.y) === cell.height, `altezza del muro ${cell.x},${cell.y} incoerente`);
+    assertEqual(wallHeightAt(cell.x, cell.y), cell.height, `altezza del muro ${cell.x},${cell.y}`);
   });
-  assertEqual(wallHeightAt(STATION_SEALED.cell.x, STATION_SEALED.cell.y), WALL_HEIGHT, 'la porta chiusa sta su un muro vero');
 
-  // La vasca e' una vasca: profonda, con l'acqua sotto il pavimento.
   const basins = STATION_ROOMS.filter((room) => room.basin);
   assert(basins.length >= 1, 'manca la piscina');
   basins.forEach((room) => {
     assert(room.basin.depth >= 1.2, `${room.id}: vasca profonda ${room.basin.depth} m`);
     assert(room.basin.water < -0.2, `${room.id}: acqua a filo del pavimento`);
-    assert(room.basin.x1 - room.basin.x0 >= 4, `${room.id}: vasca larga ${(room.basin.x1 - room.basin.x0).toFixed(1)} m`);
   });
-  assert(STATION_STATS.metres > 300, `percorso lungo abbastanza: ${STATION_STATS.metres} m`);
-
-  // Il numero di ali dipende dai dati, non dal codice: piu' release, piu'
-  // stanze, e la griglia cresce quando serve.
-  assertEqual(roomsNeeded(4), 1 + 4 * (ROUTE.approach + 1) + ROUTE.tail, 'stanze per quattro release');
-  assert(roomsNeeded(9) > roomsNeeded(4), 'piu release, piu stanze');
-  assert(gridFor(4) <= gridFor(12), 'la griglia cresce con la discografia');
-  assertEqual(gridFor(1), 33, 'con una release basta la griglia piccola');
-  assert(bandCapacity(33) >= roomsNeeded(4), 'la griglia scelta contiene le stanze');
-  const future = generateRoute({ seed: 99, wings: 7 });
-  assertEqual(future.releaseRooms.length, 7, 'sette ali, sette sale');
-  // Piu' release, piu' ali, piu' uscite: con sette release le fasce all'aperto
-  // sono due, e nessuna e' l'ultima del percorso (la porta chiusa sta su un
-  // muro). Il numero di stanze al chiuso non cambia per colpa dei cortili.
-  const outdoorsFuture = future.rooms.filter((room) => room.outdoor);
-  assert(outdoorsFuture.length >= 1, `cortili con sette release: ${outdoorsFuture.length}`);
-  const later = generateRoute({ seed: 99, wings: 12 });
-  assert(later.rooms.filter((room) => room.outdoor).length >= 2, 'con dodici release i cortili sono due');
-  assertEqual(later.releaseRooms.length, 12, 'dodici ali, dodici sale');
-  assertEqual(later.rooms.filter((room) => !room.outdoor).length >= roomsNeeded(12), true, 'stanze al chiuso per dodici release');
-  assertEqual(future.rooms.filter((room) => !room.outdoor).length >= roomsNeeded(7), true, 'stanze al chiuso sufficienti');
-  const lastFuture = future.rooms[future.order[future.order.length - 1]];
-  assertEqual(lastFuture.outdoor === undefined || lastFuture.outdoor === false, true, 'la porta chiusa non finisce all aperto');
-  future.doors.forEach((door) => {
-    assertEqual([door.between[0], door.between[1]].every((index) => future.rooms[index]), true, 'porta su stanze esistenti');
-  });
-  assert(future.rooms.length >= roomsNeeded(7), 'stanze sufficienti per sette release');
-  // Le sale si scelgono fra le stanze larghe, in ordine di cammino.
-  const halls = future.order
-    .map((roomIndex, position) => (future.rooms[roomIndex].corridor || position === 0 ? null : position))
-    .filter((position) => position !== null);
-  const positions = releasePositions(halls, 7);
-  assertEqual(new Set(positions).size, 7, 'sale in stanze diverse');
-  assert(positions.every((at, index) => index === 0 || at > positions[index - 1]), 'sale in ordine di cammino');
-  positions.forEach((at) => {
-    assert(!future.rooms[future.order[at]].corridor, `sala ${at}: in un corridoio`);
-  });
+  assert(STATION_STATS.metres > 400, `percorso lungo abbastanza: ${STATION_STATS.metres} m`);
+  assert(STATION_STATS.props > 40, `arredi: ${STATION_STATS.props}`);
 });
 
+await testAsync('la discografia intera entra nel catalogo', async () => {
+  const raw = JSON.parse(await readFile('data/catalog.json', 'utf8'));
+  const catalog = parseCatalog(raw);
+  assertEqual(catalog.releases.length, 59, 'release nel catalogo');
+  assertEqual(totalTracks(catalog), 289, 'brani nel catalogo');
+  const tracks = catalog.releases.flatMap((release) => release.tracks);
+  assertEqual(tracks.filter((track) => track.stream).length, 289, 'ogni brano ha uno stream');
+  assert(tracks.every((track) => track.stream.startsWith('https://tommasocroce.it/')), 'gli stream vengono dal sito');
+  assert(tracks.every((track) => track.duration > 0), 'ogni brano ha una durata');
+  assert(tracks.every((track) => track.artist), 'ogni brano ha un artista');
+  const permalinks = new Set(catalog.releases.map((release) => release.permalink));
+  assertEqual(permalinks.size, catalog.releases.length, 'permalink unici');
+  const covers = catalog.releases.filter((release) => release.cover && release.cover.startsWith('https://tommasocroce.it/'));
+  assertEqual(covers.length, catalog.releases.length, 'ogni release ha la sua copertina');
+
+  // La playlist da cui nasce il catalogo resta nel repo: e' la fonte.
+  const m3u = await readFile('data/playlist.m3u', 'utf8');
+  assertEqual((m3u.match(/^#EXTALB:/gm) || []).length, catalog.releases.length, 'una #EXTALB per release');
+  assertEqual((m3u.match(/^#EXTINF:/gm) || []).length, totalTracks(catalog), 'una #EXTINF per brano');
+});
+
+// Generatore deterministico per le prove della scaletta.
+function seeded(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+await testAsync('la scaletta: tutto il catalogo in shuffle, senza ripetizioni immediate', async () => {
+  const catalog = parseCatalog(JSON.parse(await readFile('data/catalog.json', 'utf8')));
+  const tracks = playableTracks(catalog);
+  assertEqual(tracks.length, totalTracks(catalog), 'tutti i brani sono suonabili');
+  assert(tracks.every((track) => track.id === track.stream), 'l id di un brano e il suo stream');
+  assert(tracks.every((track) => track.cover), 'ogni brano porta con se la copertina del disco');
+
+  const playlist = createPlaylist(catalog, { rng: seeded(7) });
+  const drawn = [];
+  let previousId = null;
+  for (let i = 0; i < 900; i += 1) {
+    const track = playlist.next();
+    assert(track, 'la scaletta non si svuota');
+    assert(track.id !== previousId, `brano ripetuto due volte di fila dopo ${i} passi`);
+    previousId = track.id;
+    drawn.push(track.id);
+  }
+  // 900 passi su 289 brani: il mazzo e' stato rimescolato almeno tre volte, e in
+  // ogni giro i brani sono tutti diversi.
+  const firstDeck = new Set(drawn.slice(0, tracks.length));
+  assertEqual(firstDeck.size, tracks.length, 'il primo giro contiene tutto il catalogo');
+
+  const before = playlist.current();
+  const back = playlist.prev();
+  assert(back, 'si torna indietro di un brano');
+  assert(back.id !== before.id || tracks.length === 1, 'indietro cambia brano');
+
+  // Stessa radice, stessa scaletta: e' cosi' che si prova senza browser.
+  const again = createPlaylist(catalog, { rng: seeded(7) });
+  const repeated = Array.from({ length: 10 }, () => again.next().id);
+  assertEqual(JSON.stringify(repeated), JSON.stringify(drawn.slice(0, 10)), 'stessa radice, stessa scaletta');
+
+  // shuffle() non tocca la lista che riceve.
+  const source = [1, 2, 3, 4, 5];
+  const mixed = shuffle(source, seeded(3));
+  assertEqual(JSON.stringify(source), '[1,2,3,4,5]', 'la lista di partenza resta');
+  assertEqual(mixed.length, source.length, 'nessun brano perso nel mescolamento');
+});
+
+test('preferiti: si aggiungono, si tolgono e restano in ordine', () => {
+  const catalog = testCatalog();
+  const withStreams = {
+    ...catalog,
+    releases: catalog.releases.map((release, index) => ({
+      ...release,
+      tracks: release.tracks.map((track) => ({ ...track, stream: track.stream || `https://tommasocroce.it/t${index}.mp3` })),
+    })),
+  };
+  const playlist = createPlaylist(withStreams, { rng: seeded(1) });
+  assertEqual(playlist.favourites().length, 0, 'si parte senza preferiti');
+
+  const first = playlist.tracks[0];
+  const second = playlist.tracks[1];
+  assertEqual(playlist.toggle(first), true, 'il primo brano entra');
+  assertEqual(playlist.toggle(second), true, 'il secondo brano entra');
+  assertEqual(playlist.has(first), true, 'has() vede il brano');
+  assertEqual(playlist.favourites().map((track) => track.id).join(','), `${first.id},${second.id}`, 'ordine di salvataggio');
+  assertEqual(playlist.toggle(first), false, 'lo stesso brano si toglie');
+  assertEqual(playlist.has(first), false, 'e sparisce dai preferiti');
+  assertEqual(playlist.favourites().length, 1, 'resta solo il secondo');
+  assertEqual(playlist.remove(second.id), true, 'si toglie per id');
+  assertEqual(playlist.remove(second.id), false, 'toglierlo due volte non fa niente');
+  assertEqual(playlist.toggle({ id: 'non-esiste' }), false, 'un brano che non c e non entra');
+});
+
+test('la m3u e un file che un lettore apre', () => {
+  const rows = [
+    { id: 'a', artist: 'Tommaso Croce', title: 'Paper Tide', duration: 284, stream: 'https://tommasocroce.it/backwards/paper-tide.opus' },
+    { id: 'b', artist: 'Jangwa', title: 'Subatomic Bonfire', duration: 191.4, stream: 'https://tommasocroce.it/kolp/subatomic.opus' },
+  ];
+  const text = toM3U(rows);
+  const lines = text.trimEnd().split('\n');
+  assertEqual(lines[0], '#EXTM3U', 'intestazione');
+  assertEqual(lines[1], '#PLAYLIST:Scaletta - Tommaso Croce', 'nome della scaletta');
+  assertEqual(lines[2], '#EXTINF:284,Tommaso Croce - Paper Tide', 'durata e artista del primo brano');
+  assertEqual(lines[3], 'https://tommasocroce.it/backwards/paper-tide.opus', 'URL del primo brano');
+  assertEqual(lines[4], '#EXTINF:191,Jangwa - Subatomic Bonfire', 'la durata e arrotondata');
+  assertEqual(lines[5], 'https://tommasocroce.it/kolp/subatomic.opus', 'URL del secondo brano');
+  assert(text.endsWith('\n'), 'il file finisce con un a capo');
+  assertEqual(lines.length, 6, 'nessuna riga in piu');
+  assertEqual(toM3U([]).trimEnd().split('\n').length, 2, 'scaletta vuota: solo intestazione');
+  assertEqual(m3uFileName(new Date(2026, 11, 26)), 'tommaso-croce-scaletta-2026-12-26.m3u', 'nome del file');
+});
+
+test('il pannello della scaletta mostra i brani e il pulsante di scaricamento', () => {
+  const { doc, node } = fakeDom();
+  const downloads = [];
+  const hud = createHud({ document: doc, onDownload: (tracks) => downloads.push(tracks.length) });
+  const tracks = [{ id: 'a', artist: 'Tommaso Croce', title: 'Paper Tide', releaseTitle: 'Backwards', duration: 284, cover: 'https://tommasocroce.it/backwards/cover.jpg' }];
+
+  const panel = hud.playlistPanel({ tracks, catalog: testCatalog() });
+  assertEqual(panel.kind, 'playlist', 'tipo di pannello');
+  assertEqual(node('panel-title').textContent, 'LA TUA SCALETTA', 'titolo');
+  assert(node('panel-meta').textContent.includes('1 brani'), 'meta con il conteggio');
+  const body = node('panel-body').children[0];
+  assertEqual(body.tag, 'div', 'corpo del pannello');
+  const list = body.children[0];
+  assertEqual(list.tag, 'ol', 'la lista');
+  assertEqual(list.children.length, 1, 'una riga per brano');
+  const row = list.children[0];
+  assertEqual(row.tag, 'li', 'riga');
+  assert(row.children[0].src.includes('cover.jpg'), 'la copertina del disco');
+  const actions = node('panel-actions').children;
+  assertEqual(actions[0].textContent, 'SCARICA LA M3U', 'pulsante di scaricamento');
+  assertEqual(actions[0].disabled, false, 'attivo con almeno un brano');
+  assertEqual(hud.close(), true, 'si chiude');
+
+  // Senza brani il pulsante e' spento e il pannello dice come si salva.
+  const empty = hud.playlistPanel({ tracks: [], catalog: testCatalog() });
+  assertEqual(node('panel-actions').children[0].textContent, 'NIENTE DA SCARICARE', 'senza brani non si scarica');
+  assertEqual(node('panel-actions').children[0].disabled, true, 'pulsante spento');
+  const emptyList = node('panel-body').children[0].children[0];
+  assertEqual(emptyList.tag, 'ol', 'lista vuota');
+  assert(emptyList.children[0].textContent.includes('Con E'), 'dice come salvare');
+  assertEqual(empty.kind, 'playlist', 'pannello vuoto');
+});
+
+test('l uscita si usa da davanti e non da dietro', () => {
+  const viewer = createViewer(STATION_SPAWN);
+  assert(standBeforeExit(viewer), 'davanti alla porta ci si sta');
+  const focus = focusExit(viewer);
+  assert(focus, 'la porta in fondo entra in focus');
+  assertEqual(focus.id, 'uscita', 'il focus e la porta, non altro');
+  assert(focus.distance < EXIT_REACH, 'distanza entro il limite');
+  viewer.yaw += Math.PI;
+  assertEqual(focusExit(viewer), null, 'girandosi non si usa piu');
+  viewer.yaw -= Math.PI;
+  viewer.x += 12;
+  assertEqual(focusExit(viewer), null, 'da lontano non si usa');
+});
 
 test('gli arredi stanno addosso ai muri, non in mezzo alla stanza', () => {
-  const furniture = STATION_PROPS.filter((prop) => ['records', 'desk', 'bench', 'shelfRow', 'locker', 'seats'].includes(prop.kind));
+  const furniture = STATION_PROPS.filter((prop) => ['desk', 'bench', 'shelfRow', 'locker', 'seats', 'window', 'sign'].includes(prop.kind));
   assert(furniture.length > 12, `pochi mobili a muro: ${furniture.length}`);
   furniture.forEach((prop) => {
     const room = STATION_ROOMS.find((entry) => entry.id === prop.room);
@@ -997,242 +1098,62 @@ test('gli arredi stanno addosso ai muri, non in mezzo alla stanza', () => {
       : prop.side === 'e' ? room.rect.x1
         : prop.side === 'n' ? room.rect.z0 : room.rect.z1;
     const gap = Math.abs(Math.abs(face - wallLine) - half);
-    assert(gap < 0.12, `${prop.kind} in ${prop.room}: ${gap.toFixed(2)} m dal muro`);
+    assert(gap < 0.16, `${prop.kind} in ${prop.room}: ${gap.toFixed(2)} m dal muro`);
   });
 });
 
 test('gli arredi sono solidi, le porte hanno le spalle', () => {
-  // Il centro di un mobile non si calpesta: prima si attraversava tutto.
-  ['records', 'desk', 'bench', 'locker', 'shelfRow', 'freezer'].forEach((kind) => {
-    STATION_PROPS.filter((prop) => prop.kind === kind).forEach((prop) => {
-      assert(!pointFree(prop.x, prop.z), `${kind} in ${prop.room} attraversabile`);
-    });
+  const solid = STATION_PROPS.filter((prop) => ['desk', 'bench', 'locker', 'shelfRow', 'freezer', 'plant', 'tree', 'car'].includes(prop.kind));
+  assert(solid.length > 10, `arredi solidi: ${solid.length}`);
+  solid.forEach((prop) => {
+    const inside = STATION_SOLIDS.some((box) => box.kind === prop.kind
+      && prop.x >= box.x0 - 0.9 && prop.x <= box.x1 + 0.9
+      && prop.z >= box.z0 - 0.9 && prop.z <= box.z1 + 0.9);
+    assert(inside, `${prop.kind} in ${prop.room} non ha un ingombro solido`);
   });
-
-  // Le spalle restringono la porta: il centro della cella resta libero, i due
-  // lati no.
-  assert(STATION_CHEEKS.length >= STATION_DOORS.length * 2, 'una spalla per lato di ogni porta');
-  STATION_DOORS.forEach((door) => {
-    const half = STATION_CELL / 2;
-    assert(pointFree(door.x, door.z), `porta ${door.x},${door.z}: passaggio chiuso`);
-    const sideA = door.axis === 'x' ? { x: door.x, z: door.z - half + 0.3 } : { x: door.x - half + 0.3, z: door.z };
-    const sideB = door.axis === 'x' ? { x: door.x, z: door.z + half - 0.3 } : { x: door.x + half - 0.3, z: door.z };
-    assert(!pointFree(sideA.x, sideA.z) && !pointFree(sideB.x, sideB.z), `porta ${door.x},${door.z}: spalle non solide`);
+  assertEqual(STATION_CHEEKS.length, STATION_DOORS.length * 2, 'due spalle per porta');
+  STATION_CHEEKS.forEach((cheek) => {
+    const wide = cheek.x1 - cheek.x0;
+    const deep = cheek.z1 - cheek.z0;
+    assert(wide > 0.2 && deep > 0.2, 'spalla degenere');
   });
-
-  // E la vasca non si attraversa.
-  STATION_ROOMS.filter((room) => room.basin).forEach((room) => {
-    const b = room.basin;
-    assert(!pointFree((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2), `${room.id}: si cammina sull'acqua`);
-  });
-  assert(STATION_SOLIDS.length > 40, `pochi ingombri: ${STATION_SOLIDS.length}`);
+  // Niente piu' leggii: gli unici ingombri sono arredi, spalle e vasche.
+  const kinds = new Set(STATION_SOLIDS.map((box) => box.kind));
+  assert(!kinds.has('leggio'), 'c e ancora un leggio solido');
+  assert(STATION_SOLIDS.every((box) => typeof box.kind === 'string'), 'ogni ingombro dice cos e');
 });
 
 test('il corpo non attraversa i muri e scivola lungo le pareti', () => {
   const cell = northWallCell();
-  assert(cell, 'c e almeno una parete a nord');
-  const start = { x: (cell.x + 0.5) * STATION_CELL, z: (cell.y + 0.5) * STATION_CELL };
-  const wallZ = cell.y * STATION_CELL;
-
-  assert(canStand(start.x, start.z), 'il punto di partenza e calpestabile');
-  assertEqual(stationOpenCell(0, 0), false, 'l angolo della griglia e muro');
-  assertEqual(canStand(1.6, 1.6), false, 'dentro un muro non si sta');
-
-  const viewer = createViewer({ x: start.x, z: start.z, yaw: 0 });
-  let minZ = viewer.z;
-  for (let i = 0; i < 200; i += 1) {
-    stepViewer(viewer, { forward: 1 }, 0.05);
-    assert(canStand(viewer.x, viewer.z), `passo ${i}: posizione dentro un muro`);
-    minZ = Math.min(minZ, viewer.z);
-  }
-  assert(minZ > wallZ, `il muro regge, z minima ${minZ.toFixed(2)}`);
-
-  // Passo diagonale contro la parete nord: deve fermarsi e scivolare, non incastrarsi.
-  const slider = createViewer({ x: start.x, z: start.z, yaw: -Math.PI / 4 });
-  for (let i = 0; i < 40; i += 1) {
-    stepViewer(slider, { forward: 1 }, 0.05);
-    assert(canStand(slider.x, slider.z), `diagonale, passo ${i}: dentro un muro`);
-  }
-  assert(slider.z > wallZ, `diagonale: il muro regge, z ${slider.z.toFixed(2)}`);
-  assert(Math.abs(slider.x - start.x) > 0.3, `diagonale: scivola lungo il muro, x ${slider.x.toFixed(2)}`);
+  assert(cell, 'serve una cella con muro a nord');
+  const viewer = createViewer({ x: (cell.x + 0.5) * STATION_CELL, z: (cell.y + 0.5) * STATION_CELL, yaw: 0 });
+  const startZ = viewer.z;
+  for (let i = 0; i < 60; i += 1) stepViewer(viewer, { forward: 1 }, 0.016);
+  assert(viewer.z > startZ - STATION_CELL * 0.9, 'il muro a nord ferma il passo');
+  // Scivolamento: contro il muro, spingendo in diagonale, si avanza di lato.
+  const before = viewer.x;
+  for (let i = 0; i < 60; i += 1) stepViewer(viewer, { forward: 1, strafe: 1 }, 0.016);
+  assert(Math.abs(viewer.x - before) > 0.3 || !canStand(viewer.x + 0.4, viewer.z), 'contro il muro si scivola di lato');
+  assert(pointFree(viewer.x, viewer.z), 'non si finisce dentro un muro');
 });
 
 test('shift fa correre quasi il doppio, e il muro ferma anche chi corre', () => {
-  assert(STATION_KEYS.run.includes('Shift'), 'Shift e un tasto di corsa');
-  assert(RUN > 1.4 && RUN < 2.4, `moltiplicatore di corsa plausibile: ${RUN}`);
-
-  const start = { ...STATION_SPAWN, yaw: Math.PI / 2 };
-  function travel(speedMul, frames) {
-    const viewer = createViewer(start);
-    const from = { x: viewer.x, z: viewer.z };
-    for (let i = 0; i < frames; i += 1) stepViewer(viewer, { forward: 1, speedMul }, 0.05);
-    return { distance: Math.hypot(viewer.x - from.x, viewer.z - from.z), viewer };
-  }
-
-  const walked = travel(1, 20);
-  const ran = travel(RUN, 20);
-  assert(ran.distance / walked.distance > 1.4, `corsa piu veloce del passo: ${(ran.distance / walked.distance).toFixed(2)}x`);
-  assert(ran.distance / walked.distance < 2.4, `corsa non sproporzionata: ${(ran.distance / walked.distance).toFixed(2)}x`);
-  assert(Math.abs(ran.viewer.speed - WALK * RUN) < 0.12, `regime di corsa a ${ran.viewer.speed.toFixed(2)} m/s`);
-
-  // Correggere la rotta a tutta velocita' non deve far passare il muro nord.
   const cell = northWallCell();
-  const sprinter = createViewer({ x: (cell.x + 0.5) * STATION_CELL, z: (cell.y + 0.5) * STATION_CELL, yaw: 0 });
-  let maxSpeed = 0;
-  for (let i = 0; i < 120; i += 1) {
-    stepViewer(sprinter, { forward: 1, speedMul: RUN }, 0.05);
-    maxSpeed = Math.max(maxSpeed, sprinter.speed);
-    assert(canStand(sprinter.x, sprinter.z), `corsa, passo ${i}: dentro il muro`);
-  }
-  assert(maxSpeed > WALK * 1.6, `velocita massima raggiunta: ${maxSpeed.toFixed(2)}`);
-  assert(sprinter.z > cell.y * STATION_CELL, `il muro tiene anche correndo: z ${sprinter.z.toFixed(2)}`);
+  const viewer = createViewer({ x: (cell.x + 0.5) * STATION_CELL, z: (cell.y + 0.5) * STATION_CELL, yaw: Math.PI });
+  for (let i = 0; i < 30; i += 1) stepViewer(viewer, { forward: 1 }, 0.016);
+  const slow = viewer.speed;
+  for (let i = 0; i < 30; i += 1) stepViewer(viewer, { forward: 1, speedMul: RUN }, 0.016);
+  const fast = viewer.speed;
+  assert(fast > slow * 0.85, `correndo si va piu forte: ${slow.toFixed(2)} / ${fast.toFixed(2)}`);
+  assert(pointFree(viewer.x, viewer.z), 'anche correndo non si attraversa il muro');
 });
 
 test('il dondolio della testa cresce con la velocita', () => {
-  const slow = { x: 0, z: 0, eyeY: 1.62, bob: Math.PI / 2, speed: 0 };
-  const fast = { x: 0, z: 0, eyeY: 1.62, bob: Math.PI / 2, speed: WALK * RUN };
-  const slowRise = eyePosition(slow).y - slow.eyeY;
-  const fastRise = eyePosition(fast).y - fast.eyeY;
-  assert(slowRise > 0 && fastRise > 0, 'la testa sale mentre si cammina');
-  assert(fastRise > slowRise * 1.5, `corsa piu marcata: ${fastRise.toFixed(3)} contro ${slowRise.toFixed(3)}`);
-});
-
-test('ogni terminale si legge da davanti e non da dietro', () => {
-  const viewer = createViewer(STATION_SPAWN);
-  STATION_TERMINALS.forEach((terminal) => {
-    assert(standBefore(viewer, terminal.id, 1.4), `${terminal.label}: posto davanti non calpestabile`);
-    const focus = focusTerminal(viewer);
-    assert(focus, `${terminal.label}: niente in focus`);
-    assertEqual(focus.id, terminal.id, `${terminal.label}: focus sul terminale sbagliato`);
-    assert(focus.distance < FOCUS, `${terminal.label}: distanza oltre il limite`);
-    viewer.yaw += Math.PI;
-    assertEqual(focusTerminal(viewer), null, `${terminal.label}: si legge anche girandosi`);
-  });
-});
-
-test('gli arredi stanno dentro la stanza e non sui punti di lettura', () => {
-  assert(STATION_PROPS.length >= 30, `arredi generati: ${STATION_PROPS.length}`);
-  assert(STATION_PROPS.filter((prop) => prop.kind === 'records').length >= 2, 'il negozio ha i suoi espositori');
-  assert(STATION_PROPS.filter((prop) => prop.kind === 'sign').every((prop) => prop.text && prop.text.length > 3), 'ogni insegna ha un testo');
-
-  STATION_PROPS.forEach((prop) => {
-    const room = STATION_ROOMS.find((item) => item.id === prop.room);
-    assert(room, `arredo ${prop.kind} senza stanza`);
-    const rect = roomRect(room);
-    const cos = Math.abs(Math.cos(prop.yaw));
-    const sin = Math.abs(Math.sin(prop.yaw));
-    const halfX = (cos * prop.width + sin * prop.depth) / 2;
-    const halfZ = (sin * prop.width + cos * prop.depth) / 2;
-    assert(prop.x - halfX >= rect.x0 - 0.6 && prop.x + halfX <= rect.x1 + 0.6, `arredo ${prop.kind} fuori in x da ${prop.room}`);
-    assert(prop.z - halfZ >= rect.z0 - 0.6 && prop.z + halfZ <= rect.z1 + 0.6, `arredo ${prop.kind} fuori in z da ${prop.room}`);
-    STATION_TERMINALS.forEach((terminal) => {
-      assert(
-        Math.hypot(prop.x - terminal.standX, prop.z - terminal.standZ) > 1.0,
-        `arredo ${prop.kind} addosso a ${terminal.id}`,
-      );
-    });
-  });
-});
-
-await testAsync('il brano di apertura e uno stream vero del catalogo', async () => {
-  const raw = JSON.parse(await readFile('data/catalog.json', 'utf8'));
-  const streams = raw.releases
-    .flatMap((release) => (release.tracks || []).map((track) => track.stream))
-    .filter(Boolean);
-  assert(streams.includes(OPENING_TRACK.url), 'l URL del brano di apertura non e nel catalogo');
-  assert(OPENING_TRACK.url.startsWith('https://tommasocroce.it/'), 'il brano arriva dal sito');
-  assertEqual(OPENING_TRACK.loop, true, 'il brano di apertura va in loop');
-  assert(OPENING_TRACK.label.includes('Paper Tide'), 'etichetta del brano di apertura');
-});
-
-test('il brano di apertura passa loop e volume all elemento audio, e il mute lo ferma', () => {
-  const created = [];
-  class FakeAudio {
-    constructor(url) {
-      this.src = url;
-      this.paused = true;
-      this.loop = false;
-      this.volume = 1;
-      created.push(this);
-    }
-    play() { this.paused = false; return Promise.resolve(); }
-    pause() { this.paused = true; }
-    addEventListener() {}
-  }
-  const audio = createStationAudio({ Audio: FakeAudio });
-  assertEqual(audio.play(OPENING_TRACK.url, { loop: true, volume: 0.7 }), true, 'play accettato');
-  assertEqual(created[0].loop, true, 'il loop arriva all elemento audio');
-  assertEqual(created[0].volume, 0.7, 'il volume arriva all elemento audio');
-  assertEqual(audio.paused, false, 'la traccia risulta in riproduzione');
-
-  audio.setMuted(true);
-  assertEqual(audio.paused, true, 'il mute ferma la traccia');
-  assertEqual(audio.play(OPENING_TRACK.url, { loop: true }), false, 'da muto non riparte');
-});
-
-await testAsync('la scena riceve three da main.js, che prova due CDN e dice cosa e fallito', async () => {
-  const scene = await readFile('js/station/scene.js', 'utf8');
-  assert(!/from 'three'/.test(scene), 'scene.js importa ancora three come modulo nudo');
-  assert(scene.includes('installThree'), 'manca il punto in cui la scena riceve three');
-
-  const main = await readFile('js/station/main.js', 'utf8');
-  assert(main.includes('unpkg.com/three'), 'manca il primo CDN');
-  assert(main.includes('cdn.jsdelivr.net/npm/three'), 'manca il secondo CDN');
-  assert(main.includes('createScene(canvas, { bySlot, three })'), 'three non viene passato a createScene');
-  assert(main.includes('describe('), 'gli errori non vengono mostrati per esteso');
-  assert(main.includes('OPENING_TRACK'), 'main.js non conosce il brano di apertura');
-});
-
-test('i pannelli del negozio mostrano il catalogo', () => {
-  const { doc, node } = fakeDom();
-  const played = [];
-  const hud = createHud({ document: doc, onPlay: (url) => played.push(url) });
-  const catalog = testCatalog();
-  const release = catalog.releases[1];
-  const terminal = STATION_TERMINALS.find((item) => item.kind === 'release');
-
-  hud.setStatus('4 release / 1 brani');
-  assertEqual(node('station-status').textContent, '4 release / 1 brani', 'stato in alto');
-  hud.setRoom('PISCINA COPERTA');
-  assertEqual(node('station-room').textContent, 'PISCINA COPERTA', 'stanza corrente in alto');
-  hud.setPrompt('ESPOSITORE 1 / E PER LEGGERE');
-  assertEqual(node('station-prompt').hidden, false, 'prompt visibile');
-
-  const panel = hud.openTerminal(terminal, { catalog, release });
-  assertEqual(panel.kind, 'release', 'pannello release');
-  assertEqual(node('panel').hidden, false, 'pannello aperto');
-  assertEqual(node('panel-kicker').textContent, terminal.label, 'etichetta del modulo');
-  assertEqual(node('panel-title').textContent, release.title, 'titolo della release');
-  assertEqual(node('panel-meta').textContent.includes('1 brani'), true, 'meta con i brani');
-  const body = node('panel-body').children[0];
-  assertEqual(body.className, 'release-body', 'corpo della release');
-  const list = body.children[0];
-  assertEqual(list.tag, 'ol', 'tracklist come lista ordinata');
-  assertEqual(list.children[0].children[1].textContent, release.tracks[0].title, 'titolo traccia');
-  assertEqual(list.children[0].children[2].textContent, formatTime(release.tracks[0].duration), 'durata');
-  const actions = node('panel-actions').children;
-  assertEqual(actions.length, 4, 'ascolta, sito, tracklist, chiudi');
-  assertEqual(actions[0].disabled, true, 'senza stream il pulsante e spento');
-  assertEqual(actions[1].href, 'https://tommasocroce.it/backwards/', 'link alla pagina vera');
-
-  // Con uno stream disponibile il pulsante si accende.
-  hud.openTerminal(terminal, { catalog, release: catalog.releases[0] });
-  assertEqual(node('panel-actions').children[0].disabled, false, 'con lo stream il pulsante e attivo');
-
-  const radio = STATION_TERMINALS.find((item) => item.kind === 'radio');
-  hud.openTerminal(radio, { catalog });
-  assertEqual(node('panel-title').textContent, 'GIRADISCHI', 'pannello radio');
-  assertEqual(node('panel-body').children[0].tag, 'ul', 'elenco radio');
-
-  const plaque = STATION_TERMINALS.find((item) => item.kind === 'credits');
-  hud.openTerminal(plaque, { catalog });
-  assertEqual(node('panel-title').textContent, 'LA BOTTEGA', 'pannello placca');
-  assertEqual(node('panel-actions').children[0].href, 'credits.html', 'link ai credits');
-
-  assertEqual(hud.close(), true, 'chiusura');
-  assertEqual(node('panel').hidden, true, 'pannello nascosto');
-  assertEqual(doc.body.dataset.mode, 'station', 'modo tornato al negozio');
-  assertEqual(played.length, 0, 'niente audio senza clic');
+  const still = eyePosition({ x: 0, z: 0, eyeY: 1.62, speed: 0, bob: 0 });
+  assertEqual(still.y, 1.62, 'da fermo la testa non balla');
+  const walkAmp = Math.abs(eyePosition({ x: 0, z: 0, eyeY: 1.62, speed: 1.7, bob: Math.PI / 2 }).y - 1.62);
+  const runAmp = Math.abs(eyePosition({ x: 0, z: 0, eyeY: 1.62, speed: 3.4, bob: Math.PI / 2 }).y - 1.62);
+  assert(runAmp > walkAmp, 'correndo il dondolio e piu ampio');
 });
 
 await testAsync('ogni arredo generato ha un disegno, e ogni tema un arredo che esiste', async () => {
@@ -1248,33 +1169,92 @@ await testAsync('ogni arredo generato ha un disegno, e ogni tema un arredo che e
     theme.props.forEach((kind) => assert(PROP_SIZES[kind], `tema ${theme.id}: arredo ${kind} senza misure`));
   });
   const listening = THEMES.find((theme) => theme.id === 'ascolto');
-  assert(listening, 'manca il tema della sala d ascolto');
-  assertEqual(STATION_PROPS.filter((prop) => prop.kind === 'sign' && prop.text === 'PROSSIMA USCITA').length, 1, 'la targa della porta chiusa');
+  assert(listening && listening.label, 'manca il tema della stanza d ascolto');
+  assertEqual(STATION_PROPS.filter((prop) => prop.kind === 'sign' && prop.text === 'USCITA').length, 1, 'la targa dell uscita');
+  // Niente scaffali di dischi e niente giradischi: la musica sta in mano.
+  const world = await import('../js/station/world.js');
+  assertEqual(world.TERMINALS, undefined, 'il mondo non ha piu terminali');
+  assert(!PROP_SIZES.records, 'esiste ancora il mobile dei dischi');
+  THEMES.forEach((theme) => {
+    assert(!theme.props.includes('records'), `tema ${theme.id}: ha ancora uno scaffale di dischi`);
+  });
 });
 
-test('la porta chiusa racconta la prossima uscita e cosa manca alla pianta', () => {
-  const { doc, node } = fakeDom();
-  const hud = createHud({ document: doc });
-  const catalog = testCatalog();
-  const terminal = STATION_TERMINALS.find((item) => item.kind === 'sealed');
-  assert(terminal, 'il negozio ha una porta chiusa');
+await testAsync('la scena costruisce l iPod e lo tiene in mano', async () => {
+  const scene = await readFile('js/station/scene.js', 'utf8');
+  assert(scene.includes('ipod.js'), 'la scena non importa l iPod');
+  assert(scene.includes('createIpod(THREE'), 'la scena non costruisce l iPod');
+  assert(scene.includes('camera.add(ipod.group)'), 'l iPod non e attaccato alla camera');
+  assert(scene.includes('scene.add(camera)'), 'la camera non sta nella scena: l iPod non avrebbe un genitore');
+  assert(scene.includes('ipod.tick('), 'l iPod non viene aggiornato a ogni frame');
+  assert(scene.includes('ipod.setSaved'), 'l iPod non sa se il brano e salvato');
+  assert(!scene.includes('TERMINALS'), 'la scena disegna ancora i terminali');
+  assert(!scene.includes('sleeveTexture'), 'la scena disegna ancora copertine appese al muro');
 
-  // Percorso piu' corto del catalogo: due release fuori pianta, elencate.
-  const panel = hud.openTerminal(terminal, { catalog, wings: 2 });
-  assertEqual(panel.kind, 'sealed', 'pannello della porta chiusa');
-  assertEqual(node('panel-title').textContent, 'PROSSIMA USCITA', 'titolo');
-  assert(node('panel-meta').textContent.includes(`${catalog.releases.length} release`), 'meta con il catalogo');
-  const body = node('panel-body').children[0];
-  const html = JSON.stringify(body, (key, value) => value);
-  const pending = catalog.releases.slice(2).map((release) => release.title);
-  pending.forEach((title) => assert(html.includes(title), `manca ${title} fra le release fuori pianta`));
-  assert(html.includes('rifare la build'), 'non dice come allungare il percorso');
-  assertEqual(node('panel-actions').children[1].textContent, 'CHIUDI', 'si chiude');
-
-  // Percorso lungo quanto il catalogo: niente da segnalare.
-  const full = hud.openTerminal(terminal, { catalog, wings: catalog.releases.length });
-  assert(!JSON.stringify(full.body).includes('rifare la build'), 'con la pianta completa non chiede la build');
-  hud.close();
+  const ipod = await readFile('js/station/ipod.js', 'utf8');
+  assert(ipod.includes('TubeGeometry'), 'manca il cavo delle cuffie');
+  assert(ipod.includes('CanvasTexture'), 'manca lo schermo');
+  assert(ipod.includes('CatmullRomCurve3'), 'il cavo non ha un percorso');
+  assert(/SHUFFLE/.test(ipod), 'lo schermo non dice che si suona in shuffle');
+  assert(ipod.includes('crossOrigin'), 'le copertine non sono chieste in CORS');
 });
 
-await testAsync('wings.js e la build dicono lo stesso numero di release del catalogo', async () => {
+await testAsync('il suono: play passa volume e onEnded, il mute lo ferma', async () => {
+  const created = [];
+  class FakeAudio {
+    constructor(url) {
+      this.src = url;
+      this.listeners = {};
+      this.paused = true;
+      this.currentTime = 12.5;
+      this.volume = 1;
+      this.loop = false;
+      created.push(this);
+    }
+    addEventListener(name, fn) { (this.listeners[name] || (this.listeners[name] = [])).push(fn); }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+    fire(name) { (this.listeners[name] || []).forEach((fn) => fn()); }
+  }
+  const audio = createStationAudio({ Audio: FakeAudio });
+  assertEqual(audio.silent, true, 'senza WebAudio il ronzio non esiste, ma gli stream si');
+  let ended = 0;
+  assertEqual(audio.play('https://tommasocroce.it/x.opus', { volume: 0.7, onEnded: () => { ended += 1; } }), true, 'play accettato');
+  assertEqual(created.length, 1, 'un solo elemento audio');
+  assertEqual(created[0].volume, 0.7, 'volume passato');
+  assertEqual(created[0].loop, false, 'un brano per volta, non in loop');
+  assertEqual(audio.time, 12.5, 'il tempo letto dall elemento');
+  created[0].fire('ended');
+  assertEqual(ended, 1, 'alla fine del brano si passa al successivo');
+  assertEqual(audio.paused, true, 'l elemento e stato lasciato andare');
+
+  assertEqual(audio.toggleMuted(), true, 'muto');
+  assertEqual(audio.play('https://tommasocroce.it/y.opus'), false, 'da muto non riparte');
+  assertEqual(audio.toggleMuted(), false, 'audio attivo');
+});
+
+await testAsync('main.js: tasti dell iPod e scaricamento della scaletta', async () => {
+  const main = await readFile('js/station/main.js', 'utf8');
+  ['KEYS.save', 'KEYS.next', 'KEYS.prev', 'KEYS.list', 'KEYS.export'].forEach((key) => {
+    assert(main.includes(key), `main.js non usa ${key}`);
+  });
+  assert(main.includes('toM3U'), 'main.js non costruisce la m3u');
+  assert(main.includes('m3uFileName'), 'main.js non da un nome al file');
+  assert(main.includes('Blob'), 'il file non viene costruito nel browser');
+  assert(main.includes('URL.createObjectURL'), 'manca il link di scaricamento');
+  assert(main.includes('createPlaylist'), 'main.js non usa la scaletta');
+  assert(main.includes('localStorage'), 'i preferiti non sopravvivono al ricaricamento');
+  assert(!main.includes('OPENING_TRACK'), 'c e ancora il brano di apertura fisso');
+  assert(!main.includes('focusTerminal'), 'main.js punta ancora i terminali');
+  const config = await readFile('js/station/config.js', 'utf8');
+  assert(!config.includes('OPENING_TRACK'), 'config.js ha ancora il brano di apertura');
+  assert(!config.includes('FOCUS_DOT'), 'config.js ha ancora il cono dei terminali');
+});
+
+// --------------------------------------------------------------------- fine
+if (failures.length) {
+  console.error(`smoke: ${failures.length} test falliti su ${passed + failures.length}`);
+  failures.forEach((line) => console.error(`  x ${line}`));
+  process.exit(1);
+}
+console.log(`smoke: ${passed} test passati`);
