@@ -349,39 +349,84 @@ body[data-started="1"] .transport { display: flex; }
 
 .prompt:hover { background: var(--screen); color: #100a17; }
 
-/* Il primo messaggio: poche righe, in minuscolo, e sparisce al primo clic.
-   Prima era una riga sola di barre oblique in maiuscolo, che sembrava un
-   contratto da firmare. */
-.start-hint {
+/* La schermata d'avvio: prende tutto il riquadro del gioco, un titolo, una riga
+   e un bottone. Prima era una card appoggiata in basso, sopra la scena gia'
+   disegnata: sembrava un avviso da leggere mentre si camminava, non un inizio.
+   Lo z-index sta sotto i pannelli (10) e sopra l'HUD: se il 3D non parte, il
+   riquadro del catalogo si apre davanti a questa schermata e non dietro. */
+.start {
   position: absolute;
-  left: 50%;
-  bottom: 1.1rem;
-  transform: translateX(-50%);
-  margin: 0;
-  padding: 0.7rem 0.95rem;
-  width: min(24rem, 92%);
-  text-align: left;
-  font-size: 0.72rem;
-  line-height: 1.5;
-  letter-spacing: 0.01em;
-  color: var(--dim);
-  background: rgba(16, 10, 23, 0.68);
-  border: 1px solid var(--line);
+  inset: 0;
+  display: grid;
+  /* Il riquadro e' 4:3 e su un telefono in verticale e' basso: se la card non ci
+     sta, si scorre invece di sparire. Il centraggio lo fanno i margini auto,
+     non place-items, perche' un elemento centrato cosi' che sborda resta
+     tagliato in alto e non si recupera con lo scorrimento. */
+  overflow-y: auto;
+  padding: 1.2rem;
+  background: radial-gradient(circle at 50% 44%, rgba(38, 16, 44, 0.86), rgba(8, 6, 12, 0.95) 72%);
+  z-index: 6;
 }
 
-.start-hint p { margin: 0 0 0.35rem; }
-.start-hint p:last-child { margin-bottom: 0; }
+.start-card {
+  margin: auto;
+  width: min(21rem, 100%);
+  text-align: left;
+}
+
+.start-kicker {
+  margin: 0;
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
 
 .start-title {
-  font-size: 0.66rem;
-  letter-spacing: 0.18em;
+  margin: 0.25rem 0 0.9rem;
+  font-size: 1.3rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  line-height: 1.1;
   text-transform: uppercase;
   color: var(--screen);
 }
 
-.start-more { color: var(--ink); }
+.start-line {
+  margin: 0 0 1.1rem;
+  font-size: 0.74rem;
+  line-height: 1.6;
+  color: var(--ink);
+}
 
-body[data-started="1"] .start-hint { display: none; }
+/* Il bottone e' l'unica cosa da premere, quindi si vede: fondo chiaro, testo
+   scuro, tutta la larghezza della card. */
+.start-go {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  font: inherit;
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #100a17;
+  background: var(--screen);
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.start-go:hover,
+.start-go:focus-visible { background: var(--ink); }
+
+.start-note {
+  margin: 0.8rem 0 0;
+  font-size: 0.66rem;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+body[data-started="1"] .start { display: none; }
 
 /* --------------------------------------------------------------- pannelli */
 .panel,

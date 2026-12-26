@@ -214,9 +214,17 @@ not open.
 
 The words on the page follow one rule: they inform, they do not order. The HUD messages are lowercase and in
 sentences (`saved: <title>`, `the torch is flat: it recharges while it is off, as you walk`), they stay 3.4
-seconds and fade out over 320 ms, because a notice that vanishes on the spot gets read twice. The start card in
-`index.html` is three short sentences, not a row of commands, and the only reproach that used to be there (Enter
-pressed far from the door) has become a notice given once per session, held by `saidExitHint`.
+seconds and fade out over 320 ms, because a notice that vanishes on the spot gets read twice. The start screen in
+`index.html` (`.start`, one title, one paragraph, one button) is a beginning, not a row of commands, and the only
+reproach that used to be there (Enter pressed far from the door) has become a notice given once per session, held by
+`saidExitHint`.
+
+The start screen is also where the first gesture is spent. Browser audio needs one, so the button, a click on the
+canvas and the movement keys all end in `beginWalk()` in `main.js`: `startListening()` unlocks the audio, starts the
+first track of the shuffle and sets `body.dataset.started`, which is what `.start` is hidden by; `requestLock()` asks
+for the pointer lock in the same gesture, because a lock asked for outside one is refused. Keys that do not walk
+(H, Tab, M) do not dismiss the screen, so a keyboard user can still read it. The screen sits at `z-index: 6`, below
+the panels at 10: when WebGL is missing, the catalogue panel opens in front of it, and `showFallback` hides it too.
 
 `prefers-reduced-motion` arrives from `main.js` as `motion: false` in `createScene`, and from there to
 `eyePosition(viewer, bounce)` (amplitude of the bob, 0 = still), to `createIpod(THREE, { motion })` and to

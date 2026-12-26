@@ -27,6 +27,10 @@ const THREE_SOURCES = [
 ];
 
 const canvas = document.getElementById('screen');
+// Il bottone della schermata d'avvio. Se manca (pagina vecchia in cache) non e'
+// un problema: la camminata comincia lo stesso al primo clic sul canvas.
+const startButton = document.getElementById('start-go');
+const startScreen = document.getElementById('start');
 
 function readSaved() {
   try {
@@ -235,6 +239,11 @@ function armAudio() {
 function startListening() {
   if (started) return;
   started = true;
+  // La schermata d'avvio sparisce qui, non al primo tasto qualunque: sparisce
+  // quando la camminata comincia davvero, con il bottone o con la tastiera. Se
+  // se ne andasse anche con Tab o con H, chi naviga da tastiera resterebbe
+  // dentro il gioco senza averlo mai chiesto.
+  if (document.body) document.body.dataset.started = '1';
   armAudio();
   nextTrack(true);
   hud.toast('enjoy the walk: E saves the track, space pauses it');
@@ -248,6 +257,15 @@ function requestLock() {
   } catch (error) {
     // il browser rifiuta: si gioca comunque con la tastiera
   }
+}
+
+// Un gesto solo, lo stesso per il bottone, per il clic sul canvas e per i tasti
+// di movimento: la camminata comincia e il puntatore si blocca. Il lock va
+// chiesto dentro il gesto dell'utente, altrimenti il browser lo nega; se lo nega
+// si cammina lo stesso con la tastiera.
+function beginWalk() {
+  startListening();
+  requestLock();
 }
 
 function intent() {
@@ -431,9 +449,11 @@ window.addEventListener('keydown', (event) => {
   // continuerebbe a camminare da solo. Si normalizza in entrata e in uscita.
   const key = keyName(event.key);
   input.press(key);
-  if (document.body) document.body.dataset.started = '1';
   if (KEYS.forward.concat(KEYS.back, KEYS.left, KEYS.right).includes(key)) {
     event.preventDefault();
+    // Camminare e' il secondo modo di dire "si comincia", accanto al bottone:
+    // la schermata d'avvio se ne va e la musica parte con lo stesso tasto.
+    if (!started) beginWalk();
   }
   if (KEYS.close.includes(key) && hud.isOpen()) {
     hud.close();
@@ -510,10 +530,14 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) input.clear();
 });
 
-canvas?.addEventListener('click', () => {
-  if (document.body) document.body.dataset.started = '1';
-  startListening();
-  requestLock();
+canvas?.addEventListener('click', () => beginWalk());
+
+// Il bottone della schermata d'avvio fa esattamente quello che fa il clic sul
+// canvas: se ne occupasse solo il canvas, il bottone coprirebbe il gioco e il
+// puntatore non si bloccherebbe mai.
+startButton?.addEventListener('click', (event) => {
+  event.preventDefault();
+  beginWalk();
 });
 
 // Bloccare il puntatore non deve nascondere il prompt: quello lo decide il focus.
@@ -564,6 +588,9 @@ function showFallback(reason) {
   hud.setStatus('TEXT MODE');
   hud.fallback(catalog, reason);
   scene = null;
+  // Senza 3D il bottone "start walking" non porterebbe da nessuna parte: si
+  // toglie la schermata d'avvio e resta il catalogo, che si legge lo stesso.
+  if (startScreen) startScreen.hidden = true;
 }
 
 async function boot() {

@@ -168,8 +168,11 @@ the end with its plate, synthetic ambient hum, mute, name of the current room at
 drains and recharges, silhouette visible only in the dark, listening with C, command bar at the bottom and help with
 H, rooms already crossed a little darker, text fallback when WebGL or three.js do not arrive.
 
-No track starts on its own before a gesture from the user: browsers block it. The first click or key unlocks the audio
-and starts the first track of the shuffle, together with the pointer lock that is needed anyway to look around.
+No track starts on its own before a gesture from the user: browsers block it. The page opens on a start screen that
+covers the whole frame: title, one paragraph, and a single button. The button, a click on the canvas and the movement
+keys all call the same `beginWalk()`: they unlock the audio, start the first track of the shuffle, hide the start
+screen and ask for the pointer lock that is needed anyway to look around. Keys that do not walk, H and Tab among
+them, leave the start screen where it is.
 
 The furniture is solid: one function, `pointFree` in `world.js`, decides whether a point can be walked on, and
 movement, validation and the simulated run all use it. Only low things are crossed by choice: puddles, hanging signs,
@@ -193,10 +196,13 @@ Online: <https://toctocduck.github.io/fc-gbc/>, published from the `main` branch
 
 ## A gentler page
 
-The first message, the one above the frame before the click, is no longer a row of commands separated by slashes in
-capitals: it is a card of three short sentences, in lowercase, saying what happens (the music starts on its own), how
-to walk (slowly, with WASD or the arrow keys) and that the full commands arrive with H. It disappears at the first
-gesture, as before.
+The page opens on a start screen, not on a card resting at the bottom over the scene already drawn: the card looked
+like a notice to read while walking, and you could not tell whether the walk had begun. The screen takes the whole
+frame, dims the corners with a radial gradient, and holds a title, one paragraph (iPod in the right hand, torch in the
+left, rooms one at a time, no time limit, E saves the track), one button in capitals and one line naming WASD, the
+mouse and H. Its z-index is 6, below the panels at 10, so a browser without WebGL sees the catalogue panel in front of
+it instead of behind it; `showFallback` also removes it, because a start button that leads nowhere is worse than
+none.
 
 The panel keeps its palette to the end: the action row at the bottom (download, site, credits, close) is drawn by
 `.panel-button` in `css/station.css`, including the state without tracks, where the download is `:disabled` and says
@@ -218,7 +224,7 @@ stays quiet for the rest of the walk.
 
 | command | what it does |
 | --- | --- |
-| `npm test` | 38 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults |
+| `npm test` | 39 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins |
 | `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, walk to the far door and back |
 | `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
 | `npm run test:help` | the command bar, the three transport buttons and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows, PREV and NEXT call the tracks, PAUSE becomes PLAY, the panel opens and closes, and every id the HUD looks for exists in the page |

@@ -347,6 +347,54 @@ await testAsync('a hidden element stays hidden, whatever its class says about di
   assertEqual(problems.length, 0, `regole [hidden] sbagliate: ${problems.join('; ')}`);
 });
 
+await testAsync('the start screen is one button, and the button starts the walk', async () => {
+  // Il difetto da cui nasce: l'avvio era una card appoggiata in basso sopra la
+  // scena gia' disegnata, e chi arrivava non capiva se il gioco fosse gia'
+  // cominciato. Ora c'e' una schermata che copre il riquadro, con un bottone
+  // solo. Il test non guarda i pixel: guarda che il bottone esista, che chiami
+  // la stessa funzione del clic sul canvas e che il CSS lo spenga.
+  const html = await readFile('index.html', 'utf8');
+  const main = await readFile('js/station/main.js', 'utf8');
+  const sheet = (await readFile('css/station.css', 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+
+  assert(html.includes('class="start"'), 'index.html non ha la schermata d avvio');
+  assert(html.includes('id="start-go"'), 'la schermata d avvio non ha il bottone');
+  assert(/<button[^>]*id="start-go"[^>]*>[^<]*[Ss]tart walking/.test(html), 'il bottone non dice start walking');
+  assert(!html.includes('start-hint'), 'la vecchia card in basso e ancora nella pagina');
+
+  // Ogni id che main.js cerca deve stare nella pagina: un refuso non da nessun
+  // errore in console, da solo un bottone che non fa niente.
+  const wanted = [...main.matchAll(/getElementById\('([^']+)'\)/g)].map((match) => match[1]);
+  assert(wanted.length >= 2, 'main.js non cerca nessun elemento');
+  const missing = wanted.filter((id) => !html.includes(`id="${id}"`));
+  assertEqual(missing.join(', '), '', 'id cercati da main.js e assenti da index.html');
+
+  // Un gesto solo per bottone, canvas e tasti di movimento.
+  assert(main.includes('startButton?.addEventListener'), 'il bottone non e collegato a niente');
+  assert(main.includes('function beginWalk()'), 'manca beginWalk');
+  assert(main.includes("canvas?.addEventListener('click', () => beginWalk())"), 'il clic sul canvas non comincia la camminata');
+  assert(main.includes('if (!started) beginWalk()'), 'i tasti di movimento non fanno partire la camminata');
+  assert(main.includes("document.body.dataset.started = '1'"), 'la camminata non toglie la schermata d avvio');
+  assert(main.includes('startScreen.hidden = true'), 'senza 3D la schermata resta davanti al catalogo');
+
+  // Il CSS: copre il riquadro, sta sotto i pannelli, sparisce quando si comincia.
+  const blocks = [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => [match[1].trim(), match[2]]);
+  const selectors = (selector) => selector.split(',').map((part) => part.trim());
+  function zIndexOf(selector) {
+    const block = blocks.find(([sel]) => selectors(sel).includes(selector));
+    assert(block, `station.css non ha la regola ${selector}`);
+    const found = block[1].match(/z-index:\s*(\d+)/);
+    return found ? Number(found[1]) : 0;
+  }
+  const startBlock = blocks.find(([sel]) => selectors(sel).includes('.start'));
+  assert(startBlock, 'station.css non ha la regola .start');
+  assert(/position:\s*absolute/.test(startBlock[1]) || /position:\s*fixed/.test(startBlock[1]), '.start non e posizionata');
+  assert(/inset:\s*0/.test(startBlock[1]), '.start non copre il riquadro del gioco');
+  assert(zIndexOf('.start') < zIndexOf('.panel'), 'la schermata d avvio copre i pannelli');
+  const gone = blocks.some(([sel, body]) => sel === 'body[data-started="1"] .start' && /display:\s*none/.test(body));
+  assert(gone, 'la schermata d avvio non sparisce quando la camminata comincia');
+});
+
 // ------------------------------------------------------- playlist M3U del sito
 test('the m3u playlist gives the streams in tracklist order', () => {
   const text = '\uFEFF#EXTM3U\r\n#EXTINF:318,Nature Design\r\nhttps://tommasocroce.it/voyages/nature-design.mp3\r\n#EXTINF:326,Blip\r\n/nope/blip.mp3\r\n\r\n';
