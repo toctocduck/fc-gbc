@@ -26,6 +26,8 @@ import {
   ABSURD_PROPS as STATION_ABSURD, STATUE_PROPS as STATION_STATUE, STATUE_SCALE,
   BEACH_EXIT_ID, fogDensityFor, fogAt, FOG_SIGHT, FOG_MIN_INDOOR,
   skylineBlocks, stationBounds, SKYLINE_COUNT, SKYLINE_MARGIN,
+  NAVES, NAVE_HALF, NAVE_BAY, NAVE_SPRING, NAVE_CHANCEL, NAVE_PEW, NAVE_PIER,
+  navePoint,
 } from '../js/station/world.js';
 import {
   OFFSET as BEACH_OFFSET, STAGE as BEACH_STAGE, PROPS as BEACH_PROPS, GULLS as BEACH_GULLS,
@@ -1541,6 +1543,116 @@ test('the canal runs under the walls instead of stopping at them', () => {
       assert(STATION_CANAL_CELLS.has(`${cx},${row}`), `canale ${canal.id}: la cella ${cx} non e segnata come attraversata`);
     }
     assert(canal.rooms.length >= 2, `canale ${canal.id}: una stanza sola`);
+  });
+});
+
+
+// ------------------------------------------------------- la cattedrale e' una navata
+// Prima era una sala con due colonne sparse e i banchi tutti girati verso +Z: si
+// vedeva un magazzino con i mobili. Adesso ogni cattedrale ha un asse, due file
+// di pilastri, campate regolari, banchi affacciati all'altare e un presbiterio.
+const CHURCHES = STATION_ROOMS.filter((room) => !room.outdoor && room.theme.id === 'cattedrale');
+
+test('every cathedral has a nave on an axis', () => {
+  assert(CHURCHES.length >= 5, `solo ${CHURCHES.length} cattedrali`);
+  assertEqual(NAVES.length, CHURCHES.length, 'una navata per cattedrale');
+  CHURCHES.forEach((room) => {
+    const nave = room.nave;
+    assert(nave, `${room.id}: nessuna navata`);
+    assert(nave.axis === 'x' || nave.axis === 'z', `${room.id}: asse ${nave.axis}`);
+    assert(nave.baysD.length >= 2, `${room.id}: ${nave.baysD.length} campate, una navata ne vuole almeno due`);
+    assert(nave.pews.length >= 3, `${room.id}: ${nave.pews.length} banchi`);
+    assert(nave.altar && nave.candles.length === 2, `${room.id}: altare o ceri mancanti`);
+    // Il corridoio laterale: fra la faccia del pilastro e il muro ci si deve
+    // passare, altrimenti la navata e' una stanza divisa in tre.
+    const aisle = nave.width / 2 - NAVE_HALF - NAVE_PIER / 2;
+    assert(aisle >= 0.9, `${room.id}: corridoio laterale di ${aisle.toFixed(2)} m`);
+    // L'asse e' quello lungo, se ci sta: una navata lunga 9,6 e larga 22 non e'
+    // una navata, e' un transetto senza chiesa.
+    assert(nave.length >= nave.width - 0.01, `${room.id}: navata piu' larga che lunga (${nave.length} x ${nave.width})`);
+  });
+});
+
+test('the piers stand in two files and the pews face the altar', () => {
+  CHURCHES.forEach((room) => {
+    const nave = room.nave;
+    const props = STATION_PROPS.filter((prop) => prop.room === room.id);
+    const offAxis = (spot) => {
+      const along = nave.axis === 'x' ? spot.x : spot.z;
+      const across = nave.axis === 'x' ? spot.z : spot.x;
+      return { along, across: across - nave.midCoord };
+    };
+    // I pilastri: due per campata, uno per lato, esattamente a NAVE_HALF.
+    const piers = props.filter((prop) => prop.kind === 'column');
+    assertEqual(piers.length, nave.baysD.length * 2, `${room.id}: pilastri`);
+    piers.forEach((pier) => {
+      const spot = offAxis(pier);
+      assert(Math.abs(Math.abs(spot.across) - NAVE_HALF) < 0.01,
+        `${room.id}: pilastro a ${spot.across.toFixed(2)} dall'asse invece di ${NAVE_HALF}`);
+      const far = Math.abs(spot.along - nave.apseCoord);
+      assert(NAVE_CHANCEL - 0.01 <= far && far <= nave.length - 2.79,
+        `${room.id}: pilastro a ${far.toFixed(2)} m dall'abside, fuori dalla navata`);
+    });
+    // Le campate sono regolari: se il passo cambia, l'arco non trova il pilastro.
+    for (let i = 1; i < nave.baysD.length; i += 1) {
+      assert(Math.abs(nave.baysD[i] - nave.baysD[i - 1] - NAVE_BAY) < 0.01,
+        `${room.id}: campata ${i} di ${(nave.baysD[i] - nave.baysD[i - 1]).toFixed(2)} m invece di ${NAVE_BAY}`);
+    }
+    // I banchi guardano l'altare: yaw 0 guarda +Z, e l'altare e' dall'altra parte.
+    const pews = props.filter((prop) => prop.kind === 'pew');
+    assertEqual(pews.length, nave.pews.length, `${room.id}: banchi`);
+    const toAltar = nave.axis === 'x'
+      ? { x: -nave.dir, z: 0 }
+      : { x: 0, z: -nave.dir };
+    pews.forEach((pew) => {
+      const forward = { x: Math.sin(pew.yaw), z: Math.cos(pew.yaw) };
+      assert(forward.x * toAltar.x + forward.z * toAltar.z > 0.99,
+        `${room.id}: un banco a ${pew.x.toFixed(1)},${pew.z.toFixed(1)} guarda altrove`);
+    });
+    // L'altare e' in fondo, non davanti a una porta, e ci sono i ceri ai lati.
+    const altar = props.find((prop) => prop.kind === 'altar');
+    assert(altar, `${room.id}: nessun altare`);
+    const altarSpot = offAxis(altar);
+    assert(Math.abs(altarSpot.along - nave.apseCoord) < NAVE_CHANCEL, `${room.id}: altare a ${altarSpot.along.toFixed(2)} m, fuori dal presbiterio`);
+    STATION_DOORS.forEach((door) => {
+      const far = Math.hypot(door.x - altar.x, door.z - altar.z);
+      assert(!(far < 3.4), `${room.id}: l'altare e' a ${far.toFixed(2)} m da una porta`);
+    });
+  });
+});
+
+test('the windows of a nave are on the long walls and under the ceiling', () => {
+  CHURCHES.forEach((room) => {
+    const nave = room.nave;
+    const glass = STATION_PROPS.filter((prop) => prop.room === room.id && prop.kind === 'stainedGlass');
+    assertEqual(glass.length, 4, `${room.id}: vetrate`);
+    glass.forEach((pane) => {
+      const across = (nave.axis === 'x' ? pane.z : pane.x) - nave.midCoord;
+      assert(Math.abs(Math.abs(across) - nave.width / 2) < 0.35,
+        `${room.id}: vetrata a ${across.toFixed(2)} dall'asse, il muro e' a ${(nave.width / 2).toFixed(2)}`);
+      assert(pane.y + pane.height <= room.height - 0.05,
+        `${room.id}: vetrata che esce dal soffitto (${(pane.y + pane.height).toFixed(2)} > ${room.height})`);
+      assertEqual(pane.side === 'n' || pane.side === 's' || pane.side === 'w' || pane.side === 'e', true,
+        `${room.id}: vetrata senza lato`);
+    });
+    // Il rosone: in fondo, sopra il presbiterio, dentro la stanza.
+    assert(nave.rose, `${room.id}: nessun rosone`);
+    assert(nave.rose.y + nave.rose.radius <= room.height - 0.05,
+      `${room.id}: rosone che esce dal soffitto (${(nave.rose.y + nave.rose.radius).toFixed(2)} > ${room.height})`);
+    // Sotto il rosone c'e' il rivestimento dell'altare, alto 2,6: se il vetro
+    // scende piu' giu' ci finisce dentro.
+    assert(nave.rose.y - nave.rose.radius > 2.7, `${room.id}: rosone appoggiato al rivestimento dell'altare`);
+  });
+});
+
+test('a nave point is one place for drawing and for furniture', () => {
+  CHURCHES.forEach((room) => {
+    const nave = room.nave;
+    const point = navePoint(nave, 7.5, NAVE_HALF);
+    const along = nave.axis === 'x' ? point.x : point.z;
+    const across = nave.axis === 'x' ? point.z : point.x;
+    assert(Math.abs(along - (nave.apseCoord + nave.dir * 7.5)) < 1e-9, `${room.id}: la distanza dall'abside non torna`);
+    assert(Math.abs(across - (nave.midCoord + NAVE_HALF)) < 1e-9, `${room.id}: lo scostamento dall'asse non torna`);
   });
 });
 
