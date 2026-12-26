@@ -226,6 +226,36 @@ const ballMesh = scene.scene.children.find((node) => node.geometry
 if (world.ZONES.length && !ballMesh) problems.push('la piscina di palline non ha palline');
 if (ballMesh && ballMesh.count < 800) problems.push(`palline troppo poche: ${ballMesh.count}`);
 
+// Gli oggetti assurdi: uno per ambiente, ognuno con la sua targa. La targa e'
+// l'unico piano dentro il gruppo: se manca, l'oggetto e' soltanto un mobile
+// messo storto, e a quel punto non vale la pena di averlo messo.
+const gagKinds = new Set(Object.values(world.ABSURD_PROPS).map((def) => def.kind));
+let gagCount = 0;
+let statueNode = null;
+const unlabelled = [];
+scene.scene.children.forEach((node) => {
+  const prop = node.userData && node.userData.prop;
+  if (!prop) return;
+  if (prop.kind === 'statue') statueNode = node;
+  if (!gagKinds.has(prop.kind)) return;
+  gagCount += 1;
+  const plates = node.children.filter((child) => child.geometry && child.geometry.shape === 'PlaneGeometry');
+  if (!plates.length) unlabelled.push(`${prop.kind} in ${prop.room}`);
+});
+if (gagCount < 8) problems.push(`oggetti assurdi in scena: ${gagCount}`);
+if (unlabelled.length) problems.push(...unlabelled.map((line) => `oggetto senza targa: ${line}`));
+if (!statueNode) {
+  problems.push('manca la statua di Grisbino');
+} else {
+  // La scala sta sul gruppo del gatto dentro il piedistallo: e' il numero che
+  // dice se la statua e' davvero il doppio del gatto o solo grande.
+  const cat = statueNode.children.find((child) => child.scale
+    && Math.abs(child.scale.x - world.STATUE_SCALE) < 0.001);
+  if (!cat) problems.push('la statua non e grande il doppio del gatto');
+  const plate = statueNode.children.find((child) => child.geometry && child.geometry.shape === 'PlaneGeometry');
+  if (!plate) problems.push('la statua non ha la targa');
+}
+
 // Le porte: sopra il passaggio il muro deve essere pieno. Prima l'architrave
 // copriva solo il vano e sopra le spalle restavano due fessure; sopra le porte
 // che danno sul cortile c'era una lastra appesa a mezz'aria. Adesso ogni porta

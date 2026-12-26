@@ -66,8 +66,7 @@ The plan is not a file of coordinates: it is a function of `ROUTE.wings`, a fixe
 room per release does not hold up: the route would grow to hundreds of metres and every release would move the
 map under the feet of whoever had learned it. The discography lives in the iPod, not in the number of rooms.
 
-The route has 66 rooms in 10 wings, 2007 m as the crow flies and 1601 m on foot to the far door, which is fifteen
-and seven tenths minutes at the walking pace of `WALK` (1.7 m/s) and more than that in practice, because the ball
+The route has 66 rooms in 10 wings, 2007 m as the crow flies and 1607 m on foot to the far door, which is 15.8 minutes at the walking pace of `WALK` (1.7 m/s) and more than that in practice, because the ball
 pit halves the step. Fifteen wings were not a guess: at 10 the route lasts eleven minutes, at 12 thirteen, at 14
 fifteen, and at 16 the plan produces 75 rooms but no longer validates (about fifty rooms lose their standing room,
 because the furniture starts to close the passages). Fifteen is the last number that comes out walkable with this

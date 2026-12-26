@@ -22,7 +22,7 @@ comes from the hand you see. It used to be a light with no body, hung at the sam
 seemed to come out from behind the player, which is exactly what it was doing.
 
 The route is generated: sixty-six rooms, sixty-five doors, 2007 metres as the crow flies from the entrance to the
-closed door at the end, which become 1601 on foot, a little over fifteen minutes at walking pace before you stop to
+closed door at the end, which become 1607 on foot, about fifteen and a half minutes at walking pace before you stop to
 look at anything. The rooms are not drawn by hand, they are counted and then built.
 A wing is a row of rooms side by side, randomly wide between a minimum and whatever is left, separated by a
 one-cell wall with a door. Wings interlock one under the other and the door between two wings always sits at the
@@ -81,6 +81,42 @@ and a half. Inside it is thick (density 0.032) and violet: at twenty metres you 
 nothing left, and the next room arrives a piece at a time. Outside it is thin (0.012-0.016) and blue, and then the
 facade at the far end of the courtyard is visible, but barely. That is why every environment appears gradually
 instead of showing up all at once when a door opens.
+
+## The things that are there for no reason
+
+Every environment has exactly one object that does not belong to it, and one only: the first room of that theme
+takes it, the next rooms of the same theme do not. Twenty themes, twenty jokes in `ABSURD` in `world.js`, and in the
+plan they come out as seventeen objects, because four of the themes do not turn up at all in this route. Each one
+carries a small brass plaque on a stick: an umbrella stand holding a baguette (`UMBRELLAS ONLY`), a chair facing a
+wall (`PLEASE LISTEN QUIETLY`), three rubber ducks on the tiles (`NO DUCKS BEYOND THIS POINT`), an A-frame sign that
+says `FLOOR IS DRY`, a shopping trolley with one square wheel (`EVERY TROLLEY HAS ONE`), a photocopier
+(`PC LOAD LETTER`), a hotel ice machine (`ICE. OUT OF ORDER SINCE 1974`), a hospital ticket dispenser
+(`NOW SERVING B 42`), a supermarket till (`UNEXPECTED ITEM IN BAGGING AREA`), a baggage carousel turning with one
+suitcase on it (`PLEASE DO NOT TAKE`), a stack of boxes (`SPARE BOXES. 1 OF 1`), a belt barrier facing a blank wall
+(`PLEASE QUEUE HERE FOR NO REASON`), a collection box (`FOR THE ROOF. THE ROOF IS FINE.`), a deckchair inside the
+ball pit (`ADULTS MUST BE ACCOMPANIED`), a garden gnome (`HE IS NOT REAL`), an empty bus stop
+(`ROUTE 0. NEXT BUS SOON`), a scarecrow (`BIRDS 0. SCARECROW 1.`), a rake leaning against nothing
+(`PLEASE DO NOT THINK`) and a red pillar box (`LAST COLLECTION 1897`).
+
+The placement has a rule that is not aesthetic. An object in front of a door does not block a wall, it blocks the
+passage: the corridor at the doorway is 1.7 metres wide with the cheeks, so anything within four metres of a door
+and across the doorway turns a room into a dead end. The absurd objects are therefore placed on a fine grid that
+starts from the walls, and every doorway is cut out of the candidates first. The one that got it wrong was the first
+version of the ducks, three metres from a door and right across the only way in: the simulated walk stopped in the
+shop and called the other sixty-five rooms unreachable.
+
+## Grisbino, twice the size, in gold
+
+The one monument in the game is in the zen garden: a golden cat on a stone plinth, twice the size of the cat the
+model is built from, which puts him at about 2.9 metres plus half a metre of stone. He keeps the hat, the feather
+and the four boots, he is turned towards the middle of the garden, and the plaque reads
+`GRISBINO. PATRON OF THE UNFINISHED GAME.` The scale is a single number, `STATUE_SCALE` in `world.js`, which the
+furniture builder receives from above: there is no second `2` written anywhere in the drawing code, so the plaque
+already says "twice" and the geometry cannot drift away from it. The statue is not clipped to the height of the room
+(the only prop that is not), because above the parapet of a garden there is no ceiling to break.
+
+It falls back to another courtyard if the draw does not produce a zen garden, and it does not exist at all if no
+outdoor room has room for it: a statue inside a wall is worse than no statue.
 
 ## The iPod and the list
 
@@ -260,8 +296,8 @@ stays quiet for the rest of the walk.
 
 | command | what it does |
 | --- | --- |
-| `npm test` | 39 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, the walk lasting at least fifteen minutes, the six requested places present in the plan, a canal spanning at least two rooms, and a ball pit that slows the step and lowers the head |
-| `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, walk to the far door and back, and the length checked in minutes (1601 metres, 15.7) |
+| `npm test` | 40 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, the walk lasting at least fifteen minutes, the six requested places present in the plan, a canal spanning at least two rooms, a ball pit that slows the step and lowers the head, one absurd object per environment with its plaque, and a golden statue of Grisbino at twice the size of the cat |
+| `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, walk to the far door and back, and the length checked in minutes (1607 metres, 15.8) |
 | `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
 | `npm run test:help` | the command bar and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows and does not answer a click, no HUD element takes a tap, the page holds exactly one `<button>` (the start screen), the panel opens and closes, and every id the HUD looks for exists in the page |
 | `npm run test:mechanics` | torch, silhouette and listening without a browser: ninety seconds of light, recharge walking and standing, flicker below the threshold, silhouette inside the limits of every room and still in its place when the head turns, wait and cooldown of the listening |
@@ -296,6 +332,7 @@ js/station/listen.js    wait and cooldown of the listening
 js/station/commands.js  the command table: bottom bar and help with H
 js/station/sim.js       movement, circle collisions, bob, focus by distance and cone
 js/station/scene.js     three.js: geometry, procedural textures, sky, per-room fog, torch, silhouette, hand
+js/station/decor.js     the furniture, one case per kind: forty-odd objects, absurd ones included, each with a plaque
 js/station/hud.js       HTML layer: status, prompt, list, toast, fallback
 js/station/audio.js     oscillator hum, blips, one audio element for the streams, mute
 js/station/main.js      bootstrap, pointer lock, touch, shuffle, m3u download, loop, fallback

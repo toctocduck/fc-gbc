@@ -582,6 +582,35 @@ const SIZES = {
   rakedBed: { width: 6.5, depth: 4.5, height: 0.06, place: 'floor', solid: false, big: true },
   stone: { width: 1.8, depth: 1.5, height: 0.95, place: 'floor', solid: true },
   lantern: { width: 0.7, depth: 0.7, height: 1.9, place: 'floor', solid: true },
+
+  // --------------------------------------------------- gli oggetti che non servono
+  // Un oggetto per ambiente, e non e' un arredo: e' la cosa che qualcuno ha
+  // lasciato li' e che nessuno ha piu' spostato. Sono piccoli di proposito:
+  // devono stare in un angolo, non riempire la stanza. Fanno eccezione il
+  // carosello, che e' un cerchio da due metri e mezzo, e la statua.
+  umbrellaStand: { width: 0.9, depth: 0.9, height: 1.6, place: 'floor', solid: true },
+  chairWall: { width: 0.8, depth: 0.8, height: 1.1, place: 'floor', solid: true },
+  ducks: { width: 2.0, depth: 1.0, height: 0.8, place: 'floor', solid: true },
+  wetSign: { width: 0.7, depth: 0.6, height: 0.9, place: 'floor', solid: false },
+  trolley: { width: 1.1, depth: 0.7, height: 1.1, place: 'floor', solid: true },
+  machine: { width: 1.1, depth: 0.8, height: 1.6, place: 'floor', solid: true },
+  cones: { width: 1.7, depth: 0.8, height: 0.75, place: 'floor', solid: false },
+  carousel: { width: 2.7, depth: 2.7, height: 1.2, place: 'floor', solid: true },
+  boxes: { width: 1.5, depth: 1.0, height: 1.5, place: 'floor', solid: true },
+  barrier: { width: 2.0, depth: 0.5, height: 1.0, place: 'floor', solid: false },
+  roofBox: { width: 0.9, depth: 0.7, height: 1.2, place: 'floor', solid: false },
+  // La sedia a sdraio sta dentro le palline come lo scivolo: e' il posto in cui
+  // un adulto aspetta un bambino che non arrivera' mai.
+  deckchair: { width: 1.0, depth: 1.8, height: 1.0, place: 'floor', solid: true, inPit: true },
+  gnome: { width: 0.7, depth: 0.7, height: 1.3, place: 'floor', solid: false },
+  busStop: { width: 0.7, depth: 0.7, height: 2.4, place: 'floor', solid: false },
+  scarecrow: { width: 1.6, depth: 0.6, height: 2.1, place: 'floor', solid: false },
+  rake: { width: 0.9, depth: 1.8, height: 1.5, place: 'floor', solid: false },
+  postbox: { width: 0.8, depth: 0.8, height: 1.4, place: 'floor', solid: false },
+  // La statua: `tall` vuol dire che non si taglia all'altezza della stanza.
+  // E' l'unica cosa del percorso piu' alta di un uomo, ed e' all'aperto, dove
+  // sopra il parapetto non c'e' nessun soffitto da sfondare.
+  statue: { width: 2.6, depth: 1.7, height: 3.5, place: 'floor', solid: true, tall: true },
 };
 
 export const PROP_SIZES = SIZES;
@@ -656,6 +685,39 @@ function wallSlot(run, t, width, depth) {
   };
 }
 
+// Un oggetto assurdo per ambiente, e uno solo in tutto il percorso. Il primo
+// locale di ogni tema se lo prende; gli altri restano com'erano, perche' la
+// stessa battuta ripetuta in dodici stanze non e' una battuta, e' un arredo.
+//
+// Il testo e' inglese come tutto quello che si legge nel mondo: sono cartelli
+// scritti da qualcun altro, non didascalie del gioco. La targa e' la ragione per
+// cui l'oggetto sta li' invece di essere soltanto fuori posto.
+const ABSURD = {
+  shop: { kind: 'umbrellaStand', text: 'UMBRELLAS ONLY' },
+  ascolto: { kind: 'chairWall', text: 'PLEASE LISTEN QUIETLY' },
+  pool: { kind: 'ducks', text: 'NO DUCKS BEYOND THIS POINT' },
+  backrooms: { kind: 'wetSign', text: 'FLOOR IS DRY' },
+  mall: { kind: 'trolley', text: 'EVERY TROLLEY HAS ONE' },
+  office: { kind: 'machine', text: 'PC LOAD LETTER' },
+  garage: { kind: 'cones', text: 'RESIDENTS PARKING ONLY' },
+  hotel: { kind: 'machine', text: 'ICE. OUT OF ORDER SINCE 1974' },
+  hospital: { kind: 'machine', text: 'NOW SERVING B 42' },
+  airport: { kind: 'carousel', text: 'PLEASE DO NOT TAKE' },
+  supermarket: { kind: 'machine', text: 'UNEXPECTED ITEM IN BAGGING AREA' },
+  storage: { kind: 'boxes', text: 'SPARE BOXES. 1 OF 1' },
+  gate: { kind: 'barrier', text: 'PLEASE QUEUE HERE FOR NO REASON' },
+  cattedrale: { kind: 'roofBox', text: 'FOR THE ROOF. THE ROOF IS FINE.' },
+  parco: { kind: 'deckchair', text: 'ADULTS MUST BE ACCOMPANIED' },
+  cortile: { kind: 'gnome', text: 'HE IS NOT REAL' },
+  strada: { kind: 'busStop', text: 'ROUTE 0. NEXT BUS SOON' },
+  giardino: { kind: 'scarecrow', text: 'BIRDS 0. SCARECROW 1.' },
+  zen: { kind: 'rake', text: 'PLEASE DO NOT THINK' },
+  piazzale: { kind: 'postbox', text: 'LAST COLLECTION 1897' },
+};
+export const ABSURD_PROPS = ABSURD;
+// Chi ha gia' ricevuto il suo oggetto: e' un insieme di temi, non di stanze.
+const GAGGED = new Set();
+
 function buildProps(room) {
   const rng = mulberry32(LAYOUT_SEED + room.index * 7919);
   const rect = room.rect;
@@ -717,7 +779,7 @@ function buildProps(room) {
     return copy;
   };
 
-  const place = (kind) => {
+  const place = (kind, text = null) => {
     const size = SIZES[kind];
     if (!size) return false;
     const base = {
@@ -729,7 +791,7 @@ function buildProps(room) {
       // scivolo da 5,2 m in una stanza da 5,4 passava la chioma nel solaio.
       height: size.full ? room.height : Math.min(size.height, room.height - 0.3),
       color: room.theme.light,
-      text: kind === 'sign' ? room.theme.sign : null,
+      text: text ?? (kind === 'sign' ? room.theme.sign : null),
       y: 0,
       side: null,
     };
@@ -816,6 +878,64 @@ function buildProps(room) {
     return false;
   };
 
+  // L'oggetto assurdo non lo piazza la griglia degli arredi: quella parte da 2,6
+  // m dal muro, e in un corridoio da 3,2 m non esiste nemmeno un punto. Qui si
+  // prova una griglia piu' fine e si parte dal muro, che e' dove sta la roba che
+  // nessuno usa piu': il centro della stanza resta libero.
+  const placeGag = (kind, text) => {
+    const size = SIZES[kind];
+    if (!size) return false;
+    const base = {
+      room: room.id,
+      kind,
+      width: size.width,
+      depth: size.depth,
+      height: size.full ? room.height : Math.min(size.height, room.height - 0.3),
+      color: room.theme.light,
+      text: text ?? null,
+      y: 0,
+      side: null,
+    };
+    // Le porte della stanza: nessun oggetto entra nei tre metri davanti a un
+    // vano. Un carrello messo li' chiude la stanza, e la validazione lo dice.
+    // Il corridoio d'ingresso di ogni porta: quattro metri dentro la stanza,
+    // larghi quanto il vano piu' un margine. Un oggetto qui non blocca il muro,
+    // blocca il passaggio, ed e' peggio: la stanza diventa un vicolo cieco e la
+    // validazione lo scopre solo alla fine.
+    const depth = 4.2;
+    const halfW = 1.9;
+    const mouths = DOORS.filter((door) => door.x > rect.x0 - 4 && door.x < rect.x1 + 4
+      && door.z > rect.z0 - 4 && door.z < rect.z1 + 4).map((door) => {
+      const inwardX = door.axis === 'x' ? Math.sign(room.center.x - door.x) || 1 : 0;
+      const inwardZ = door.axis === 'z' ? Math.sign(room.center.z - door.z) || 1 : 0;
+      const cx = door.x + (inwardX * depth) / 2;
+      const cz = door.z + (inwardZ * depth) / 2;
+      const ex = inwardX ? depth / 2 : halfW;
+      const ez = inwardZ ? depth / 2 : halfW;
+      return { x0: cx - ex, x1: cx + ex, z0: cz - ez, z1: cz + ez };
+    });
+    const spots = [];
+    for (let x = rect.x0 + 0.7; x <= rect.x1 - 0.7; x += 0.6) {
+      for (let z = rect.z0 + 0.7; z <= rect.z1 - 0.7; z += 0.6) {
+        const near = Math.min(x - rect.x0, rect.x1 - x, z - rect.z0, rect.z1 - z);
+        if (near > 2.4) continue;
+        if (mouths.some((area) => x > area.x0 - 0.4 && x < area.x1 + 0.4 && z > area.z0 - 0.4 && z < area.z1 + 0.4)) continue;
+        spots.push({ x, z, near });
+      }
+    }
+    spots.sort((a, b) => a.near - b.near || a.x - b.x || a.z - b.z);
+    for (const spot of spots) {
+      const candidate = { ...base, x: spot.x, z: spot.z, yaw: 0 };
+      const box = footprint(candidate);
+      if (!insideRoom(box)) continue;
+      if (!fits(box, !!size.inPit)) continue;
+      props.push(candidate);
+      taken.push(box);
+      return true;
+    }
+    return false;
+  };
+
   // Un arredo in un punto preciso, non pescato a caso: fuori serve, perche' i
   // lampioni devono stare in fila e non dove capita.
   const put = (kind, x, z, yaw = 0) => {
@@ -841,7 +961,13 @@ function buildProps(room) {
     return true;
   };
 
-  (room.theme.props || []).forEach(place);
+  (room.theme.props || []).forEach((kind) => place(kind));
+
+  // L'oggetto assurdo del tema, se questo e' il primo locale che lo incontra.
+  const gag = ABSURD[room.theme.id];
+  if (gag && !GAGGED.has(room.theme.id) && placeGag(gag.kind, gag.text)) {
+    GAGGED.add(room.theme.id);
+  }
 
   // All'aperto il kit si ripete e i lampioni si mettono in fila lungo l'asse
   // del cammino, uno ogni 16 m, alternati sui due lati. Nella nebbia si vede
@@ -849,7 +975,7 @@ function buildProps(room) {
   // cento metri si attraversa, e senza quella fila resterebbe un piazzale
   // vuoto con quattro oggetti in mezzo.
   if (room.outdoor) {
-    (room.theme.props || []).forEach(place);
+    (room.theme.props || []).forEach((kind) => place(kind));
     const wide = room.rect.x1 - room.rect.x0 >= room.rect.z1 - room.rect.z0;
     const from = wide ? room.rect.x0 : room.rect.z0;
     const to = wide ? room.rect.x1 : room.rect.z1;
@@ -887,6 +1013,67 @@ export const DOOR_CHEEKS = DOORS.flatMap((door) => {
 
 
 const BASE_PROPS = ROOMS.flatMap((room) => buildProps(room));
+
+// ---------------------------------------------------------------- il monumento
+// La statua di Grisbino, due volte il gatto vero, e' l'unica cosa del percorso
+// che non e' un arredo di scena: e' un monumento a un gatto. Sta in un giardino
+// zen, che e' l'unico posto del mondo dove una statua dorata non stona del
+// tutto, e se il sorteggio non ha prodotto un giardino zen si ripiega su un
+// altro esterno. Se non c'e' spazio per lei, non c'e': meglio nessuna statua che
+// una statua dentro un muro.
+export const STATUE_SCALE = 2;
+const STATUE_PLAQUE = 'GRISBINO. PATRON OF THE UNFINISHED GAME.';
+
+function statueProps() {
+  const size = SIZES.statue;
+  const candidates = [
+    ...ROOMS.filter((room) => room.theme.id === 'zen'),
+    ...ROOMS.filter((room) => room.outdoor && room.theme.id !== 'zen'),
+  ];
+  for (const room of candidates) {
+    const rect = room.rect;
+    // Gli arredi gia' messi in questa stanza: il monumento non ci sale sopra.
+    // Tutto quello che e' gia' a terra, non solo cio' che e' solido: il letto di
+    // sabbia rastrellata non ferma nessuno, ma una statua piantata in mezzo alle
+    // righe del rastrello e' un errore che si vede subito.
+    const taken = BASE_PROPS
+      .filter((prop) => prop.room === room.id && SIZES[prop.kind] && SIZES[prop.kind].place === 'floor')
+      .map(footprint);
+    const doors = DOORS.filter((door) => roomAt(door.x, door.z) === room);
+    let best = null;
+    for (let x = rect.x0 + 2.0; x <= rect.x1 - 2.0; x += 1.1) {
+      for (let z = rect.z0 + 2.0; z <= rect.z1 - 2.0; z += 1.1) {
+        const candidate = {
+          room: room.id,
+          kind: 'statue',
+          width: size.width,
+          depth: size.depth,
+          height: size.height,
+          color: 0xd8b23c,
+          text: STATUE_PLAQUE,
+          x,
+          z,
+          y: 0,
+          yaw: Math.atan2(room.center.x - x, room.center.z - z),
+          side: null,
+        };
+        const box = footprint(candidate);
+        if (box.x0 < rect.x0 + 0.7 || box.x1 > rect.x1 - 0.7) continue;
+        if (box.z0 < rect.z0 + 0.7 || box.z1 > rect.z1 - 0.7) continue;
+        if (taken.some((area) => overlap(box, area, 0.5))) continue;
+        if (doors.some((door) => Math.hypot(door.x - x, door.z - z) < 3.4)) continue;
+        // Il posto piu' vicino al centro della stanza: un monumento si guarda
+        // da lontano, non si trova in un angolo.
+        const fromCentre = Math.hypot(x - room.center.x, z - room.center.z);
+        if (!best || fromCentre < best.fromCentre) best = { candidate, fromCentre };
+      }
+    }
+    if (best) return [best.candidate];
+  }
+  return [];
+}
+
+export const STATUE_PROPS = statueProps();
 
 // La porta in fondo: un battente murato e una targa, sulla parete di fondo
 // dell'ultima stanza. Sono arredi come gli altri, quindi si disegnano con lo
@@ -931,7 +1118,7 @@ function sealedProps() {
   ];
 }
 
-export const PROPS = [...BASE_PROPS, ...sealedProps()];
+export const PROPS = [...BASE_PROPS, ...sealedProps(), ...STATUE_PROPS];
 
 export const SOLIDS = [
   ...DOOR_CHEEKS.map((cheek) => ({ ...cheek, kind: 'spalla' })),

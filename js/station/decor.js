@@ -1,0 +1,898 @@
+// Gli arredi delle stanze, uno per tipo. Stanno in un modulo loro e non dentro
+// scene.js per una ragione pratica: la scena e' gia' il file piu' lungo del
+// progetto, e un arredo nuovo non deve costringere a rileggere i muri.
+//
+// Il modulo non conosce la pianta: riceve dal chiamante quello che serve, cioe'
+// THREE, la scena, i materiali condivisi, i due registri che animano insegne e
+// vetrine, la funzione che disegna una targa e il fattore della statua.
+export function makePropBuilder(ctx) {
+  const {
+    THREE, scene, materials, signMeshes, rainMaps, addSpineRow,
+    neonTexture, streetTexture, plaque, statueScale,
+  } = ctx;
+
+
+  const M = (color) => new THREE.MeshLambertMaterial({ color });
+
+  // Ogni oggetto assurdo porta la sua targa su una stecca: la stecca la tiene
+  // attaccata a terra, la targa dice perche' e' li'. Senza la stecca la lastra
+  // resterebbe appesa per aria, e il banco di prova ha ragione a lamentarsene.
+  const label = (group, text, x = -0.7, height = 0.9) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, height, 5), materials.metal);
+    post.position.set(x, height / 2, 0.06);
+    group.add(post);
+    const plate = plaque(text);
+    plate.position.set(x, height, 0.06);
+    group.add(plate);
+    return plate;
+  };
+
+function buildProp(prop) {
+  const group = new THREE.Group();
+  group.position.set(prop.x, prop.y, prop.z);
+  group.rotation.y = prop.yaw;
+  // Chi e' questo gruppo, per chi lo guarda da fuori: i test misurano gli
+  // ingombri veri e si accorgono di un arredo che vola.
+  group.userData.prop = { kind: prop.kind, room: prop.room, x: prop.x, y: prop.y, z: prop.z };
+  const { width: w, depth: d, height: h } = prop;
+  const accent = prop.color;
+
+  if (prop.kind === 'records') {
+    // Cassa aperta: fondo, spalle, schienale e un labbro davanti. I dischi
+    // stanno dentro, in tre file, e si vedono di taglio. Prima erano una
+    // scatola chiusa con i dorsi disegnati 15 cm sopra il coperchio.
+    const bottom = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), materials.wood);
+    bottom.position.y = 0.04;
+    group.add(bottom);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), materials.wood);
+    back.position.set(0, h / 2, -d / 2 + 0.025);
+    group.add(back);
+    [-1, 1].forEach((side) => {
+      const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.05, h, d), materials.wood);
+      cheek.position.set(side * (w / 2 - 0.025), h / 2, 0);
+      group.add(cheek);
+    });
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, 0.04), materials.wood);
+    lip.position.set(0, h - 0.07, d / 2 - 0.02);
+    group.add(lip);
+    [0.3, 0.52, 0.74].forEach((level) => {
+      const divider = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.02, d - 0.08), materials.metal);
+      divider.position.set(0, level - 0.16, 0);
+      group.add(divider);
+      addSpineRow(prop.x, prop.z, prop.yaw, w - 0.16, level, accent);
+    });
+    const trim = new THREE.Mesh(
+      new THREE.BoxGeometry(w, 0.02, 0.02),
+      new THREE.MeshBasicMaterial({ color: accent }),
+    );
+    trim.position.set(0, h - 0.005, d / 2 + 0.01);
+    group.add(trim);
+  } else if (prop.kind === 'desk') {
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), materials.metal);
+    top.position.y = h;
+    group.add(top);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, h, 0.05), materials.dark);
+      leg.position.set(sx * (w / 2 - 0.08), h / 2, sz * (d / 2 - 0.08));
+      group.add(leg);
+    });
+  } else if (prop.kind === 'sign') {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({
+        map: neonTexture(prop.text || SHOP.name, accent),
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    mesh.position.z = 0.02;
+    mesh.userData.phase = signMeshes.length * 2.1;
+    signMeshes.push(mesh);
+    group.add(mesh);
+  } else if (prop.kind === 'window') {
+    const map = streetTexture();
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(Math.max(1, w / 3.2), 1);
+    rainMaps.push(map);
+    const glass = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ map }),
+    );
+    glass.position.z = 0.03;
+    group.add(glass);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, h + 0.16, 0.06), materials.dark);
+    rim.position.z = 0.01;
+    group.add(rim);
+  } else if (prop.kind === 'pillar') {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: prop.color }));
+    box.position.y = h / 2;
+    group.add(box);
+  } else if (prop.kind === 'skylight') {
+    const light = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshBasicMaterial({ color: 0xe8fbff }),
+    );
+    light.rotation.x = Math.PI / 2;
+    light.position.y = -0.02;
+    group.add(light);
+  } else if (prop.kind === 'puddle') {
+    const mesh = new THREE.Mesh(new THREE.CircleGeometry(w / 2, 9), new THREE.MeshLambertMaterial({ color: 0x1d2a33 }));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.scale.set(1, d / w, 1);
+    mesh.position.y = 0.012;
+    group.add(mesh);
+  } else if (prop.kind === 'shutter') {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), new THREE.MeshLambertMaterial({ color: 0x8f8f8f }));
+    group.add(box);
+    for (let i = 0; i < 8; i += 1) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.04, 0.02), materials.dark);
+      rib.position.set(0, -h / 2 + 0.2 + i * (h / 9), 0.06);
+      group.add(rib);
+    }
+  } else if (prop.kind === 'plant') {
+    const pot = new THREE.Mesh(new THREE.BoxGeometry(w, 0.36, d), materials.dark);
+    pot.position.y = 0.18;
+    group.add(pot);
+    // Il fusto: senza, la chioma restava sette centimetri sopra il bordo del
+    // vaso e sembrava appoggiata all'aria.
+    const stemTop = h * 0.75;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.05, w * 0.07, stemTop - 0.3, 6), materials.wood);
+    stem.position.y = (stemTop + 0.3) / 2;
+    group.add(stem);
+    const leaves = new THREE.Mesh(new THREE.SphereGeometry(w * 0.55, 6, 5), materials.green);
+    leaves.position.y = stemTop;
+    leaves.scale.y = 1.4;
+    group.add(leaves);
+  } else if (prop.kind === 'bench') {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), materials.wood);
+    seat.position.y = h;
+    group.add(seat);
+    [[-1], [1]].forEach(([sx]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, d * 0.8), materials.metal);
+      leg.position.set(sx * (w / 2 - 0.16), h / 2, 0);
+      group.add(leg);
+    });
+  } else if (prop.kind === 'locker') {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: 0x5c6470 }));
+    box.position.y = h / 2;
+    group.add(box);
+    for (let i = 1; i < 4; i += 1) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.02, h - 0.1, 0.02), materials.dark);
+      line.position.set(-w / 2 + (i * w) / 4, h / 2, d / 2 + 0.005);
+      group.add(line);
+    }
+  } else if (prop.kind === 'car') {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, 0.62, d), new THREE.MeshLambertMaterial({ color: 0x3c3f46 }));
+    body.position.y = 0.48;
+    group.add(body);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(w * 0.55, 0.5, d * 0.9), materials.dark);
+    cabin.position.set(-w * 0.06, 0.98, 0);
+    group.add(cabin);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 8), materials.dark);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(sx * (w / 2 - 0.5), 0.28, sz * (d / 2));
+      group.add(wheel);
+    });
+  } else if (prop.kind === 'door') {
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), new THREE.MeshLambertMaterial({ color: 0x2a2028 }));
+    group.add(panel);
+    const handle = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+    handle.position.set(w / 2 - 0.14, 0, 0.05);
+    group.add(handle);
+  } else if (prop.kind === 'seats') {
+    // La seduta poggia su quattro gambe: prima erano tre gusci appesi a 39 cm
+    // da terra, senza niente sotto, e si vedeva il pavimento passarci sotto.
+    const seatY = h * 0.55;
+    const seatBottom = seatY - 0.05;
+    for (let i = 0; i < 3; i += 1) {
+      const offset = -w / 3 + i * (w / 3);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(w / 3 - 0.08, 0.1, d * 0.7), materials.metal);
+      seat.position.set(offset, seatY, 0);
+      group.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(w / 3 - 0.08, h * 0.6, 0.08), materials.metal);
+      back.position.set(offset, h * 0.85, -d * 0.3);
+      back.rotation.x = -0.12;
+      group.add(back);
+      [-1, 1].forEach((sz) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, seatBottom, 0.07), materials.dark);
+        leg.position.set(offset, seatBottom / 2, sz * (d * 0.7 / 2 - 0.07));
+        group.add(leg);
+      });
+    }
+    // Longherina a terra: lega le tre sedute e chiude la fila.
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, 0.06, 0.06), materials.dark);
+    rail.position.set(0, 0.1, d * 0.7 / 2 - 0.07);
+    group.add(rail);
+  } else if (prop.kind === 'shelfRow') {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: 0x6a6f76 }));
+    box.position.y = h / 2;
+    group.add(box);
+    [0.4, 0.75].forEach((level) => {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.04, d + 0.16), materials.metal);
+      board.position.y = h * level;
+      group.add(board);
+      addSpineRow(prop.x, prop.z, prop.yaw, w - 0.2, h * level + 0.16, accent);
+    });
+  } else if (prop.kind === 'freezer') {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: 0x7d8488 }));
+    box.position.y = h / 2;
+    group.add(box);
+    const lid = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, d - 0.1), new THREE.MeshBasicMaterial({ color: 0xcfeaff }));
+    lid.rotation.x = -Math.PI / 2;
+    lid.position.y = h + 0.01;
+    group.add(lid);
+  } else if (prop.kind === 'cart') {
+    const basket = new THREE.Mesh(new THREE.BoxGeometry(w, 0.4, d), new THREE.MeshLambertMaterial({ color: 0x8b8f95 }));
+    basket.position.y = h * 0.7;
+    group.add(basket);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, 0.04), materials.metal);
+    handle.position.set(0, h, -d / 2);
+    group.add(handle);
+    // Il cestello era appeso sopra le ruote, con 34 cm di vuoto in mezzo: le
+    // quattro aste lo legano al telaio, e due montanti reggono la maniglia.
+    const basketBottom = h * 0.7 - 0.2;
+    const basketTop = h * 0.7 + 0.2;
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.04, basketBottom - 0.1, 0.04), materials.dark);
+      post.position.set(sx * (w / 2 - 0.06), (basketBottom + 0.1) / 2, sz * (d / 2 - 0.06));
+      group.add(post);
+    });
+    [[-1], [1]].forEach(([sx]) => {
+      const upright = new THREE.Mesh(new THREE.BoxGeometry(0.04, h - basketTop, 0.04), materials.metal);
+      upright.position.set(sx * (w / 2 - 0.06), (h + basketTop) / 2, -d / 2);
+      group.add(upright);
+    });
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 6), materials.dark);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(sx * (w / 2 - 0.06), 0.06, sz * (d / 2 - 0.06));
+      group.add(wheel);
+    });
+  } else if (prop.kind === 'tree') {
+    // Tronco storto e tre palle di chioma scure: a 320x240 un albero e' una
+    // sagoma, e la sagoma basta a dire che si e' fuori.
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.045, w * 0.075, h * 0.55, 6), materials.wood);
+    trunk.position.y = h * 0.275;
+    group.add(trunk);
+    [[0, 0.62, 0, 1], [-0.16, 0.5, 0.1, 0.62], [0.18, 0.52, -0.08, 0.58]].forEach(([dx, up, dz, scale]) => {
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(w * 0.42 * scale, 6, 5), materials.green);
+      crown.position.set(dx * w, h * up, dz * h);
+      crown.scale.y = 0.85;
+      group.add(crown);
+    });
+    // Qualche ramo basso: la chioma non deve galleggiare sul tronco.
+    [[0.35, 0.42], [-0.3, 0.38]].forEach(([dx, up]) => {
+      const branch = new THREE.Mesh(new THREE.BoxGeometry(w * 0.5, 0.06, 0.06), materials.wood);
+      branch.position.set(dx * w * 0.4, h * up, 0);
+      branch.rotation.z = dx > 0 ? 0.5 : -0.5;
+      group.add(branch);
+    });
+  } else if (prop.kind === 'lamp') {
+    // Lampione: palo, braccio, testa. La testa e' accesa, il palo no.
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, h, 6), materials.metal);
+    pole.position.y = h / 2;
+    group.add(pole);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 7, 5), new THREE.MeshBasicMaterial({ color: accent }));
+    head.position.y = h;
+    group.add(head);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.14, 0.14, 8, 1, true), materials.dark);
+    cap.position.y = h + 0.12;
+    group.add(cap);
+    // Alone: un disco trasparente sotto la testa, che nella nebbia si vede
+    // prima della testa stessa.
+    const halo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 8, 6),
+      new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.16, depthWrite: false }),
+    );
+    halo.position.y = h;
+    group.add(halo);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.22, 6), materials.dark);
+    base.position.y = 0.11;
+    group.add(base);
+  } else if (prop.kind === 'hedge') {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), materials.green);
+    body.position.y = h / 2;
+    group.add(body);
+    // Cimatura irregolare: tre blocchi piu' bassi sopra, sfalsati.
+    for (let i = 0; i < 3; i += 1) {
+      const lump = new THREE.Mesh(
+        new THREE.BoxGeometry(w / 3.4, 0.16, d * 0.9),
+        new THREE.MeshLambertMaterial({ color: 0x27512f }),
+      );
+      lump.position.set(-w / 3 + i * (w / 3), h + 0.04, (i % 2 ? 0.05 : -0.05));
+      group.add(lump);
+    }
+  } else if (prop.kind === 'planter') {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.8, d), new THREE.MeshLambertMaterial({ color: 0x585e66 }));
+    box.position.y = h * 0.4;
+    group.add(box);
+    const soil = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.86, d * 0.86), new THREE.MeshLambertMaterial({ color: 0x1d1a17 }));
+    soil.rotation.x = -Math.PI / 2;
+    soil.position.y = h * 0.8 + 0.005;
+    group.add(soil);
+    const bush = new THREE.Mesh(new THREE.SphereGeometry(w * 0.3, 6, 4), materials.green);
+    bush.position.y = h * 0.8 + w * 0.24;
+    bush.scale.y = 0.8;
+    group.add(bush);
+  } else if (prop.kind === 'gateSeats') {
+    // Tre sedute affiancate, la traversa sotto, i braccioli a dividere. La
+    // seduta e' larga sei metri perche' in aeroporto si aspetta in fila.
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.3, 0.34, d * 0.5), materials.metal);
+    rail.position.y = 0.17;
+    group.add(rail);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), new THREE.MeshLambertMaterial({ color: 0x2b3a44 }));
+    seat.position.y = 0.42;
+    group.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(w, 0.35, 0.12), new THREE.MeshLambertMaterial({ color: 0x2b3a44 }));
+    back.position.set(0, 0.675, -d / 2 + 0.06);
+    group.add(back);
+    [-1, 0, 1].forEach((which) => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.26, d * 0.9), materials.metal);
+      arm.position.set(which * (w / 2 - 0.08), 0.55, 0.02);
+      group.add(arm);
+    });
+  } else if (prop.kind === 'board') {
+    // Il tabellone delle partenze: pannello nero, due file di righe chiare, e
+    // una riga sola accesa. Non c'e' testo: a 320x240 sarebbe illeggibile, e
+    // quello che deve dire lo dice la forma.
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), materials.dark);
+    group.add(panel);
+    for (let row = 0; row < 2; row += 1) {
+      for (let col = 0; col < 3; col += 1) {
+        const lit = row === 0 && col === 0;
+        const line = new THREE.Mesh(
+          new THREE.PlaneGeometry(w * 0.24, 0.09),
+          new THREE.MeshBasicMaterial({ color: lit ? 0xffd166 : 0x2f6f5f, transparent: true, opacity: lit ? 1 : 0.8 }),
+        );
+        line.position.set(-w * 0.3 + col * w * 0.3, 0.34 - row * 0.42, 0.04);
+        group.add(line);
+      }
+    }
+  } else if (prop.kind === 'gateDoor') {
+    // La porta d'imbarco: telaio, vetro smerigliato, e la striscia di gomma
+    // bassa che c'e' in tutti gli aeroporti.
+    const post = new THREE.MeshLambertMaterial({ color: 0x9aa4a8 });
+    [-1, 1].forEach((side) => {
+      const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.14, h, d), post);
+      jamb.position.set(side * (w / 2 - 0.07), 0, 0);
+      group.add(jamb);
+    });
+    const head = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), post);
+    head.position.set(0, h / 2 - 0.07, 0);
+    group.add(head);
+    const glassPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(w - 0.34, h - 0.3),
+      new THREE.MeshLambertMaterial({ color: 0xcfe6ea, transparent: true, opacity: 0.4 }),
+    );
+    glassPanel.position.z = 0.02;
+    group.add(glassPanel);
+    const seal = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, 0.12, d), materials.dark);
+    seal.position.set(0, -h / 2 + 0.06, 0);
+    group.add(seal);
+  } else if (prop.kind === 'column') {
+    // La colonna: base, fusto, capitello. Arriva al soffitto, ed e' l'unico
+    // arredo che lo fa: e' quello che fa leggere una navata.
+    const stone = new THREE.MeshLambertMaterial({ color: 0xb8b0a2 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.26, 0.32, d + 0.26), stone);
+    base.position.y = 0.16;
+    group.add(base);
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, h - 0.6, d * 0.82), stone);
+    shaft.position.y = h / 2;
+    group.add(shaft);
+    const capital = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.28, d + 0.2), stone);
+    capital.position.y = h - 0.14;
+    group.add(capital);
+  } else if (prop.kind === 'pew') {
+    // Il banco: seduta, schienale, gambe e inginocchiatoio. La panca vuota e'
+    // quello che rende una chiesa una chiesa piu' di qualunque vetrata.
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d * 0.7), materials.wood);
+    seat.position.y = 0.45;
+    group.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, 0.1), materials.wood);
+    back.position.set(0, 0.7, -d / 2 + 0.1);
+    group.add(back);
+    [-1, 1].forEach((side) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.39, d * 0.6), materials.wood);
+      leg.position.set(side * (w / 2 - 0.2), 0.195, 0);
+      group.add(leg);
+    });
+    const kneeler = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.2), materials.wood);
+    kneeler.position.set(0, 0.15, d / 2 - 0.14);
+    group.add(kneeler);
+  } else if (prop.kind === 'stainedGlass') {
+    // La vetrata: pannello diviso in quattro per sei riquadri, ognuno di un
+    // colore, con le nervature scure fra l'uno e l'altro.
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), materials.dark);
+    group.add(frame);
+    const panes = [0x8f3f6f, 0x2f5f9f, 0x2f8f6f, 0xbf8f2f, 0x7f3f8f, 0x3f6fbf];
+    for (let row = 0; row < 6; row += 1) {
+      for (let col = 0; col < 4; col += 1) {
+        const pw = (w - 0.3) / 4;
+        const ph = (h - 0.3) / 6;
+        const pane = new THREE.Mesh(
+          new THREE.PlaneGeometry(pw - 0.04, ph - 0.04),
+          new THREE.MeshBasicMaterial({ color: panes[(row * 4 + col) % panes.length] }),
+        );
+        pane.position.set(-w / 2 + 0.15 + pw / 2 + col * pw, h / 2 - 0.15 - ph / 2 - row * ph, 0.04);
+        group.add(pane);
+      }
+    }
+  } else if (prop.kind === 'altar') {
+    // L'altare: blocco, tovaglia, e due ceri. E' il punto in fondo alla
+    // navata, e da lontano deve leggersi come un volume bianco.
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, 1.0, d), new THREE.MeshLambertMaterial({ color: 0x6f6455 }));
+    base.position.y = 0.5;
+    group.add(base);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.1, d + 0.16), new THREE.MeshLambertMaterial({ color: 0xd9d2c4 }));
+    slab.position.y = 1.05;
+    group.add(slab);
+    const cloth = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 0.24, d + 0.04), new THREE.MeshLambertMaterial({ color: 0xe8e2d4 }));
+    cloth.position.y = 0.9;
+    group.add(cloth);
+    [-0.3, 0.3].forEach((side) => {
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.34, 5), new THREE.MeshLambertMaterial({ color: 0xe8e2d4 }));
+      stick.position.set(side * w, 1.27, 0);
+      group.add(stick);
+    });
+  } else if (prop.kind === 'candle') {
+    // Un cero su un piedistallo: la fiamma e' una sfera piccola, accesa.
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.14, 8), materials.metal);
+    foot.position.y = 0.07;
+    group.add(foot);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.92, 6), materials.metal);
+    stem.position.y = 0.62;
+    group.add(stem);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.09, 0.12, 8), materials.metal);
+    cup.position.y = 1.14;
+    group.add(cup);
+    const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 6), new THREE.MeshLambertMaterial({ color: 0xe6dbc8 }));
+    wax.position.y = 1.28;
+    group.add(wax);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+    flame.position.y = 1.38;
+    group.add(flame);
+  } else if (prop.kind === 'slide') {
+    // Lo scivolo: quattro montanti, la piattaforma, il tetto e la discesa a
+    // scalini. Tutto sovradimensionato, e tutto dentro le palline.
+    const tower = new THREE.MeshLambertMaterial({ color: 0xd05a7a });
+    const deck = new THREE.MeshLambertMaterial({ color: 0xf0c85a });
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, h * 0.8, 0.18), tower);
+      post.position.set(sx * (w * 0.3), h * 0.4, sz * (d * 0.24) - d * 0.12);
+      group.add(post);
+    });
+    const platform = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.16, d * 0.48), deck);
+    platform.position.set(0, h * 0.46, -d * 0.14);
+    group.add(platform);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 0.16, d * 0.54), tower);
+    roof.position.set(0, h * 0.8, -d * 0.14);
+    group.add(roof);
+    // La discesa: quattordici scalini che scendono verso +z, ognuno un filo
+    // piu' basso del precedente. Con una rampa sola si vedeva un piano
+    // inclinato, non uno scivolo.
+    const steps = 14;
+    for (let i = 0; i < steps; i += 1) {
+      const t = i / (steps - 1);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(w * 0.5, 0.14, d * 0.033 + 0.04), deck);
+      step.position.set(0, h * 0.46 - t * (h * 0.40), -d * 0.14 + d * 0.28 + t * d * 0.24);
+      group.add(step);
+    }
+  } else if (prop.kind === 'climbingFrame') {
+    // La struttura da arrampicata: quattro montanti, le traverse, il tetto a
+    // punta. Dentro le palline ci si entra, non ci si passa davanti.
+    const pipe = new THREE.MeshLambertMaterial({ color: 0x4f7fd0 });
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, h * 0.86, 0.16), pipe);
+      post.position.set(sx * (w / 2 - 0.1), h * 0.43, sz * (d / 2 - 0.1));
+      group.add(post);
+    });
+    for (let i = 0; i < 3; i += 1) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, 0.1, 0.12), pipe);
+      bar.position.set(0, h * 0.3 + i * h * 0.22, -d / 2 + 0.1);
+      group.add(bar);
+    }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 0.14, d * 0.9), new THREE.MeshLambertMaterial({ color: 0xf0c85a }));
+    top.position.y = h * 0.86;
+    group.add(top);
+  } else if (prop.kind === 'softBlock') {
+    // Il cubo morbido: due volumi, i colori dei parchi gioco.
+    const big = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.72, d), new THREE.MeshLambertMaterial({ color: 0x6fd6a0 }));
+    big.position.y = h * 0.36;
+    group.add(big);
+    const small = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, h * 0.28, d * 0.7), new THREE.MeshLambertMaterial({ color: 0xf0c85a }));
+    small.position.y = h * 0.86;
+    group.add(small);
+  } else if (prop.kind === 'escalator') {
+    // La scala mobile ferma: gradini, fiancate e corrimano. E' lunga quanto la
+    // galleria, e da sola dice "centro commerciale chiuso" meglio di dieci
+    // negozi con la saracinesca abbassata.
+    const metal = new THREE.MeshLambertMaterial({ color: 0x7d848a });
+    const treads = 16;
+    for (let i = 0; i < treads; i += 1) {
+      const t = i / (treads - 1);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.16, d / treads + 0.06), metal);
+      step.position.set(0, 0.1 + t * (h * 0.66), -d / 2 + (i + 0.5) * (d / treads));
+      group.add(step);
+    }
+    [-1, 1].forEach((side) => {
+      const flank = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22, h * 0.5, d),
+        new THREE.MeshLambertMaterial({ color: 0x5b6167 }),
+      );
+      flank.position.set(side * (w / 2 - 0.11), h * 0.25, 0);
+      group.add(flank);
+      const rail = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.1, d * 0.94),
+        new THREE.MeshLambertMaterial({ color: 0x1d2124 }),
+      );
+      rail.position.set(side * (w / 2 - 0.11), h * 0.52, 0);
+      group.add(rail);
+    });
+  } else if (prop.kind === 'kiosk') {
+    // Il chiosco in mezzo alla galleria: bancone, quattro montanti, tetto.
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(w, 1.0, d * 0.34), new THREE.MeshLambertMaterial({ color: 0x8d7f6a }));
+    counter.position.set(0, 0.5, -d * 0.3);
+    group.add(counter);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, h, 0.14), materials.metal);
+      post.position.set(sx * (w / 2 - 0.1), h / 2, sz * (d / 2 - 0.1));
+      group.add(post);
+    });
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, d), new THREE.MeshLambertMaterial({ color: 0xc9c1ae }));
+    roof.position.y = h - 0.09;
+    group.add(roof);
+  } else if (prop.kind === 'rakedBed') {
+    // La sabbia rastrellata: una lastra bassa e le righe. Le righe sono
+    // geometria, non texture, cosi' da vicino si vedono ancora.
+    const sand = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: 0xbfae8f }));
+    sand.position.y = h / 2;
+    group.add(sand);
+    const grooves = Math.floor(w / 0.34);
+    for (let i = 0; i < grooves; i += 1) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, d * 0.92), new THREE.MeshLambertMaterial({ color: 0x8f8270 }));
+      line.position.set(-w / 2 + 0.2 + i * 0.34, h + 0.01, 0);
+      group.add(line);
+    }
+  } else if (prop.kind === 'stone') {
+    // La pietra nel giardino zen: tre volumi sfalsati, il primo piu' basso.
+    const rock = new THREE.MeshLambertMaterial({ color: 0x6b6b66 });
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.42, d), rock);
+    lower.position.y = h * 0.21;
+    group.add(lower);
+    const middle = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, h * 0.38, d * 0.76), rock);
+    middle.position.y = h * 0.58;
+    group.add(middle);
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(w * 0.44, h * 0.22, d * 0.46), rock);
+    upper.position.y = h * 0.88;
+    group.add(upper);
+  } else if (prop.kind === 'lantern') {
+    // La lanterna di pietra: piede, fusto, la luce dentro la cassa, il tetto.
+    const stone = new THREE.MeshLambertMaterial({ color: 0x77756c });
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.24, 8), stone);
+    foot.position.y = 0.12;
+    group.add(foot);
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.24, h * 0.52, 0.24), stone);
+    stem.position.y = 0.24 + (h * 0.52) / 2;
+    group.add(stem);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.5), new THREE.MeshLambertMaterial({ color: 0xf0e0b0 }));
+    body.position.y = 1.37;
+    group.add(body);
+    const roofStone = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.2, 0.78), stone);
+    roofStone.position.y = 1.68;
+    group.add(roofStone);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), stone);
+    cap.position.y = 1.83;
+    group.add(cap);
+  }
+
+  // ---------------------------------------------- gli oggetti che non servono
+  // Un oggetto per ambiente, e non e' un arredo: e' la cosa che qualcuno ha
+  // lasciato li' e che nessuno ha mai spostato. Ognuno porta la sua targa,
+  // perche' la didascalia e' la meta' della battuta: senza, e' solo un mobile
+  // messo storto.
+  else if (prop.kind === 'umbrellaStand') {
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.7, 10), materials.metal);
+    drum.position.y = 0.35;
+    group.add(drum);
+    const baguette = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 1.2, 6), M(0xc79b52));
+    baguette.position.set(0.03, 0.95, 0.02);
+    baguette.rotation.z = 0.14;
+    group.add(baguette);
+    label(group, prop.text, -0.6, 0.85);
+  } else if (prop.kind === 'chairWall') {
+    [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].forEach(([x, z]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.44, 5), materials.wood);
+      leg.position.set(x, 0.22, z);
+      group.add(leg);
+    });
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.46), materials.wood);
+    seat.position.y = 0.47;
+    group.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.55, 0.05), materials.wood);
+    back.position.set(0, 0.78, -0.2);
+    group.add(back);
+    label(group, prop.text, -0.55, 0.95);
+  } else if (prop.kind === 'ducks') {
+    [-0.55, 0, 0.55].forEach((x, index) => {
+      const scale = 0.85 + index * 0.1;
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 7, 5), M(0xffd23a));
+      body.position.set(x, 0.22 * scale, 0);
+      body.scale.set(scale, 0.88 * scale, 1.15 * scale);
+      group.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 7, 5), M(0xffd23a));
+      head.position.set(x, 0.42 * scale, 0.16 * scale);
+      group.add(head);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 5), M(0xe8702a));
+      beak.position.set(x, 0.42 * scale, 0.3 * scale);
+      beak.rotation.x = Math.PI / 2;
+      group.add(beak);
+    });
+    label(group, prop.text, -0.78, 0.8);
+  } else if (prop.kind === 'wetSign') {
+    [-1, 1].forEach((side) => {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.86, 0.03), M(0xf0c419));
+      panel.position.set(0, 0.43, side * 0.09);
+      panel.rotation.x = side * 0.2;
+      group.add(panel);
+    });
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.62, 5), materials.dark);
+    hinge.position.y = 0.86;
+    hinge.rotation.z = Math.PI / 2;
+    group.add(hinge);
+    label(group, prop.text, -0.5, 0.62);
+  } else if (prop.kind === 'trolley') {
+    const basket = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.44, 0.58), materials.metal);
+    basket.position.y = 0.8;
+    group.add(basket);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.04, 0.04), materials.dark);
+    handle.position.set(0, 1.04, -0.3);
+    group.add(handle);
+    [[-0.36, -0.24], [0.36, -0.24], [-0.36, 0.24], [0.36, 0.24]].forEach(([x, z], index) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.58, 5), materials.metal);
+      leg.position.set(x, 0.29, z);
+      group.add(leg);
+      // La ruota quadrata: e' sempre la stessa, su ogni carrello del mondo.
+      const wheel = index === 0
+        ? new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.05), materials.dark)
+        : new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 8), materials.dark);
+      wheel.position.set(x, 0.06, z);
+      if (index !== 0) wheel.rotation.z = Math.PI / 2;
+      group.add(wheel);
+    });
+    label(group, prop.text, -0.72, 1.0);
+  } else if (prop.kind === 'machine') {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.5, 0.68), materials.metal);
+    body.position.y = 0.75;
+    group.add(body);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.06, 0.74), materials.dark);
+    cap.position.y = 1.52;
+    group.add(cap);
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.03), M(0x1b2a1e));
+    screen.position.set(0, 1.16, 0.35);
+    group.add(screen);
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.03), materials.dark);
+    slot.position.set(0, 0.84, 0.35);
+    group.add(slot);
+    label(group, prop.text, -0.78, 1.0);
+  } else if (prop.kind === 'cones') {
+    [[-0.5, 0.7], [0, 0.55], [0.5, 0.4]].forEach(([x, height]) => {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.2, height, 7), M(0xe8702a));
+      cone.position.set(x, height / 2, 0);
+      group.add(cone);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.07, 7), M(0xf2f0e8));
+      band.position.set(x, height * 0.45, 0);
+      group.add(band);
+    });
+    label(group, prop.text, -0.85, 0.75);
+  } else if (prop.kind === 'carousel') {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.3, 0.18, 14), materials.dark);
+    base.position.y = 0.09;
+    group.add(base);
+    const platform = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.12, 14), materials.metal);
+    platform.position.y = 0.24;
+    group.add(platform);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 6), materials.metal);
+    post.position.y = 0.8;
+    group.add(post);
+    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.34, 0.2), M(0x6a3b2a));
+    bag.position.set(0.62, 0.47, 0.1);
+    bag.rotation.y = 0.4;
+    group.add(bag);
+    label(group, prop.text, -1.15, 0.9);
+  } else if (prop.kind === 'boxes') {
+    [[-0.32, 0.25], [0.32, 0.25], [0, 0.75]].forEach(([x, y]) => {
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.5), M(0xa8834f));
+      crate.position.set(x, y, 0);
+      group.add(crate);
+    });
+    label(group, prop.text, -0.85, 0.95);
+  } else if (prop.kind === 'barrier') {
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.05, 10), materials.dark);
+    foot.position.y = 0.025;
+    group.add(foot);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.95, 6), materials.metal);
+    pole.position.y = 0.5;
+    group.add(pole);
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.02), M(0x8a2b2b));
+    belt.position.set(0.85, 0.92, 0);
+    group.add(belt);
+    label(group, prop.text, -0.35, 0.6);
+  } else if (prop.kind === 'roofBox') {
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.4), materials.wood);
+    stand.position.y = 0.35;
+    group.add(stand);
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.4, 0.46), M(0x5b3a1e));
+    chest.position.y = 0.9;
+    group.add(chest);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.52), M(0x3d2612));
+    lid.position.y = 1.13;
+    group.add(lid);
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.03), materials.dark);
+    slot.position.set(0, 1.09, 0.24);
+    group.add(slot);
+    label(group, prop.text, -0.62, 1.0);
+  } else if (prop.kind === 'deckchair') {
+    [[-0.34, -0.62], [0.34, -0.62], [-0.34, 0.62], [0.34, 0.62]].forEach(([x, z]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.4, 0.06), materials.wood);
+      leg.position.set(x, 0.2, z);
+      group.add(leg);
+    });
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.05, 1.2), M(0xd8d2c0));
+    seat.position.set(0, 0.44, 0);
+    group.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.05, 0.8), M(0xd8d2c0));
+    back.position.set(0, 0.72, -0.78);
+    back.rotation.x = -0.7;
+    group.add(back);
+    label(group, prop.text, -0.55, 0.9);
+  } else if (prop.kind === 'gnome') {
+    const boots = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.28), materials.dark);
+    boots.position.y = 0.05;
+    group.add(boots);
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.62, 8), M(0x3f6bb5));
+    body.position.y = 0.36;
+    group.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 7, 5), M(0xe8b89a));
+    head.position.y = 0.76;
+    group.add(head);
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.4, 7), M(0xc0392b));
+    hat.position.y = 1.0;
+    group.add(hat);
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 6), M(0xf2f0e8));
+    beard.position.set(0, 0.63, 0.11);
+    beard.rotation.x = Math.PI;
+    group.add(beard);
+    label(group, prop.text, -0.55, 0.95);
+  } else if (prop.kind === 'busStop') {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 6), materials.metal);
+    pole.position.y = 1.2;
+    group.add(pole);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 12), M(0xc0392b));
+    disc.position.y = 2.2;
+    disc.rotation.x = Math.PI / 2;
+    group.add(disc);
+    const timetable = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.03), M(0xf2f0e8));
+    timetable.position.set(0, 1.66, 0.03);
+    group.add(timetable);
+    label(group, prop.text, 0.0, 0.9);
+  } else if (prop.kind === 'scarecrow') {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 6), materials.wood);
+    pole.position.y = 0.95;
+    group.add(pole);
+    const arms = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 0.07), materials.wood);
+    arms.position.y = 1.44;
+    group.add(arms);
+    const coat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 0.26), M(0x6b6b3a));
+    coat.position.y = 1.12;
+    group.add(coat);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 7, 5), M(0xd9c9a0));
+    head.position.y = 1.74;
+    group.add(head);
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.3, 7), M(0x3a2a1a));
+    hat.position.y = 1.99;
+    group.add(hat);
+    label(group, prop.text, -0.7, 0.95);
+  } else if (prop.kind === 'rake') {
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 5), materials.wood);
+    handle.position.set(0.1, 0.72, 0);
+    handle.rotation.z = 0.28;
+    group.add(handle);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.05, 0.12), M(0x8a8a80));
+    head.position.set(-0.32, 1.44, 0);
+    group.add(head);
+    for (let i = 0; i < 5; i += 1) {
+      const tooth = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.14, 4), M(0x8a8a80));
+      tooth.position.set(-0.54 + i * 0.11, 1.36, 0);
+      group.add(tooth);
+    }
+    label(group, prop.text, 0.35, 1.0);
+  } else if (prop.kind === 'postbox') {
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.2, 12), M(0xa3241f));
+    body.position.y = 0.6;
+    group.add(body);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.12, 12), M(0x8a1c18));
+    cap.position.y = 1.26;
+    group.add(cap);
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.05), materials.dark);
+    slot.position.set(0, 0.98, 0.3);
+    group.add(slot);
+    label(group, prop.text, -0.55, 0.9);
+  } else if (prop.kind === 'statue') {
+    // Grisbino, due volte il gatto vero, in oro opaco. Le proporzioni sono
+    // quelle del modello del gioco: corpo sferico, stivali, cappello piumato.
+    // La scala arriva dall'alto (world.js) perche' "due volte" e' un dato, non
+    // un numero scritto qui dentro.
+    const gold = M(0xd8b23c);
+    const goldDark = M(0xa8862a);
+    const stone = M(0x2b2a26);
+    const step = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 1.5), stone);
+    step.position.y = 0.07;
+    group.add(step);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.34, 1.3), stone);
+    plinth.position.y = 0.31;
+    group.add(plinth);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 1.15), goldDark);
+    slab.position.y = 0.52;
+    group.add(slab);
+    const cat = new THREE.Group();
+    cat.position.y = 0.55;
+    cat.scale.setScalar(statueScale);
+    group.add(cat);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6), gold);
+    body.position.y = 0.58;
+    body.scale.set(1, 0.95, 1.2);
+    cat.add(body);
+    const head = new THREE.Group();
+    head.position.set(0, 0.98, 0.3);
+    cat.add(head);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), gold);
+    head.add(skull);
+    [-1, 1].forEach((side) => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 4), gold);
+      ear.position.set(side * 0.19, 0.27, -0.03);
+      head.add(ear);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), goldDark);
+      eye.position.set(side * 0.12, 0.05, 0.26);
+      head.add(eye);
+    });
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), goldDark);
+    nose.position.set(0, -0.04, 0.3);
+    head.add(nose);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 12), goldDark);
+    brim.position.set(0, 0.3, 0.02);
+    head.add(brim);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.14, 12), goldDark);
+    crown.position.set(0, 0.38, 0.02);
+    head.add(crown);
+    const feather = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.3), goldDark);
+    feather.position.set(0.12, 0.42, -0.08);
+    feather.rotation.x = -0.5;
+    head.add(feather);
+    [[-0.2, 0.3], [0.2, 0.3], [-0.2, -0.22], [0.2, -0.22]].forEach(([x, z]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.3, 6), gold);
+      leg.position.set(x, 0.34, z);
+      cat.add(leg);
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.3), goldDark);
+      boot.position.set(x, 0.18, z + 0.05);
+      cat.add(boot);
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.33), goldDark);
+      sole.position.set(x, 0.1, z + 0.05);
+      cat.add(sole);
+    });
+    [[0, 0.67, -0.5, 0.1], [0, 0.82, -0.62, 0.09], [0, 0.98, -0.68, 0.08]].forEach(([x, y, z, r]) => {
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(r, 6, 4), gold);
+      bead.position.set(x, y, z);
+      cat.add(bead);
+    });
+    label(group, prop.text, -1.3, 0.95);
+  }
+
+  scene.add(group);
+  return group;
+}
+
+  return buildProp;
+}

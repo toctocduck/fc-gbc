@@ -22,6 +22,7 @@ import {
   LOW_WALLS, wallHeightAt, WALL_HEIGHT, EXIT as STATION_EXIT,
   CANALS as STATION_CANALS, CANAL_CELLS as STATION_CANAL_CELLS, ZONES as STATION_ZONES,
   zoneAt as stationZoneAt, PROP_SIZES as STATION_SIZES,
+  ABSURD_PROPS as STATION_ABSURD, STATUE_PROPS as STATION_STATUE, STATUE_SCALE,
 } from '../js/station/world.js';
 import { OUTDOOR_THEMES } from '../js/station/themes.js';
 import { generateRoute } from '../js/station/layout.js';
@@ -930,8 +931,14 @@ test('with less motion the head stays still while walking', () => {
 });
 
 await testAsync('every generated prop has a drawing, and every theme a prop that exists', async () => {
-  const scene = await readFile('js/station/scene.js', 'utf8');
-  const drawn = new Set([...scene.matchAll(/prop\.kind === '([a-zA-Z]+)'/g)].map((match) => match[1]));
+  // Gli arredi si disegnano in due file: la scena per quello che sta attaccato ai
+  // muri, decor.js per il resto. Un arredo senza disegno si vede solo leggendo
+  // tutti e due, ed e' esattamente il difetto che questo test deve tenere chiuso.
+  const drawn = new Set();
+  for (const file of ['js/station/scene.js', 'js/station/decor.js']) {
+    const text = await readFile(file, 'utf8');
+    [...text.matchAll(/prop\.kind === '([a-zA-Z]+)'/g)].forEach((match) => drawn.add(match[1]));
+  }
   const used = new Set(STATION_PROPS.map((prop) => prop.kind));
   used.forEach((kind) => assert(drawn.has(kind), `arredo ${kind} senza disegno in scena`));
 
@@ -969,6 +976,50 @@ await testAsync('every generated prop has a drawing, and every theme a prop that
   THEMES.forEach((theme) => {
     assert(!theme.props.includes('records'), `tema ${theme.id}: ha ancora uno scaffale di dischi`);
   });
+});
+
+// Gli oggetti assurdi: uno per ambiente, non uno per stanza, e ognuno con la
+// sua targa. La regola e' quello che li tiene rari: se il primo locale di un
+// tema non ha spazio, l'oggetto passa al successivo e non si moltiplica.
+test('one absurd object per environment, each with its plaque', () => {
+  const ABSURD_PROPS = STATION_ABSURD;
+  const STATUE_PROPS = STATION_STATUE;
+  const rooms = STATION_ROOMS;
+  const props = STATION_PROPS;
+  const sizes = STATION_SIZES;
+  const present = new Set(rooms.map((room) => room.theme.id));
+  const gags = props.filter((prop) => Object.values(ABSURD_PROPS).some((def) => def.kind === prop.kind)
+    && prop.kind !== 'statue');
+  // Un oggetto per tema presente, nessuno per i temi che il sorteggio non ha
+  // messo in mappa: la pianta non e' tenuta a usarli tutti.
+  Object.entries(ABSURD_PROPS).forEach(([theme, def]) => {
+    const mine = gags.filter((prop) => {
+      const room = rooms.find((entry) => entry.id === prop.room);
+      return room && room.theme.id === theme;
+    });
+    if (!present.has(theme)) {
+      assertEqual(mine.length, 0, `tema ${theme} assente ma con un oggetto in mappa`);
+      return;
+    }
+    assertEqual(mine.length, 1, `tema ${theme}: ${mine.length} oggetti invece di uno`);
+    assertEqual(mine[0].text, def.text, `tema ${theme}: la targa non e' quella scritta nella tabella`);
+    assert(sizes[def.kind], `tema ${theme}: oggetto ${def.kind} senza misure`);
+    // La targa e' inglese, maiuscola e con un segno di punteggiatura: sono
+    // cartelli scritti da qualcun altro, non didascalie del gioco.
+    assert(/^[A-Z0-9 .'\-]+$/.test(def.text), `tema ${theme}: targa non in maiuscolo: ${def.text}`);
+    assert(mine[0].height <= 2.5, `tema ${theme}: oggetto alto ${mine[0].height} m, troppo per una stanza`);
+  });
+  // La statua: una sola, due volte il gatto, in un esterno, e senza targa
+  // generica ma con il nome sopra.
+  assertEqual(STATUE_SCALE, 2, 'la statua non e piu il doppio del gatto');
+  assertEqual(STATUE_PROPS.length, 1, `statue in mappa: ${STATUE_PROPS.length}`);
+  const statue = STATUE_PROPS[0];
+  const itsRoom = rooms.find((room) => room.id === statue.room);
+  assert(itsRoom && itsRoom.outdoor, 'la statua non e all aperto');
+  assert(itsRoom.theme.id === 'zen' || !present.has('zen'), `la statua sta in ${itsRoom.theme.id}, non nel giardino zen`);
+  assert(statue.text && /GRISBINO/.test(statue.text), 'la targa della statua non la intitola a Grisbino');
+  assert(sizes.statue.height > 2.4, 'una statua piu bassa di un uomo non e un monumento');
+  assert(sizes.statue.tall === true, 'la statua si fa tagliare dal soffitto');
 });
 
 await testAsync('the scene builds the iPod and holds it in hand', async () => {
