@@ -71,6 +71,10 @@ let saidExitHint = false;
 // La prima volta che si mette il piede sulla sabbia: una riga sola, perche' la
 // porta che si attraversa non si e' aperta con un tasto e nessuno l'ha spiegata.
 let saidShore = false;
+// Due righe che si dicono una volta sola: dov'e' finito il brano che hai salvato,
+// e quanti ne hai gia' in tasca la prima volta che torni al banco.
+let saidSaveHint = false;
+let saidListHint = false;
 // Quanti giri: ogni porta di fondo riporta al negozio, e il conto dice che il
 // giro e' finito senza che il gioco sia finito.
 let laps = 0;
@@ -219,7 +223,14 @@ function toggleSaved() {
   const saved = playlist.toggle(track);
   if (scene) scene.saved(saved);
   persistSaved();
-  hud.toast(saved ? `saved: ${track.title}` : `removed: ${track.title}`);
+  // Il primo brano salvato e' l'unico momento in cui serve sapere dove finisce:
+  // dopo, la lista si apre con L e non c'e' altro da spiegare.
+  if (saved && !saidSaveHint && playlist.favourites().length === 1) {
+    saidSaveHint = true;
+    hud.toast(`saved: ${track.title}. L opens your list and downloads it`);
+  } else {
+    hud.toast(saved ? `saved: ${track.title}` : `removed: ${track.title}`);
+  }
   audio.blip(saved ? 980 : 440, 0.06);
 }
 
@@ -330,7 +341,16 @@ function useExit() {
   lastRoomId = null;
   lastRoomLabel = null;
   laps += 1;
-  hud.toast(laps === 1 ? 'back in the shop' : `back in the shop. laps: ${laps}`);
+  const line = laps === 1 ? 'back in the shop' : `back in the shop. laps: ${laps}`;
+  // Al banco si e' fermi, ed e' li' che serve ricordarsi quello che si e'
+  // raccolto: una riga sola, e solo se c'e' qualcosa da ricordare.
+  const kept = playlist ? playlist.favourites().length : 0;
+  if (kept && !saidListHint) {
+    saidListHint = true;
+    hud.toast(`${line}. ${kept} saved: L opens the list`);
+  } else {
+    hud.toast(line);
+  }
   return true;
 }
 
