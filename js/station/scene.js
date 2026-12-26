@@ -7,7 +7,7 @@
 // ambienti liminali che si aprono dietro, ognuno con il suo pavimento, il suo
 // soffitto, il suo colore e i suoi arredi. L'unica cosa che non appartiene a
 // nessuna stanza e' l'iPod: sta in mano, attaccato alla camera.
-import { RES, CELL, DOOR_WIDTH, GRID, WALL_H, FOG_DENSITY, COLORS, SHOP, TORCH } from './config.js';
+import { RES, CELL, GRID, WALL_H, FOG_DENSITY, COLORS, SHOP, TORCH } from './config.js';
 import {
   WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, SKIRTS, DOORS, DOOR_CHEEKS,
   isOpenCell, roomAt, roomRect, wallHeightAt, pointFree,
@@ -565,13 +565,13 @@ export function createScene(canvas, options = {}) {
     });
   });
 
-  // Le porte sono celle aperte senza stanza: pavimento e soffitto neutri.
+  // Le porte sono celle aperte senza stanza: il pavimento e' neutro, il muro
+  // sopra il passaggio lo costruisce l'architrave piu' sotto.
   const thresholdMap = patternTexture('concrete', 0x8a8a8a);
   thresholdMap.wrapS = THREE.RepeatWrapping;
   thresholdMap.wrapT = THREE.RepeatWrapping;
   thresholdMap.repeat.set(1, 1);
   const thresholdMaterial = new THREE.MeshLambertMaterial({ map: thresholdMap });
-  const thresholdCeil = new THREE.MeshLambertMaterial({ color: COLORS.ceiling });
   const doorFloor = new THREE.PlaneGeometry(CELL, CELL);
   for (let y = 1; y < GRID - 1; y += 1) {
     for (let x = 1; x < GRID - 1; x += 1) {
@@ -584,26 +584,6 @@ export function createScene(canvas, options = {}) {
       floor.rotation.x = -Math.PI / 2;
       floor.position.set(cx, 0.004, cz);
       scene.add(floor);
-      // L'architrave della porta sta all'altezza del soffitto piu' basso dei due
-      // locali: altrimenti sopra la testa si vedrebbe il vuoto nero.
-      const around = [
-        roomAt(cx - CELL, cz), roomAt(cx + CELL, cz),
-        roomAt(cx, cz - CELL), roomAt(cx, cz + CELL),
-      ].filter(Boolean);
-      // Sopra una porta che da' solo sull'aperto non si mette un piano: li' il
-      // soffitto e' il cielo. Fra un locale e un cortile invece il piano resta,
-      // all'altezza del locale piu' alto, se no sopra l'architrave si vedrebbe
-      // uno spicchio di cielo dentro casa.
-      const indoors = around.filter((room) => !room.outdoor);
-      if (!indoors.length) continue;
-      const mixed = indoors.length !== around.length;
-      const sill = mixed
-        ? Math.max(...indoors.map((room) => room.height))
-        : Math.min(...indoors.map((room) => room.height));
-      const ceil = new THREE.Mesh(doorFloor, thresholdCeil);
-      ceil.rotation.x = Math.PI / 2;
-      ceil.position.set(cx, sill - 0.03, cz);
-      scene.add(ceil);
     }
   }
 
@@ -620,18 +600,24 @@ export function createScene(canvas, options = {}) {
     jamb.position.set((cheek.x0 + cheek.x1) / 2, JAMB_H / 2, (cheek.z0 + cheek.z1) / 2);
     scene.add(jamb);
   });
+  // L'architrave: sopra il passaggio il muro e' pieno per tutta la cella e fino
+  // al soffitto piu' alto dei due locali. Prima era una lastra larga quanto il
+  // vano e profonda meta' cella, e sopra le spalle restavano due fessure; sopra
+  // le porte che danno sul cortile c'era un piano appeso a mezz'aria, alto
+  // quanto il locale, con il cielo intorno. Adesso la porta e' un tunnel dentro
+  // il muro: sotto non c'e' niente da vedere, sopra nemmeno.
   DOORS.forEach((door) => {
     const around = [
       roomAt(door.x - CELL, door.z), roomAt(door.x + CELL, door.z),
       roomAt(door.x, door.z - CELL), roomAt(door.x, door.z + CELL),
     ].filter(Boolean);
-    const sill = around.length ? Math.min(...around.map((room) => room.height)) : WALL_H - 0.4;
-    const horizontal = door.axis === 'x';
-    const spanX = horizontal ? CELL : CELL - DOOR_WIDTH;
-    const spanZ = horizontal ? CELL - DOOR_WIDTH : CELL;
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(spanX, Math.max(0.2, sill - JAMB_H), spanZ), lintelMaterial);
-    lintel.position.set(door.x, (sill + JAMB_H) / 2, door.z);
-    scene.add(lintel);
+    const top = around.length ? Math.max(...around.map((room) => room.height)) : WALL_H - 0.4;
+    const block = new THREE.Mesh(
+      new THREE.BoxGeometry(CELL, Math.max(0.2, top - JAMB_H), CELL),
+      lintelMaterial,
+    );
+    block.position.set(door.x, (top + JAMB_H) / 2, door.z);
+    scene.add(block);
   });
 
   // Muri: una sola geometria instanziata, colore per cella preso dalla prima
@@ -748,6 +734,9 @@ export function createScene(canvas, options = {}) {
     const group = new THREE.Group();
     group.position.set(prop.x, prop.y, prop.z);
     group.rotation.y = prop.yaw;
+    // Chi e' questo gruppo, per chi lo guarda da fuori: i test misurano gli
+    // ingombri veri e si accorgono di un arredo che vola.
+    group.userData.prop = { kind: prop.kind, room: prop.room, x: prop.x, y: prop.y, z: prop.z };
     const { width: w, depth: d, height: h } = prop;
     const accent = prop.color;
 
@@ -849,8 +838,14 @@ export function createScene(canvas, options = {}) {
       const pot = new THREE.Mesh(new THREE.BoxGeometry(w, 0.36, d), materials.dark);
       pot.position.y = 0.18;
       group.add(pot);
+      // Il fusto: senza, la chioma restava sette centimetri sopra il bordo del
+      // vaso e sembrava appoggiata all'aria.
+      const stemTop = h * 0.75;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.05, w * 0.07, stemTop - 0.3, 6), materials.wood);
+      stem.position.y = (stemTop + 0.3) / 2;
+      group.add(stem);
       const leaves = new THREE.Mesh(new THREE.SphereGeometry(w * 0.55, 6, 5), materials.green);
-      leaves.position.y = h * 0.75;
+      leaves.position.y = stemTop;
       leaves.scale.y = 1.4;
       group.add(leaves);
     } else if (prop.kind === 'bench') {
@@ -891,15 +886,29 @@ export function createScene(canvas, options = {}) {
       handle.position.set(w / 2 - 0.14, 0, 0.05);
       group.add(handle);
     } else if (prop.kind === 'seats') {
+      // La seduta poggia su quattro gambe: prima erano tre gusci appesi a 39 cm
+      // da terra, senza niente sotto, e si vedeva il pavimento passarci sotto.
+      const seatY = h * 0.55;
+      const seatBottom = seatY - 0.05;
       for (let i = 0; i < 3; i += 1) {
+        const offset = -w / 3 + i * (w / 3);
         const seat = new THREE.Mesh(new THREE.BoxGeometry(w / 3 - 0.08, 0.1, d * 0.7), materials.metal);
-        seat.position.set(-w / 3 + i * (w / 3), h * 0.55, 0);
+        seat.position.set(offset, seatY, 0);
         group.add(seat);
         const back = new THREE.Mesh(new THREE.BoxGeometry(w / 3 - 0.08, h * 0.6, 0.08), materials.metal);
-        back.position.set(-w / 3 + i * (w / 3), h * 0.85, -d * 0.3);
+        back.position.set(offset, h * 0.85, -d * 0.3);
         back.rotation.x = -0.12;
         group.add(back);
+        [-1, 1].forEach((sz) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, seatBottom, 0.07), materials.dark);
+          leg.position.set(offset, seatBottom / 2, sz * (d * 0.7 / 2 - 0.07));
+          group.add(leg);
+        });
       }
+      // Longherina a terra: lega le tre sedute e chiude la fila.
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, 0.06, 0.06), materials.dark);
+      rail.position.set(0, 0.1, d * 0.7 / 2 - 0.07);
+      group.add(rail);
     } else if (prop.kind === 'shelfRow') {
       const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: 0x6a6f76 }));
       box.position.y = h / 2;
@@ -925,6 +934,20 @@ export function createScene(canvas, options = {}) {
       const handle = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, 0.04), materials.metal);
       handle.position.set(0, h, -d / 2);
       group.add(handle);
+      // Il cestello era appeso sopra le ruote, con 34 cm di vuoto in mezzo: le
+      // quattro aste lo legano al telaio, e due montanti reggono la maniglia.
+      const basketBottom = h * 0.7 - 0.2;
+      const basketTop = h * 0.7 + 0.2;
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.04, basketBottom - 0.1, 0.04), materials.dark);
+        post.position.set(sx * (w / 2 - 0.06), (basketBottom + 0.1) / 2, sz * (d / 2 - 0.06));
+        group.add(post);
+      });
+      [[-1], [1]].forEach(([sx]) => {
+        const upright = new THREE.Mesh(new THREE.BoxGeometry(0.04, h - basketTop, 0.04), materials.metal);
+        upright.position.set(sx * (w / 2 - 0.06), (h + basketTop) / 2, -d / 2);
+        group.add(upright);
+      });
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
         const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 6), materials.dark);
         wheel.rotation.z = Math.PI / 2;
@@ -1270,6 +1293,8 @@ export function createScene(canvas, options = {}) {
       });
       renderer.dispose();
     },
+    // La scena vera, per i test: serve a misurare gli ingombri senza disegnare.
+    scene,
     info: () => ({
       rooms: ROOMS.length,
       walls: tallCells.length,

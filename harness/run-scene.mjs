@@ -7,6 +7,7 @@ const problems0 = [];
 const THREE = installFakeThree();
 const { createScene } = await import('../js/station/scene.js');
 const world = await import('../js/station/world.js');
+const { CELL } = await import('../js/station/config.js');
 
 const canvas = globalThis.document.createElement('canvas');
 const scene = createScene(canvas, { three: THREE });
@@ -98,6 +99,97 @@ const still = createScene(canvas, { three: THREE, motion: false });
 for (let frame = 0; frame < 30; frame += 1) {
   still.render({ x: world.SPAWN.x, z: world.SPAWN.z, yaw: 0, pitch: 0, speed: 3.4, bob: frame / 4, eyeY: 1.62 }, 33);
 }
+
+// Niente arredi appesi al cielo. Le misure si prendono dagli ingombri veri dei
+// pezzi, non dalle taglie dichiarate: un arredo da terra deve toccarla, nessuno
+// deve sporgere sopra il soffitto della sua stanza, e fra una parte e l'altra
+// non deve restare aria. I tre difetti che questo test tiene chiusi erano tre
+// sedute sospese a 39 cm, il cestello del carrello appeso sopra le ruote e la
+// chioma sette centimetri sopra il bordo del vaso.
+function verticalHalf(mesh) {
+  const geometry = mesh.geometry;
+  if (!geometry) return 0;
+  const args = geometry.args || [];
+  const rot = mesh.rotation || { x: 0, z: 0 };
+  const squash = Math.abs((mesh.scale && mesh.scale.y) || 1);
+  const flatX = Math.abs(Math.abs(rot.x) - Math.PI / 2) < 0.01;
+  const flatZ = Math.abs(Math.abs(rot.z) - Math.PI / 2) < 0.01;
+  if (geometry.shape === 'PlaneGeometry') return 0.001;
+  if (geometry.shape === 'SphereGeometry') return (args[0] || 0) * squash;
+  if (geometry.shape === 'CylinderGeometry') return flatX || flatZ ? (args[0] || 0) : (args[2] || 0) / 2;
+  if (args[1] === undefined) return 0;
+  // Una scatola inclinata attorno a X o a Z mostra anche un'altra faccia: la
+  // mezza altezza diventa la proiezione del solido sull'asse verticale. Con
+  // questa formula un pannello inclinato di 0,12 rad non passa per un foglio.
+  const hx = (args[0] || 0) / 2;
+  const hy = (args[1] || 0) / 2;
+  const hz = (args[2] || 0) / 2;
+  return hy * Math.abs(Math.cos(rot.x || 0) * Math.cos(rot.z || 0))
+    + hz * Math.abs(Math.sin(rot.x || 0))
+    + hx * Math.abs(Math.sin(rot.z || 0));
+}
+
+const floaters = [];
+scene.scene.children.forEach((node) => {
+  const prop = node.userData && node.userData.prop;
+  if (!prop) return;
+  const room = world.ROOMS.find((entry) => entry.id === prop.room);
+  const size = world.PROP_SIZES[prop.kind] || {};
+  const spans = node.children
+    .map((child) => {
+      const centre = (node.position.y || 0) + (child.position.y || 0);
+      const half = verticalHalf(child);
+      return [centre - half, centre + half];
+    })
+    .sort((a, b) => a[0] - b[0]);
+  if (!spans.length) return;
+  const bottom = spans[0][0];
+  let top = spans[0][1];
+  let hole = 0;
+  spans.forEach(([low, high]) => {
+    if (low > top) hole = Math.max(hole, low - top);
+    top = Math.max(top, high);
+  });
+  if (size.place === 'floor' && bottom > 0.03) {
+    floaters.push(`${prop.kind} in ${prop.room}: appeso a ${bottom.toFixed(2)} m`);
+  }
+  if (size.place !== 'ceiling' && hole > 0.06) {
+    floaters.push(`${prop.kind} in ${prop.room}: ${hole.toFixed(2)} m di vuoto fra le parti`);
+  }
+  if (room && !room.outdoor && top > room.height + 0.01) {
+    floaters.push(`${prop.kind} in ${prop.room}: esce dal soffitto (${top.toFixed(2)} su ${room.height})`);
+  }
+});
+if (floaters.length) {
+  problems.push(...floaters.map((line) => `arredo per aria: ${line}`));
+}
+
+// Le porte: sopra il passaggio il muro deve essere pieno. Prima l'architrave
+// copriva solo il vano e sopra le spalle restavano due fessure; sopra le porte
+// che danno sul cortile c'era una lastra appesa a mezz'aria. Adesso ogni porta
+// ha un blocco alto quanto il locale piu' alto, largo quanto la cella.
+const thinDoors = [];
+world.DOORS.forEach((door) => {
+  const around = [
+    world.roomAt(door.x - CELL, door.z), world.roomAt(door.x + CELL, door.z),
+    world.roomAt(door.x, door.z - CELL), world.roomAt(door.x, door.z + CELL),
+  ].filter(Boolean);
+  const wanted = around.length ? Math.max(...around.map((room) => room.height)) : world.WALL_HEIGHT - 0.4;
+  const block = scene.scene.children.find((node) => {
+    const prop = node.userData && node.userData.prop;
+    if (prop) return false;
+    if (!node.geometry || node.geometry.shape !== 'BoxGeometry') return false;
+    const args = node.geometry.args;
+    return args[0] === CELL && args[2] === CELL && Math.abs(node.position.x - door.x) < 0.01 && Math.abs(node.position.z - door.z) < 0.01;
+  });
+  if (!block) {
+    thinDoors.push(`porta a ${door.x},${door.z}: nessun muro sopra il passaggio`);
+    return;
+  }
+  const top = block.position.y + block.geometry.args[1] / 2;
+  if (Math.abs(top - wanted) > 0.02) thinDoors.push(`porta a ${door.x},${door.z}: architrave a ${top.toFixed(2)} invece di ${wanted}`);
+});
+if (thinDoors.length) problems.push(...thinDoors);
 
 const stats = world.STATS;
 if (problems.length) {
