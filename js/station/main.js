@@ -67,6 +67,9 @@ let started = false;
 let lastRoomLabel = null;
 let lastRoomId = null;
 let lastExitPrompt = '';
+// Quando il lock e' stato chiesto l'ultima volta: serve a non far comparire la
+// riga del mouse nei due frame in cui il browser sta ancora rispondendo.
+let lockAskedAt = 0;
 let saidExitHint = false;
 // La prima volta che si mette il piede sulla sabbia: una riga sola, perche' la
 // porta che si attraversa non si e' aperta con un tasto e nessuno l'ha spiegata.
@@ -284,6 +287,7 @@ function startListening() {
 
 function requestLock() {
   if (!canvas || hud.isOpen()) return;
+  lockAskedAt = globalThis.performance?.now?.() ?? 0;
   try {
     const promise = canvas.requestPointerLock?.();
     if (promise && typeof promise.catch === 'function') promise.catch(() => {});
@@ -446,14 +450,22 @@ function updateRoom() {
   }
 }
 
-// Due prompt soli: la porta in fondo, e nient'altro. L'iPod non si punta.
-function updatePrompt() {
+// Due prompt soli, e la porta viene prima: il riquadro in fondo e il modo di
+// guardarsi intorno. L'iPod non si punta. Con una porta a fuoco il "clicca per
+// guardare" sarebbe un consiglio sopra un'istruzione che serve subito, e non
+// compare: la riga del mouse serve quando non c'e' niente davanti.
+function updatePrompt(now) {
   if (hud.isOpen()) {
     lastExitPrompt = '';
     return;
   }
   const focus = focusExit(viewer);
-  const hint = focus ? 'ENTER: BACK TO THE SHOP' : '';
+  // Senza lock il mouse non gira la testa, e la riga lo dice. Non compare
+  // nell'istante in cui il lock e' stato appena chiesto: li' il browser sta
+  // ancora rispondendo, e un testo che appare e sparisce e' peggio di niente.
+  const asking = now - lockAskedAt < 600;
+  const unlocked = started && !asking && document.pointerLockElement !== canvas;
+  const hint = focus ? 'ENTER: BACK TO THE SHOP' : unlocked ? 'CLICK TO LOOK AROUND' : '';
   if (hint === lastExitPrompt) return;
   lastExitPrompt = hint;
   hud.setPrompt(hint);
@@ -493,7 +505,7 @@ function frame(now) {
   }
 
   updateRoom();
-  updatePrompt();
+  updatePrompt(now);
   // Se il disegno si rompe al primo frame non si resta davanti a un canvas nero:
   // si passa al catalogo in elenco, che e' sempre leggibile.
   if (scene) {
