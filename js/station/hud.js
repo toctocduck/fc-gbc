@@ -228,8 +228,9 @@ export function createHud(options = {}) {
     return true;
   }
 
-  // The playlist panel: it opens with L, or in front of the far door. From here
-  // you download the .m3u file built from the saved tracks.
+  // The playlist panel: it opens with L, from anywhere, and now it is also the
+  // only way to the .m3u file, because the door at the bottom of a wing takes you
+  // back to the shop instead of ending the walk.
   function playlistPanel(context = {}) {
     const tracks = context.tracks || [];
     const catalog = context.catalog || { releases: [], site: '' };

@@ -8,12 +8,9 @@ export const ASPECT = RES.w / RES.h;
 
 export const CELL = 3.2;        // lato di una cella della griglia
 
-// Il lato della griglia viene dal piano del percorso, non dal catalogo: la
-// pianta ha una lunghezza fissa, la discografia sta nell'iPod. Con le ali di
-// adesso bastano 33 celle (105 metri per lato).
-import { gridFor } from './plan.js';
-
-export const GRID = gridFor();
+// La griglia non e' piu' quadrata: la stazione e' larga tre bracci e alta
+// quanto il piu' lungo di loro. Le due misure le calcola la pianta, e chi le
+// usa le prende da world.js (GRID_W, GRID_H).
 export const WALL_H = 7.6;      // altezza massima dei locali, i soffitti variano
 // La porta e' una cella aperta larga 3.2 m: senza spalle e architrave sembra un
 // muro mancante. Le spalle restringono il passaggio e si collisionano.

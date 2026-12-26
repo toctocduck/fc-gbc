@@ -61,7 +61,7 @@ export const COMMANDS = [
   {
     commands: ['export'],
     keys: 'ENTER',
-    label: 'at the far door it downloads the m3u',
+    label: 'at the exit it takes you back to the shop',
   },
   {
     commands: ['mute'],

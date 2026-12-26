@@ -7,7 +7,7 @@
 // qui nel browser: nessun server, nessun account.
 import { KEYS, RUN, TURN } from './config.js';
 import { SPAWN, validateStation, roomAt } from './world.js';
-import { createViewer, stepViewer, focusExit } from './sim.js';
+import { createViewer, stepViewer, focusExit, backToStart } from './sim.js';
 import { createHud } from './hud.js';
 import { createStationAudio } from './audio.js';
 import { createPlaylist, toM3U, m3uFileName } from './playlist.js';
@@ -68,6 +68,9 @@ let lastRoomLabel = null;
 let lastRoomId = null;
 let lastExitPrompt = '';
 let saidExitHint = false;
+// Quanti giri: ogni porta di fondo riporta al negozio, e il conto dice che il
+// giro e' finito senza che il gioco sia finito.
+let laps = 0;
 let last = 0;
 let touchMove = null;
 let touchLook = null;
@@ -280,8 +283,8 @@ function intent() {
   return { forward, strafe, speedMul };
 }
 
-// La porta in fondo: si usa solo da vicino e guardandola. Non si apre, si sceglie
-// cosa portarsi via.
+// Le porte di fondo: si usano da vicino e guardandole. Non chiudono il gioco,
+// riportano al negozio. Da li' si sceglie un altro braccio, o lo stesso.
 function useExit() {
   if (hud.isOpen()) return false;
   const focus = focusExit(viewer);
@@ -290,12 +293,14 @@ function useExit() {
     // sbagliato niente, deve solo sapere dove si trova la porta.
     if (!saidExitHint) {
       saidExitHint = true;
-      hud.toast('the playlist opens at the far door, once you get there');
+      hud.toast('every wing ends at a door that takes you back to the shop');
     }
     return false;
   }
-  audio.blip(760);
-  openPlaylist();
+  audio.blip(480, 0.09);
+  backToStart(viewer);
+  laps += 1;
+  hud.toast(laps === 1 ? 'back in the shop' : `back in the shop. laps: ${laps}`);
   return true;
 }
 
@@ -379,7 +384,7 @@ function updatePrompt() {
     return;
   }
   const focus = focusExit(viewer);
-  const hint = focus ? 'EXIT / ENTER FOR THE PLAYLIST' : '';
+  const hint = focus ? 'EXIT / ENTER: BACK TO THE SHOP' : '';
   if (hint === lastExitPrompt) return;
   lastExitPrompt = hint;
   hud.setPrompt(hint);

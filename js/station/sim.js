@@ -2,7 +2,7 @@
 // Il passo e' separato sugli assi: contro un muro si scivola invece di
 // incastrarsi, che e' il difetto classico di questi movimenti a griglia.
 import { WALK, ACCEL, FRICTION, RADIUS, EYE, EXIT_REACH, EXIT_DOT } from './config.js';
-import { pointFree, zoneAt, SPAWN, EXIT } from './world.js';
+import { pointFree, zoneAt, SPAWN, EXITS } from './world.js';
 
 const clamp = (value) => Math.max(-1, Math.min(1, value));
 
@@ -75,30 +75,55 @@ export function eyePosition(viewer, bounce = 1) {
   return { x: viewer.x, y: viewer.eyeY - sink + Math.sin(viewer.bob) * amplitude, z: viewer.z };
 }
 
-// La porta in fondo si usa da vicino e guardandola: distanza e cono, non un
-// raggio che attraversa i muri. E' l'unico oggetto con cui si interagisce,
-// perche' l'iPod sta in mano e non si punta.
+// Le porte di fondo si usano da vicino e guardandole: distanza e cono, non un
+// raggio che attraversa i muri. Sono l'unico oggetto con cui si interagisce,
+// perche' l'iPod sta in mano e non si punta. Con tre bracci la porta da usare e'
+// quella davanti, non la prima dell'elenco.
 export function focusExit(viewer) {
-  const dx = EXIT.x - viewer.x;
-  const dz = EXIT.z - viewer.z;
-  const dist = Math.hypot(dx, dz);
-  if (dist > EXIT_REACH || dist < 0.2) return null;
   const fx = -Math.sin(viewer.yaw);
   const fz = -Math.cos(viewer.yaw);
-  const dot = (dx * fx + dz * fz) / dist;
-  if (dot < EXIT_DOT) return null;
-  return { ...EXIT, distance: dist, dot };
+  let best = null;
+  EXITS.forEach((exit) => {
+    const dx = exit.x - viewer.x;
+    const dz = exit.z - viewer.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > EXIT_REACH || dist < 0.2) return;
+    const dot = (dx * fx + dz * fz) / dist;
+    if (dot < EXIT_DOT) return;
+    if (!best || dot > best.dot) best = { ...exit, distance: dist, dot };
+  });
+  return best;
 }
 
-// Solo per i test e per il rientro dal pannello: riporta il giocatore davanti
-// alla porta senza attraversare muri.
-export function standBeforeExit(viewer, distance = 0) {
-  viewer.x = EXIT.standX + EXIT.n.x * distance;
-  viewer.z = EXIT.standZ + EXIT.n.z * distance;
+// Solo per i test e per il rientro dal pannello: riporta il giocatore davanti a
+// una porta di fondo senza attraversare muri.
+export function standBeforeExit(viewer, exit = EXITS[0], distance = 0) {
+  if (typeof exit === 'number') {
+    // La vecchia firma (viewer, distance): la distanza come secondo argomento.
+    return standBeforeExit(viewer, EXITS[0], exit);
+  }
+  viewer.x = exit.standX + exit.n.x * distance;
+  viewer.z = exit.standZ + exit.n.z * distance;
   // forward = (-sin yaw, -cos yaw) deve puntare al muro: sin yaw = n.x, cos yaw = n.z
-  viewer.yaw = Math.atan2(EXIT.n.x, EXIT.n.z);
+  viewer.yaw = Math.atan2(exit.n.x, exit.n.z);
   viewer.pitch = 0;
   viewer.vx = 0;
   viewer.vz = 0;
+  return canStand(viewer.x, viewer.z);
+}
+
+// La porta di fondo non chiude il giro: lo riapre. Chi la usa si ritrova al
+// negozio, di faccia al banco, con la testa alta e senza passo addosso: da li'
+// puo' scegliere un altro braccio, o rifare lo stesso.
+export function backToStart(viewer) {
+  viewer.x = SPAWN.x;
+  viewer.z = SPAWN.z;
+  viewer.yaw = SPAWN.yaw || 0;
+  viewer.pitch = 0;
+  viewer.vx = 0;
+  viewer.vz = 0;
+  viewer.speed = 0;
+  viewer.bob = 0;
+  viewer.sink = 0;
   return canStand(viewer.x, viewer.z);
 }
