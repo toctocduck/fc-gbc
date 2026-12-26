@@ -84,7 +84,16 @@ export function installFakeThree() {
           getHexString() { return Math.max(0, this.hex >>> 0).toString(16).padStart(6, '0').slice(-6); }
           multiplyScalar() { return this; }
           clone() { return new Color(this.hex); }
-          lerp() { return this; }
+          // Un lerp vero: la nebbia passa da una stanza all'altra per gradi, e
+          // senza questo il colore resterebbe quello iniziale per sempre.
+          lerp(color, alpha = 1) {
+            const mix = (a, b) => Math.round(a + (b - a) * alpha);
+            const r = mix((this.hex >> 16) & 0xff, (color.hex >> 16) & 0xff);
+            const g = mix((this.hex >> 8) & 0xff, (color.hex >> 8) & 0xff);
+            const b = mix(this.hex & 0xff, color.hex & 0xff);
+            this.hex = (r << 16) | (g << 8) | b;
+            return this;
+          }
         };
       }
       if (prop === 'Vector3' || prop === 'Vector2') return Vec;

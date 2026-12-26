@@ -259,6 +259,50 @@ export const THEMES = [
     ballPit: true,
     props: ['slide', 'climbingFrame', 'softBlock', 'bench'],
   },
+  {
+    // La loggia nera: tende dal soffitto al pavimento, un palco vuoto, una luce
+    // sola. Non e' una stanza buia, e' una stanza illuminata per qualcun altro:
+    // si vede il bordo del palco e il resto arriva a pezzi. Le tende non sono un
+    // arredo, sono la parete: `drape` e' pieno e appeso, e la stanza non ha
+    // nessun altro decoro da guardare.
+    id: 'loggianera',
+    sign: 'DISSOCIATION',
+    label: 'BLACK LODGE',
+    pattern: 'slate',
+    wall: 0x1d1726,
+    floor: 0x14101b,
+    ceil: 0x0a0710,
+    light: 0xffb27a,
+    intensity: 11,
+    distance: 12,
+    height: 4.6,
+    fog: { color: 0x08070c },
+    // Solo a mano: le due logge sono un passaggio, e un passaggio che capita
+    // due volte in un braccio non e' un passaggio. Fuori dai sacchetti del
+    // sorteggio, le mette `SIGNATURE` in world.js, in coppia e in fila.
+    manual: true,
+    props: ['drape', 'drape', 'drape', 'drape', 'dais', 'bench'],
+  },
+  {
+    // La loggia bianca: la stessa pianta con il segno opposto. Nessuna tenda,
+    // nessun angolo, il soffitto il doppio, una luce che non fa ombre perche'
+    // viene da tutte le parti. E' la stanza in cui si sta bene e non si capisce
+    // perche' se ne debba uscire.
+    id: 'loggiabianca',
+    sign: 'FASCINANS',
+    label: 'WHITE LODGE',
+    pattern: 'marble',
+    wall: 0xf2efe6,
+    floor: 0xe6e2d6,
+    ceil: 0xfbf9f2,
+    light: 0xffffff,
+    intensity: 34,
+    distance: 30,
+    height: 7.4,
+    fog: { color: 0xf4f0e4 },
+    manual: true,
+    props: ['stoneBowl', 'column', 'column', 'bench'],
+  },
   // ------------------------------------------------------------- all'aperto
   // Quattro esterni, non quattro giapponesi: un cortile interno, una strada,
   // un giardino, un piazzale. Sono lo stesso negozio visto da fuori, la notte
@@ -360,7 +404,10 @@ export const LIMINAL_THEMES = THEMES.filter((theme) => theme.id !== 'shop');
 // sala. Servono a scegliere il tema in base alla forma della stanza: un albergo
 // a 3.2 m di larghezza e' un albergo, a 20 m e' un hangar.
 export const CORRIDOR_THEMES = LIMINAL_THEMES.filter((theme) => theme.low && !theme.basin && !theme.outdoor);
-export const HALL_THEMES = LIMINAL_THEMES.filter((theme) => !theme.low && !theme.outdoor);
+// `manual: true` sta fuori dai sacchetti: sono gli ambienti che vanno messi in un
+// punto preciso, e pescarli a caso vorrebbe dire vederli due volte con due
+// significati diversi. Il sorteggio non li conosce, la pianta si'.
+export const HALL_THEMES = LIMINAL_THEMES.filter((theme) => !theme.low && !theme.outdoor && !theme.manual);
 
 // Gli esterni: non stanno in un sacchetto insieme agli interni, altrimenti un
 // cortile capiterebbe in mezzo alle sale e un aeroporto in un cortile.

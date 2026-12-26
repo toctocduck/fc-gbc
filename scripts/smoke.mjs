@@ -36,7 +36,7 @@ import {
   STATS as BEACH_STATS,
 } from '../js/station/beach.js';
 import { jonswap, peakFrequency, peakAlpha, seaWaves, seaHeight, seaSlope, foamAt } from '../js/station/sea.js';
-import { OUTDOOR_THEMES, LIMINAL_THEMES } from '../js/station/themes.js';
+import { OUTDOOR_THEMES, LIMINAL_THEMES, HALL_THEMES } from '../js/station/themes.js';
 import { generateStation } from '../js/station/layout.js';
 import { ROUTE, roomsNeeded, gridWidth, stationRooms } from '../js/station/plan.js';
 import {
@@ -526,7 +526,7 @@ test('the floor plan is generated, not drawn by hand', () => {
 
   // Gli ambienti chiesti uno per uno. Non basta che esistano nei temi: devono
   // stare nella pianta, altrimenti restano una riga di dati che non si visita.
-  ['cattedrale', 'gate', 'mall', 'parco', 'zen', 'pool'].forEach((id) => {
+  ['cattedrale', 'gate', 'mall', 'parco', 'zen', 'pool', 'loggianera', 'loggiabianca'].forEach((id) => {
     assert(themes.has(id), `ambiente ${id} assente dal percorso`);
   });
 
@@ -570,11 +570,11 @@ test('the floor plan is generated, not drawn by hand', () => {
   });
 });
 
-test('every wing is a whole walk: same six places, one ball pit, one canal', () => {
+test('every wing is a whole walk: same eight places, one ball pit, one canal', () => {
   // Nessun braccio e' la scorciatoia: chi entra dal corridoio sbagliato trova lo
   // stesso campionario, in un ordine diverso. Se un tema sparisse da un braccio,
   // quella camminata sarebbe un corridoio con una sorpresa in fondo.
-  const places = ['gate', 'cattedrale', 'mall', 'parco', 'zen'];
+  const places = ['gate', 'cattedrale', 'mall', 'parco', 'zen', 'loggianera', 'loggiabianca'];
   Array.from({ length: STATION_ARMS }, (_, arm) => arm).forEach((arm) => {
     const rooms = STATION_ROOMS.filter((room) => room.arm === arm);
     assert(rooms.length > 40, `braccio ${arm}: ${rooms.length} stanze`);
@@ -1718,6 +1718,127 @@ test('a nave point is one place for drawing and for furniture', () => {
     const across = nave.axis === 'x' ? point.z : point.x;
     assert(Math.abs(along - (nave.apseCoord + nave.dir * 7.5)) < 1e-9, `${room.id}: la distanza dall'abside non torna`);
     assert(Math.abs(across - (nave.midCoord + NAVE_HALF)) < 1e-9, `${room.id}: lo scostamento dall'asse non torna`);
+  });
+});
+
+test('the two lodges are one passage: dark room, door, white room', () => {
+  const black = STATION_ROOMS.filter((room) => room.theme.id === 'loggianera');
+  const white = STATION_ROOMS.filter((room) => room.theme.id === 'loggiabianca');
+
+  // Una coppia per braccio: si entra dal buio e si esce dalla luce, e nessun
+  // braccio resta senza ne' l'una ne' l'altra.
+  assertEqual(black.length, STATION_ARMS, 'logge nere');
+  assertEqual(white.length, STATION_ARMS, 'logge bianche');
+
+  for (let arm = 0; arm < STATION_ARMS; arm += 1) {
+    const nera = black.find((room) => room.arm === arm);
+    const bianca = white.find((room) => room.arm === arm);
+    assert(nera && bianca, `braccio ${arm}: manca una delle due logge`);
+    assertEqual(bianca.walk, nera.walk + 1, `braccio ${arm}: la bianca non viene subito dopo la nera`);
+
+    // Consecutive nel cammino non basta: fra le due ci deve essere un muro
+    // solo, altrimenti si passa da un'altra parte.
+    const a = nera.cells;
+    const b = bianca.cells;
+    // Fra le due sale c'e' un muro solo, cioe' una cella: le celle sono
+    // inclusive, quindi i due rettangoli distano due indici, non uno.
+    const acrossX = b.x0 - a.x1 === 2 || a.x0 - b.x1 === 2;
+    const acrossY = b.y0 - a.y1 === 2 || a.y0 - b.y1 === 2;
+    const overlapX = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) + 1;
+    const overlapY = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) + 1;
+    assert((acrossX && overlapY > 0) || (acrossY && overlapX > 0),
+      `${nera.id}/${bianca.id}: le due sale non si toccano con un muro solo`);
+
+    // In quel muro c'e' un varco solo, e una porta sola: se il muro fosse
+    // aperto per meta' le due logge sarebbero una stanza, non un passaggio.
+    const doors = STATION_DOORS.filter((door) => Array.isArray(door.between)
+      && door.between.includes(nera.index) && door.between.includes(bianca.index));
+    assertEqual(doors.length, 1, `${nera.id}/${bianca.id}: porte fra le due logge`);
+    const wallX = acrossX ? (b.x0 > a.x1 ? a.x1 + 1 : b.x1 + 1) : null;
+    const wallY = acrossY ? (b.y0 > a.y1 ? a.y1 + 1 : b.y1 + 1) : null;
+    let open = 0;
+    if (wallX !== null) {
+      for (let y = Math.max(a.y0, b.y0); y <= Math.min(a.y1, b.y1); y += 1) {
+        if (stationOpenCell(wallX, y)) open += 1;
+      }
+    } else {
+      for (let x = Math.max(a.x0, b.x0); x <= Math.min(a.x1, b.x1); x += 1) {
+        if (stationOpenCell(x, wallY)) open += 1;
+      }
+    }
+    assert(open >= 1, `${nera.id}/${bianca.id}: il muro in mezzo e' tutto chiuso`);
+    assert(open <= 3, `${nera.id}/${bianca.id}: il muro in mezzo e' quasi tutto aperto`);
+  }
+
+  // Il contrasto e' il punto: la nera e' la stanza piu' buia del piano, la
+  // bianca la piu' luminosa, con due soffitti diversi.
+  const indoor = STATION_ROOMS.filter((room) => !room.outdoor);
+  const dimmest = indoor.reduce((best, room) => (room.theme.intensity < best.theme.intensity ? room : best));
+  const brightest = indoor.reduce((best, room) => (room.theme.intensity > best.theme.intensity ? room : best));
+  assertEqual(dimmest.theme.id, 'loggianera', 'la stanza piu buia del piano');
+  assertEqual(brightest.theme.id, 'loggiabianca', 'la stanza piu luminosa del piano');
+  assert(black[0].theme.height < 5, 'la loggia nera ha il soffitto alto');
+  assert(white[0].theme.height > 7, 'la loggia bianca ha il soffitto basso');
+  assert(white[0].theme.height > black[0].theme.height + 2, 'i due soffitti si somigliano troppo');
+
+  // I cartelli dicono l'effetto che fa il posto, non il posto.
+  assertEqual(black[0].theme.sign, 'DISSOCIATION', 'cartello della nera');
+  assertEqual(white[0].theme.sign, 'FASCINANS', 'cartello della bianca');
+  assertEqual(black[0].theme.label, 'BLACK LODGE', 'etichetta della nera');
+  assertEqual(white[0].theme.label, 'WHITE LODGE', 'etichetta della bianca');
+  assertEqual(black[0].theme.pattern, 'slate', 'pavimento della nera');
+  assertEqual(white[0].theme.pattern, 'marble', 'pavimento della bianca');
+
+  // Fuori dal sorteggio: se finissero nei sacchetti si troverebbero ovunque.
+  ['loggianera', 'loggiabianca'].forEach((id) => {
+    assert(!HALL_THEMES.some((theme) => theme.id === id), `${id} e finito nel sorteggio delle sale`);
+  });
+
+  // Gli arredi che fanno il posto.
+  black.forEach((room) => {
+    const mine = STATION_PROPS.filter((prop) => prop.room === room.id);
+    assert(mine.filter((prop) => prop.kind === 'drape').length >= 2, `${room.id}: la loggia nera senza tende`);
+    assert(mine.some((prop) => prop.kind === 'dais'), `${room.id}: manca il palco`);
+    assert(mine.some((prop) => prop.kind === 'bench'), `${room.id}: manca la panca`);
+  });
+  white.forEach((room) => {
+    const mine = STATION_PROPS.filter((prop) => prop.room === room.id);
+    assert(mine.some((prop) => prop.kind === 'stoneBowl'), `${room.id}: manca la vasca`);
+    assert(mine.filter((prop) => prop.kind === 'column').length >= 2, `${room.id}: la loggia bianca senza colonne`);
+  });
+});
+
+await testAsync('the two lodges are a place, not a quote: no red curtain, no chevron floor', async () => {
+  const themes = await readFile('js/station/themes.js', 'utf8');
+  const decor = await readFile('js/station/decor.js', 'utf8');
+  const scene = await readFile('js/station/scene.js', 'utf8');
+
+  // I due pavimenti sono disegnati con le funzioni di sempre, non importati.
+  ['slate', 'marble'].forEach((pattern) => {
+    assert(scene.includes(`pattern === '${pattern}'`), `il pavimento ${pattern} non e disegnato`);
+    assert(scene.includes('patternTexture'), 'i pattern non passano tutti dalla stessa funzione');
+  });
+
+  // Le tende sono pieghe di stoffa scura, non un telo rosso: nel ramo delle
+  // tende non c'e' nessun colore con il rosso sopra il verde e il blu.
+  const drape = decor.slice(decor.indexOf("prop.kind === 'drape'"), decor.indexOf("prop.kind === 'dais'"));
+  assert(drape.length > 100, 'il ramo delle tende non si trova');
+  const base = drape.match(/base = \[([^\]]+)\]/);
+  assert(base, 'le tende non hanno un colore di partenza');
+  const [r, g, b] = base[1].split(',').map((part) => parseInt(part.trim(), 16));
+  assert(!(r > g + 40 && r > b + 40), `la tenda e rossa (${r},${g},${b})`);
+  assert(r + g + b < 300, `la tenda e troppo chiara (${r},${g},${b}) per una stanza buia`);
+  // Le pieghe si scuriscono o si schiariscono appena: nessuna deve superare il
+  // 40 per cento in piu' del colore di partenza.
+  const shades = [...drape.matchAll(/shade = ([0-9.]+)/g)].map((m) => Number(m[1]));
+  assert(shades.length >= 1, 'le pieghe della tenda non hanno ombra');
+  shades.forEach((shade) => assert(shade > 0.7 && shade < 1.2, `ombra di piega fuori misura: ${shade}`));
+
+  // Nessun chevron: il pavimento a spina di pesce non esiste in questo
+  // progetto, e non deve arrivarci per sbaglio.
+  const all = `${themes}${decor}${scene}`.toLowerCase();
+  ['chevron', 'zigzag', 'spina di pesce'].forEach((word) => {
+    assert(!all.includes(word), `e comparso un pavimento a ${word}`);
   });
 });
 

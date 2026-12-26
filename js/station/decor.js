@@ -617,6 +617,69 @@ function buildProp(prop) {
     group.add(cap);
   }
 
+  // ---------------------------------------------------------------- le logge
+  else if (prop.kind === 'drape') {
+    // Una tenda non e' una lastra: sono pieghe. Sette cilindri verticali
+    // schiacciati sull'asse z, uno avanti e uno indietro, danno il profilo di un
+    // tessuto appeso; il colore cambia di piega in piega perche' la luce non
+    // cade uguale su tutte. In cima un bastone, se no le pieghe escono dal muro
+    // e sembrano strisce di carta attaccate.
+    const folds = 7;
+    const step = w / folds;
+    const base = [0x2a, 0x20, 0x38];
+    for (let i = 0; i < folds; i += 1) {
+      const deep = 0.05 + (i % 2 === 0 ? 0.04 : 0.01) + (i % 3) * 0.006;
+      const shade = 0.78 + ((i * 29) % 10) / 34;
+      const colour = (Math.round(base[0] * shade) << 16)
+        | (Math.round(base[1] * shade) << 8)
+        | Math.round(base[2] * shade);
+      const fold = new THREE.Mesh(
+        new THREE.CylinderGeometry(step * 0.6, step * 0.6, h, 6),
+        new THREE.MeshLambertMaterial({ color: colour }),
+      );
+      fold.position.set(-w / 2 + step * (i + 0.5), h / 2, deep / 2);
+      fold.scale.z = deep / (step * 0.6);
+      group.add(fold);
+    }
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, w, 6), materials.metal);
+    rod.rotation.z = Math.PI / 2;
+    rod.position.set(0, h - 0.03, 0.06);
+    group.add(rod);
+  } else if (prop.kind === 'dais') {
+    // Il palco della loggia nera: un rialzo in due pezzi, il fianco piu' scuro e
+    // il piano rientrato di nove centimetri per lato, cosi' da vicino si vede
+    // che e' costruito e non che e' un tappeto.
+    const platform = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.04, d), materials.dark);
+    platform.position.y = (h - 0.04) / 2;
+    group.add(platform);
+    const top = new THREE.Mesh(
+      new THREE.BoxGeometry(w - 0.18, 0.04, d - 0.18),
+      new THREE.MeshLambertMaterial({ color: 0x3a2f45 }),
+    );
+    top.position.y = h - 0.02;
+    group.add(top);
+  } else if (prop.kind === 'stoneBowl') {
+    // La vasca della loggia bianca: pietra chiara e acqua ferma. Non e' una
+    // fontana: non c'e' zampillo e non c'e' rumore, la superficie e' un disco.
+    const radius = w / 2;
+    const stone = new THREE.MeshLambertMaterial({ color: 0xd9d2c4 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.02, h * 0.62, 12), stone);
+    base.position.y = h * 0.31;
+    group.add(base);
+    const rim = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.92, radius * 0.92, h * 0.20, 12),
+      new THREE.MeshLambertMaterial({ color: 0xefe9dc }),
+    );
+    rim.position.y = h * 0.72;
+    group.add(rim);
+    const water = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.8, radius * 0.8, 0.03, 12),
+      new THREE.MeshLambertMaterial({ color: 0xbcd0d8 }),
+    );
+    water.position.y = h * 0.79;
+    group.add(water);
+  }
+
   // ---------------------------------------------- gli oggetti che non servono
   // Un oggetto per ambiente, e non e' un arredo: e' la cosa che qualcuno ha
   // lasciato li' e che nessuno ha mai spostato. Ognuno porta la sua targa,

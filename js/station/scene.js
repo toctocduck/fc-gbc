@@ -208,6 +208,61 @@ export function patternTexture(pattern = 'concrete', base = 0xcccccc, accent = n
         ctx.fillStyle = Math.random() < 0.5 ? 'rgba(140,190,120,0.16)' : 'rgba(0,0,0,0.22)';
         ctx.fillRect(x, y, 1, 1 + Math.random() * 2);
       }
+    } else if (pattern === 'slate') {
+      // Lastre nere: quattro corsi di pietra con la fuga scura in mezzo. Il
+      // pavimento delle logge non e' una texture decorata, e' pietra, e la
+      // differenza si vede quando la torcia lo attraversa di taglio.
+      const slab = 32;
+      for (let y = 0; y < h; y += slab) {
+        for (let x = 0; x < w; x += slab) {
+          ctx.fillStyle = `rgba(255,255,255,${0.015 + Math.random() * 0.045})`;
+          ctx.fillRect(x + 1, y + 1, slab - 2, slab - 2);
+        }
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      for (let i = 0; i <= w; i += slab) {
+        ctx.beginPath();
+        ctx.moveTo(i + 0.5, 0);
+        ctx.lineTo(i + 0.5, h);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, i + 0.5);
+        ctx.lineTo(w, i + 0.5);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 24; i += 1) {
+        ctx.fillStyle = 'rgba(255,255,255,0.035)';
+        ctx.fillRect(Math.random() * w, Math.random() * h, 3 + Math.random() * 9, 1);
+      }
+    } else if (pattern === 'marble') {
+      // Marmo chiaro: venature lunghe, non macchie. Si disegnano come linee
+      // spezzate che attraversano la lastra, poi una seconda passata piu' tenue
+      // accanto alla prima, che e' come si comporta una vena.
+      for (let i = 0; i < 5; i += 1) {
+        const startY = Math.random() * h;
+        ctx.strokeStyle = `rgba(120,116,104,${0.18 + Math.random() * 0.16})`;
+        ctx.lineWidth = 0.6 + Math.random() * 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, startY);
+        let y = startY;
+        for (let x = 0; x <= w; x += 8) {
+          y += (Math.random() - 0.5) * 7;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 0.6;
+        ctx.beginPath();
+        ctx.moveTo(0, startY + 1.5);
+        let y2 = startY + 1.5;
+        for (let x = 0; x <= w; x += 8) {
+          y2 += (Math.random() - 0.5) * 7;
+          ctx.lineTo(x, y2);
+        }
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.fillRect(0, 0, w, 2);
     } else if (pattern === 'white') {
       ctx.fillStyle = hex(base);
       ctx.fillRect(0, 0, w, h);

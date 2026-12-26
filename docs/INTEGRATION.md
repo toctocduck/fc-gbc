@@ -92,7 +92,7 @@ and adds the door that joins the corridor to the first room. The grid is therefo
 cells wide: 103x58, not the 33x58 of a single arm.
 
 The numbers: 177 rooms, 176 doors, 42 bands. As the crow flies the arms are 1475, 1341 and 1378 m; on foot, measured
-by the bot with the real collisions, 1805, 1655 and 1685 m, which at `WALK` (1.7 m/s) is 17.7, 16.2 and 16.5
+by the bot with the real collisions, 1797, 1646 and 1689 m, which at `WALK` (1.7 m/s) is 17.6, 16.1 and 16.6
 minutes. Twelve wings per arm were not a guess either: the binding constraint with three arms is the height of the
 grid, not the standing room, and twelve is where each arm still clears sixteen minutes on foot while the whole plan
 stays inside 140 m per arm.
@@ -204,9 +204,9 @@ arm (gate, shopping centre, play area, cathedral, in a different order in each o
 not repeat the first), on rooms that are neither the shop, nor the exit, nor a canal, and it puts a zen garden in
 every arm: at the end of the last arm, where the statue stands, and at the first outdoor room of the other two. The
 rest of the route is still drawn. Every arm carries the canal on the same side, one ball pit (the first play area of
-that arm: `PIT_ARMS` keeps it to one per arm) and all six requested places, so no corridor is the short straw.
-`scripts/smoke.mjs` fails if one of the six is missing from an arm, because a theme that exists in `themes.js` and
-never appears on the floor is a line of data, not a place.
+that arm: `PIT_ARMS` keeps it to one per arm), all six requested places and the two lodges as a pair, so no corridor
+is the short straw. `scripts/smoke.mjs` fails if one of the eight is missing from an arm, because a theme that exists
+in `themes.js` and never appears on the floor is a line of data, not a place.
 
 When a new release comes out, only the catalogue is regenerated:
 
@@ -289,6 +289,48 @@ pointing at the altar, the altar inside the choir and 3.4 metres from any door, 
 every window under the ceiling. `test:scene` works on the meshes: openings per room equal to `(bays - 1) * 2 + 1`,
 every slat starting at the impost line, one band reaching the ceiling, one rose per nave inside the wall, and no
 piece of the nave outside the room rectangle.
+
+### The two lodges
+
+Two of the environments are not a place, they are a passage: a black room, a door, a white room. They are the only
+pair in the plan that has to be adjacent, so `assignThemes` cannot place them the way it places a cathedral. The
+cathedral is one room at a fraction of the arm; a lodge is half of a couple. `signatureHalls(arm)` returns the halls
+of an arm in walking order (the rooms a walk goes through, not the corridors), and `world.js` looks for the first
+pair of consecutive halls that are both still free and are joined by a door (`DOORS.between` holds the two room
+indices), closest to 55% of the arm. The first one becomes `loggianera`, the second `loggiabianca`. If no pair
+qualifies the arm gets no lodges at all: two identical black rooms in two distant corners of the same walk would be
+a coincidence, not a passage.
+
+Both themes carry `manual: true` and `HALL_THEMES` excludes them from the draw bags, or a lodge would turn up in the
+middle of an office floor. `fogDensityFor` measures the diagonal of the room for every other interior, so the two
+lodges get 0.032 and 0.031: they are small rooms, and the fog is the same as any other. What changes between them is
+the colour of the fog (`theme.fog.color`, 0x08070c against 0xf4f0e4) and that is why the two themes declare a fog
+without a density: with one they would be the only rooms in the building that could lose their own far wall.
+
+The black room is four drapes, a dais and a bench under a 4.6-metre ceiling, walls 0x1d1726, one lamp at 0xffb27a
+with intensity 11 and a reach of twelve metres, and a slate floor. The white room is a stone basin, two columns and
+a bench under a 7.4-metre ceiling, white light at intensity 34 and thirty metres of reach, a marble floor. Slate and
+marble are two new cases in `patternTexture`: slabs of dark stone with the joints left darker, and a base colour
+with veins drawn as random polylines in a lighter pass. No texture is loaded; they are canvas patterns like the
+other twenty.
+
+The drapes are the first thing in this project that is cloth. Seven cylinders per drape, `scale.z` pushed to a fifth
+of the radius so each fold is an ellipse in plan, the radius narrowing towards the top, a shade per fold
+(`0.78 + ((i * 29) % 10) / 34`) so the light does not fall on all of them equally, and a rod along the top, because
+without it the folds end in mid-air and read as strips of paper stuck to the wall. `test:scene` counts eight pieces
+per drape: fewer is a flat cloth.
+
+Deliberately absent, and `smoke.mjs` fails if any of them appears: red curtains, a chevron floor, a character, the
+name of the series. The two signs say DISSOCIATION and FASCINANS (Otto's two faces of the numinous), the labels say
+BLACK LODGE and WHITE LODGE, and the two absurd objects are a machine that asks `PLEASE SPEAK ONE AT A TIME.` and a
+postbox that says `RETURN TO SENDER. ALWAYS.`.
+
+One placement bug is worth writing down, because it is the kind that hides. The white room places its basin first
+and the columns after; with the columns first, in one arm out of three they landed near the middle of the room and
+the 3.4-metre basin found no free spot among them and was dropped in silence. Nothing failed: the room was still a
+room, with two columns and a bench and no basin. A prop that disappears in one room out of three is worse than a
+prop that is missing everywhere, and `smoke.mjs` now checks the basin and the columns in every white lodge of every
+arm.
 
 ## The iPod and the playlist
 

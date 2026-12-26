@@ -251,6 +251,21 @@ const CANAL_PLAN = (() => {
 // restare fuori, e allora la richiesta di "aggiungi questi posti" diventa una
 // richiesta non esaudita. Si assegnano a frazioni fisse del cammino, in ordine,
 // su stanze che non sono ne' il negozio, ne' la porta in fondo, ne' un canale.
+// Le stanze di un braccio in cui puo' entrare un ambiente firmato: sale, non
+// corridoi, non l'ultima stanza (li' c'e' la porta che riporta al negozio), non
+// il negozio, e non una stanza del canale, che ha gia' il suo tema per una
+// ragione di percorso.
+function signatureHalls(arm) {
+  return arm.order.filter((index) => {
+    const room = LAYOUT.rooms[index];
+    if (room.corridor || room.outdoor) return false;
+    if (index === LAYOUT.rooms[0].index) return false;
+    if (EXIT_BY_ROOM.has(index)) return false;
+    const theme = THEMES_BY_ROOM.get(room.id);
+    return !!theme && theme.id !== 'pool';
+  });
+}
+
 const SIGNATURE = (() => {
   // Quattro posti per braccio, sparsi lungo il cammino: la cattedrale, il centro
   // commerciale, il gate e il parco giochi non restano fuori dalla mappa, e ogni
@@ -262,14 +277,7 @@ const SIGNATURE = (() => {
   ];
   const chosen = [];
   LAYOUT.arms.forEach((arm) => {
-    const halls = arm.order.filter((index) => {
-      const room = LAYOUT.rooms[index];
-      if (room.corridor || room.outdoor) return false;
-      if (index === LAYOUT.rooms[0].index) return false;
-      if (EXIT_BY_ROOM.has(index)) return false;
-      const theme = THEMES_BY_ROOM.get(room.id);
-      return !!theme && theme.id !== 'pool';
-    });
+    const halls = signatureHalls(arm);
     (plan[arm.index] || []).forEach(([id, fraction]) => {
       const theme = THEME_BY_ID[id];
       if (!theme) return;
@@ -285,6 +293,32 @@ const SIGNATURE = (() => {
       THEMES_BY_ROOM.set(LAYOUT.rooms[best.index].id, theme);
     });
   });
+  // Le due logge sono un passaggio, non due stanze: si entra nella nera e si
+  // esce dalla bianca, e in mezzo non ci deve essere niente. Per questo non si
+  // pescano a frazione come le altre, si cerca una coppia di sale consecutive
+  // nel cammino, unite da una porta, libere, il piu' vicino possibile a meta'
+  // braccio. Se una coppia non si trova, il braccio resta senza logge: meglio
+  // una camminata senza che due stanze uguali in due punti lontani.
+  const joined = (a, b) => DOORS.some((door) => Array.isArray(door.between)
+    && door.between.includes(a) && door.between.includes(b));
+  LAYOUT.arms.forEach((arm) => {
+    const halls = signatureHalls(arm);
+    const target = (halls.length - 1) * 0.55;
+    let best = null;
+    for (let at = 0; at < halls.length - 1; at += 1) {
+      const from = halls[at];
+      const to = halls[at + 1];
+      if (chosen.includes(from) || chosen.includes(to)) continue;
+      if (!joined(from, to)) continue;
+      const distance = Math.abs(at - target);
+      if (!best || distance < best.distance) best = { from, to, distance };
+    }
+    if (!best) return;
+    THEMES_BY_ROOM.set(LAYOUT.rooms[best.from].id, THEME_BY_ID.loggianera);
+    THEMES_BY_ROOM.set(LAYOUT.rooms[best.to].id, THEME_BY_ID.loggiabianca);
+    chosen.push(best.from, best.to);
+  });
+
   // Il giardino zen e' l'unico esterno che non e' una strada: uno per braccio,
   // in fondo, e l'ultimo braccio lo tiene per ultimo perche' li' c'e' la statua.
   LAYOUT.arms.forEach((arm) => {
@@ -705,7 +739,12 @@ export const FOG_SIGHT = 0.75;
 export const FOG_MIN_INDOOR = 0.0065;
 
 export function fogDensityFor(room) {
-  const themeDensity = room.theme.fog ? room.theme.fog.density : FOG_DENSITY;
+  // Un tema puo' dichiarare la nebbia per il colore soltanto, come le due
+  // logge: la nera ha una nebbia nera e la bianca una nebbia bianca, ma la
+  // densita' resta quella misurata sulla stanza. Se la dichiara, vale quella.
+  const themeDensity = room.theme.fog && room.theme.fog.density !== undefined
+    ? room.theme.fog.density
+    : FOG_DENSITY;
   if (room.outdoor) return themeDensity;
   const diagonal = Math.hypot(room.rect.x1 - room.rect.x0, room.rect.z1 - room.rect.z0);
   const measured = FOG_SIGHT / Math.max(6, diagonal);
@@ -847,6 +886,15 @@ const SIZES = {
   stone: { width: 1.8, depth: 1.5, height: 0.95, place: 'floor', solid: true },
   lantern: { width: 0.7, depth: 0.7, height: 1.9, place: 'floor', solid: true },
 
+  // Le due logge. La tenda non e' un mobile: e' un pezzo di parete che si puo'
+  // spostare, alto quasi quanto la stanza e appeso al muro, e non si attraversa
+  // con la spalla perche' e' tessuto. Il palco e' un rialzo di venti centimetri
+  // che si calpesta: solido sarebbe un ostacolo in mezzo alla sala. La vasca
+  // della loggia bianca, al contrario, e' pietra e si gira attorno.
+  drape: { width: 2.8, depth: 0.16, place: 'wall', height: 4.2, solid: false },
+  dais: { width: 6.0, depth: 4.0, height: 0.22, place: 'floor', solid: false, big: true },
+  stoneBowl: { width: 3.4, depth: 3.4, height: 0.55, place: 'floor', solid: true, big: true },
+
   // --------------------------------------------------- gli oggetti che non servono
   // Un oggetto per ambiente, e non e' un arredo: e' la cosa che qualcuno ha
   // lasciato li' e che nessuno ha piu' spostato. Sono piccoli di proposito:
@@ -977,6 +1025,11 @@ const ABSURD = {
   giardino: { kind: 'scarecrow', text: 'BIRDS 0. SCARECROW 1.' },
   zen: { kind: 'rake', text: 'PLEASE DO NOT THINK' },
   piazzale: { kind: 'postbox', text: 'LAST COLLECTION 1897' },
+  // Nelle due logge l'oggetto assurdo e' l'unica cosa che si puo' usare, ed e'
+  // inutile in tutti e due i casi: un registratore che chiede la parola, una
+  // buca delle lettere che restituisce tutto al mittente.
+  loggianera: { kind: 'machine', text: 'PLEASE SPEAK ONE AT A TIME.' },
+  loggiabianca: { kind: 'postbox', text: 'RETURN TO SENDER. ALWAYS.' },
 };
 export const ABSURD_PROPS = ABSURD;
 // Chi ha gia' ricevuto il suo oggetto: e' un insieme di temi, non di stanze.

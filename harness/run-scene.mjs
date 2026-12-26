@@ -596,10 +596,58 @@ if (thinDoors.length) problems.push(...thinDoors);
   if (info.naveArches !== archesSeen) problems.push(`archi: ${info.naveArches} contati, ${archesSeen} disegnati`);
 }
 
+// Le due logge. Si passa dalla nera alla bianca, e il passaggio deve vedersi:
+// la nebbia della stanza in cui si sta cambia colore, le tende sono pieghe di
+// stoffa (sette cilindri e un bastone) e non un telo piatto, e la vasca sta
+// nella stanza luminosa.
+const blackLodges = world.ROOMS.filter((room) => room.theme.id === 'loggianera');
+const whiteLodges = world.ROOMS.filter((room) => room.theme.id === 'loggiabianca');
+if (blackLodges.length !== world.ARMS) problems.push(`logge nere: ${blackLodges.length} per ${world.ARMS} bracci`);
+if (whiteLodges.length !== world.ARMS) problems.push(`logge bianche: ${whiteLodges.length} per ${world.ARMS} bracci`);
+const draped = [];
+const collectProps = (node) => {
+  if (node.userData && node.userData.prop) draped.push(node);
+  (node.children || []).forEach(collectProps);
+};
+scene.scene.children.forEach(collectProps);
+const drapes = draped.filter((node) => node.userData.prop.kind === 'drape');
+if (!(drapes.length >= blackLodges.length * 2)) problems.push(`tende disegnate: ${drapes.length} in ${blackLodges.length} logge nere`);
+drapes.forEach((node) => {
+  if (!(node.children.length >= 8)) problems.push(`tenda in ${node.userData.prop.room}: ${node.children.length} pezzi, e un telo piatto`);
+});
+const bowls = draped.filter((node) => node.userData.prop.kind === 'stoneBowl');
+if (bowls.length !== whiteLodges.length) problems.push(`vasche disegnate: ${bowls.length} in ${whiteLodges.length} logge bianche`);
+
+const fogOf = (room) => {
+  // La nebbia si avvicina al colore della stanza un poco per frame: serve il
+  // tempo che serve a un giocatore che entra, cioe' un secondo e mezzo.
+  for (let frame = 0; frame < 90; frame += 1) {
+    scene.render({ x: room.center.x, z: room.center.z, yaw: frame / 6, pitch: 0.05, speed: 0, bob: 0, eyeY: 1.62 }, 33);
+  }
+  return scene.fog();
+};
+let darkColour = null;
+let lightColour = null;
+if (blackLodges.length) darkColour = fogOf(blackLodges[0]).color;
+if (whiteLodges.length) lightColour = fogOf(whiteLodges[0]).color;
+['dark', 'light'].forEach((which) => {
+  const colour = which === 'dark' ? darkColour : lightColour;
+  if (!colour) return;
+  const value = parseInt(colour, 16);
+  const sum = (value >> 16) + ((value >> 8) & 0xff) + (value & 0xff);
+  if (which === 'dark' && sum > 120) problems.push(`la nebbia della loggia nera e chiara (${colour})`);
+  if (which === 'light' && sum < 620) problems.push(`la nebbia della loggia bianca e scura (${colour})`);
+});
+if (darkColour && lightColour) {
+  const d = parseInt(darkColour, 16);
+  const l = parseInt(lightColour, 16);
+  if (l <= d) problems.push('le due logge hanno la stessa aria');
+}
+
 const stats = world.STATS;
 if (problems.length) {
   console.error(`harness: ${problems.length} errors`);
   problems.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${beach.props} beach props with ${beach.waves} waves at ${beach.x} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the beach, less motion ok, ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows`);
+console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${beach.props} beach props with ${beach.waves} waves at ${beach.x} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the beach, less motion ok, ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows, ${drapes.length} drapes in ${blackLodges.length} black lodges and ${bowls.length} basins in ${whiteLodges.length} white ones`);

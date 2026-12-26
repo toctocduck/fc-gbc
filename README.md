@@ -46,14 +46,14 @@ The plan is not a line any more, it is a hand: the shop at the top, as wide as t
 leaving its sides, and three wings hanging under it, side by side and independent. You choose by walking out of one
 of the two side corridors; nothing tells you which one you are in until the first room. Each wing is a full walk
 with its own cathedral, shopping centre, gate, play area and zen garden, so there is no short straw: the three
-measured on foot come out at 1805, 1655 and 1685 metres, that is 17.7, 16.2 and 16.5 minutes at 1.7 m/s, the length
+measured on foot come out at 1797, 1646 and 1689 metres, that is 17.6, 16.1 and 16.6 minutes at 1.7 m/s, the length
 the simulated walk in `npm run test:station` measures with the real collisions.
 
 At the bottom of every wing there is a door with a plate. From a distance all three say `EXIT?`, and the question
 mark is the honest part: walk the last few metres and the plate rewrites itself, `NO EXIT`, because that door does
 not lead out of anything, it leads back to the shop. In front of it, Enter puts you back in the shop, facing the
 counter, with the lap counter one higher and a line at the bottom that says so. Walk the same wing again, or take a
-different corridor: the three routes add up to 5145 metres on foot, four thousand two hundred as the crow flies, and
+different corridor: the three routes add up to 5132 metres on foot, four thousand two hundred as the crow flies, and
 nothing is ever finished.
 
 One door only keeps its promise. The plate stops asking, says `EXIT`, and the plate is not a promise the building
@@ -68,14 +68,16 @@ Alternate wings are corridors one cell deep, 3.2 metres: low ceiling, narrow pas
 ceiling comes from the shape of the room: a large space rises, a corridor stays low. Every room takes an
 environment from the lore of liminal spaces: the shop itself, a listening room, indoor pool, yellow rooms, closed
 gallery, offices, car park, hotel corridor, ward, departure hall, gate B7, cathedral, indoor play area, empty
-supermarket, warehouse, zen garden, and four whose names stay in their own language (駐車場, 창고, САД, الميدان).
-Floor, ceiling, wall colour, light and furniture change room by room.
+supermarket, warehouse, zen garden, two lodges you walk through one after the other, and four whose names stay in
+their own language (駐車場, 창고, САД, الميدان). Floor, ceiling, wall colour, light and furniture change room by
+room.
 
-Four of those places are placed by hand instead of drawn: a cathedral soon after the entrance, a closed shopping
+Five of those places are placed by hand instead of drawn: a cathedral soon after the entrance, a closed shopping
 centre at a third of the walk, a play area in the middle, a gate two thirds in, and the zen garden in the late
-courtyard. With twenty rooms behind the shop a shuffle of themes shows six or seven of them, and the ones you were
-looking for can easily stay out; a walk that promises a cathedral and hands you four offices has not kept its
-promise. The rest of the route is still drawn.
+courtyard. The two lodges are placed by hand as well, but as a pair and not one by one: they are the only two rooms
+in the whole building that have to touch, with one door between them. With twenty rooms behind the shop a shuffle of
+themes shows six or seven of them, and the ones you were looking for can easily stay out; a walk that promises a
+cathedral and hands you four offices has not kept its promise. The rest of the route is still drawn.
 
 The neon on the walls never names the room. A sign that says "HOTEL CORRIDOR" tells you nothing you cannot see; the
 sign says JAMAIS VU, the word for the way a corridor you have never walked feels familiar. The yellow rooms carry
@@ -170,6 +172,52 @@ side aisles from 1.65 to 3.25 metres. `smoke.mjs` checks the piers come in pairs
 are regular, that the pews face the altar, that the altar is inside the choir and not on a doorway, and that every
 window fits under the ceiling. `test:scene` checks the meshes: one arch per bay per side plus the transverse one,
 each arch starting at the impost line, the band reaching the ceiling, the rose inside the wall.
+
+## Two lodges, back to back
+
+Somewhere in every wing there are two rooms you cross in one breath: a black one you enter, and a white one you
+leave by, with a single door between them and nothing else. The idea comes from the two lodges of a television
+series, the set does not: no red curtains, no chevron floor, no characters, no name of the series anywhere. What is
+borrowed is the shape of the experience, a dark room that makes you feel watched and a bright one that makes you
+feel forgiven, and both are built out of the same procedural furniture as the rest of the building.
+
+They are the only pair of rooms in the whole plan that has to touch, so they are not placed like the others. A
+shuffle of themes gives a theme to a room; these two need two rooms at once. `signatureHalls` lists the halls of a
+wing in walking order, and `world.js` looks for two consecutive halls, both still free, joined by a door, as close
+as possible to 55% of the wing. The first gets the black lodge, the second the white one. If no pair is found the
+wing gets neither, which is better than the same room twice in two places far apart. Both themes carry
+`manual: true`, and `HALL_THEMES` filters them out of the draw bags: a lodge picked at random would turn up in the
+middle of an office floor.
+
+The black room: walls 0x1d1726, a slate floor of dark slabs with the joints left showing, a ceiling at 4.6 metres,
+one lamp at 0xffb27a with intensity 11 and a reach of 12 metres, and a fog almost black (0x08070c). Four drapes on
+the walls, each seven flattened cylinders of grained cloth with a rod at the top, shading fold by fold, and a dais
+6 by 4 metres, 22 centimetres off the floor, with a bench beside it. The white room: a marble floor with veins
+drawn as polylines, a ceiling at 7.4 metres, white light at intensity 34 and 30 metres of reach, fog 0xf4f0e4, a
+stone basin 3.4 metres across with a disc of water inside, two columns and a bench. The ceilings and the lamp
+distances are the point: the first room closes over your head, the second opens.
+
+The signs say DISSOCIATION and FASCINANS, the two ways Rudolf Otto describes the numinous, the uncanny and the
+blissful, because the neon in this building never names a room. The labels in the status line say BLACK LODGE and
+WHITE LODGE, which is what they are.
+
+`smoke.mjs` checks the pair structurally: exactly one pair per wing, the white one immediately after the black one
+in the walking order, the two rectangles separated by one cell only, one door record between them and at most three
+open cells in the shared wall, the black room the dimmest and the white the brightest of every indoor room, ceilings
+4.6 against 7.4, at least two drapes and a dais in the black one, a basin and two columns in the white one, and the
+two themes absent from the draw bags. A second test guards the line between inspiration and copy: the slate and
+marble floors are drawn by `patternTexture` like every other floor, no colour in the drape has red standing 40
+above green and blue, and no file mentions a chevron.
+
+`test:scene` counts the meshes: twelve drapes in three black lodges, eight pieces each, seven folds and a rod, three
+basins in three white ones, and the fog colour of the two rooms once the transition has settled, one dark and one
+light. That last check needed a real `Color.lerp` in the fake three.js, which was returning `this` and leaving the
+fog at its first colour: the test would have passed on nothing.
+
+One placement bug is worth writing down. The stone basin is placed before the columns now, not after. With the
+columns first, in one wing out of three they landed near the middle of the room and the basin, 3.4 metres wide,
+found no free spot among them and was dropped in silence. A prop that disappears in one room out of three is worse
+than a prop that is missing everywhere: the room looks finished and is not.
 
 The fog is not a fixed filter: it belongs to the room you are in and changes as you cross a threshold, in a second
 and a half. Outside it is thin (0.012-0.016) and blue, and then the facade at the far end of the courtyard is
@@ -399,12 +447,12 @@ stays quiet for the rest of the walk.
 
 | command | what it does |
 | --- | --- |
-| `npm test` | 58 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, three independent wings, each lasting at least ten minutes, the six requested places present in every wing, a canal per wing spanning at least two rooms, a ball pit per wing that slows the step and lowers the head, one absurd object per environment with its plaque, a golden statue of Grisbino at twice the size of the cat, the three plates that say `EXIT?` from afar and lie when you get close except one, the beach as a world of its own with solid water and a door that brings you back, the JONSWAP spectrum behind its five waves, and every exit taking you back to the shop instead of ending the game, a plate that loses one letter when it lies, a start screen that warms up without ignoring a request for less motion, fog measured on each room so that the far wall never disappears, a skyline that stands outside the plan and always in the same place, no staircase that leads nowhere, every wall panel facing the room and hung on the wall, a canal that runs under the walls from one room to the next, and a cathedral with a nave: one axis, piers in pairs, pews facing the altar, windows on the long walls and under the ceiling, a hand made of curves instead of boxes, and a credits page that lists the model packs which were only read without claiming one of them |
-| `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, and one full lap per wing: walk to the exit, look at it, use it, and check that it puts you back in the shop. Length checked in minutes per wing (1805, 1655 and 1685 metres, 17.7, 16.2 and 16.5). Then the beach: a second flood fill on the sand, a walk to the waterline that has to stop short of it, the way back to the door of the bathing establishment, and the return to the shop |
+| `npm test` | 60 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, three independent wings, each lasting at least ten minutes, the eight places that must appear in every wing, one pair of lodges per wing back to back and joined by one door, the black room the dimmest and the white the brightest of the plan, a canal per wing spanning at least two rooms, a ball pit per wing that slows the step and lowers the head, one absurd object per environment with its plaque, a golden statue of Grisbino at twice the size of the cat, the three plates that say `EXIT?` from afar and lie when you get close except one, the beach as a world of its own with solid water and a door that brings you back, the JONSWAP spectrum behind its five waves, and every exit taking you back to the shop instead of ending the game, a plate that loses one letter when it lies, a start screen that warms up without ignoring a request for less motion, fog measured on each room so that the far wall never disappears, a skyline that stands outside the plan and always in the same place, no staircase that leads nowhere, every wall panel facing the room and hung on the wall, a canal that runs under the walls from one room to the next, and a cathedral with a nave: one axis, piers in pairs, pews facing the altar, windows on the long walls and under the ceiling, a hand made of curves instead of boxes, and a credits page that lists the model packs which were only read without claiming one of them |
+| `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, and one full lap per wing: walk to the exit, look at it, use it, and check that it puts you back in the shop. Length checked in minutes per wing (1797, 1646 and 1689 metres, 17.6, 16.1 and 16.6). Then the beach: a second flood fill on the sand, a walk to the waterline that has to stop short of it, the way back to the door of the bathing establishment, and the return to the shop |
 | `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
 | `npm run test:help` | the command bar and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows and does not answer a click, no HUD element takes a tap, the page holds exactly one `<button>` (the start screen), the panel opens and closes, and every id the HUD looks for exists in the page |
 | `npm run test:mechanics` | torch, silhouette and listening without a browser: ninety seconds of light, recharge walking and standing, flicker below the threshold, silhouette inside the limits of every room and still in its place when the head turns, wait and cooldown of the listening |
-| `npm run test:scene` | builds the real scene with a fake three.js, draws it for twelve frames and measures the two hands: the iPod bottom right, the torch bottom left with the beam leaving from its lens, the lens glow following the battery. It catches code and geometry errors, not rendering ones. It also stands in front of each door plate for ten seconds and counts the stutters: the lying ones must lose a letter a few times, in different places, and the honest one never. It also counts the arches of every nave against its bays, checks each arch starts at the impost line and the band above it reaches the ceiling, and that the rose window is inside the wall. Finally it counts the segments of the hand, switches the torch on and off and measures the hand coming up and going away: no box in the hand, no finger made of fewer than eight sides, nothing of the torch on screen while the torch is off, the hand fully up and the beam at full power only once it is up |
+| `npm run test:scene` | builds the real scene with a fake three.js, draws it for twelve frames and measures the two hands: the iPod bottom right, the torch bottom left with the beam leaving from its lens, the lens glow following the battery. It catches code and geometry errors, not rendering ones. It also stands in front of each door plate for ten seconds and counts the stutters: the lying ones must lose a letter a few times, in different places, and the honest one never. It also counts the arches of every nave against its bays, checks each arch starts at the impost line and the band above it reaches the ceiling, and that the rose window is inside the wall. It walks into the two lodges as well: twelve drapes of seven folds and a rod, three stone basins, and the fog of the two rooms one dark and one light, which needed a real `Color.lerp` in the fake three.js instead of one that returns itself. Finally it counts the segments of the hand, switches the torch on and off and measures the hand coming up and going away: no box in the hand, no finger made of fewer than eight sides, nothing of the torch on screen while the torch is off, the hand fully up and the beam at full power only once it is up |
 | `npm run licences` | validates `assets/manifest.json` and refuses licences that are not allowed or files that are not declared |
 | `npm run check` | all seven, in order |
 | `npm run catalog` | regenerates `data/catalog.json` from `data/playlist.m3u` |
