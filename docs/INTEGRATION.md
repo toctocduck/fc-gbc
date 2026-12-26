@@ -499,3 +499,9 @@ URLs.
 - three.js is MIT and is loaded from a CDN, declared in `assets/manifest.json`.
 - A third-party graphic or audio asset comes in only with a licence allowed by `js/licenses.js` and an attribution
   line in `credits.html` when the licence asks for one.
+- Five packs of low-poly models are listed on `credits.html` and none of them is used: two CC0 (Quaternius, Kenney),
+  one mixed (the Office pack lists CC0 and CC BY model by model), one CC BY (Retro Computers by Charlie) and one whose
+  page says only `Free` (Summer Engine, a viewmodel of a hand with a flashlight). `Free` is not a licence with terms,
+  which is exactly the case `describeLicense` refuses instead of guessing. The manifest stays free of them, and one
+  test in `scripts/smoke.mjs` reads both files and fails the day a model of those packs enters without being declared:
+  a page that says "not used" and a manifest that says otherwise cannot both be true.

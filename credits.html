@@ -55,6 +55,46 @@
     <a href="https://metavert.io/3dweb/daedala-garden" rel="noopener" target="_blank">daedala-garden</a> for the
     procedural outdoors you can walk across.</p>
 
+  <h2>Model packs, read and not used</h2>
+  <p>Five packs of low-poly models are listed here because they were put forward as material for this walk, not because
+    any of them is inside it. Nothing of the five is redistributed and no file was copied into <code>assets/</code>:
+    there is no model file, no texture and no image in this repository, the furniture is still the geometry of
+    <code>js/station/decor.js</code> and the hand on the torch is still the curves of <code>js/station/hand.js</code>.
+    They are declared because the licences are worth reading before the download, not after: what is allowed is decided
+    in <code>js/licenses.js</code>, and a file that comes in has to be declared in <code>assets/manifest.json</code> with
+    its author and licence, or <code>npm run licences</code> stops the build.</p>
+  <ul class="attributions">
+    <li><a href="https://poly.pizza/bundle/Ultimate-House-Interior-Pack-2SXnFbwFzm" rel="noopener" target="_blank">Ultimate
+      House Interior Pack</a>: Quaternius, 80+ models in FBX and GLB, doors, windows, kitchen and bathroom fittings,
+      Public Domain (CC0). The licence asks for nothing, which makes it the cheapest of the five to take a single model
+      from.</li>
+    <li><a href="https://poly.pizza/bundle/The-Office-Pack-UGIy7YcQP9" rel="noopener" target="_blank">The Office Pack</a>:
+      dook and others, desks, binders, lamps, a laptop, listed model by model. This is the one pack of the five with two
+      licences on the same page: Creative Commons Attribution for the models by dook, Jarlan Perez, Poly by Google and
+      others, Public Domain (CC0) for those by Kenney, CreativeTrio and Quaternius. Taking a model from it means reading
+      that model's own page, not the pack: the same shelf can arrive free of duties and its neighbour with an
+      attribution line attached.</li>
+    <li><a href="https://poly.pizza/bundle/Furniture-Kit-NoG1sEUD1z" rel="noopener" target="_blank">Furniture Kit</a>:
+      Kenney, 100+ models of furniture and building materials, Public Domain (CC0). The forty-odd kinds of furniture
+      of this walk now exist twice in the world, once as a builder in <code>js/station/decor.js</code> and once as a
+      model in a pack like this one, unopened: the day the drawing loses and the file wins, this is where to start.</li>
+    <li><a href="https://poly.pizza/bundle/Retro-Computers-tD2dNnGHex" rel="noopener" target="_blank">Retro
+      Computers</a>: Charlie, three machines, a Macintosh Classic, a nineties box and a generic 2000s one, Creative
+      Commons Attribution. This is the only pack of the five whose licence would ask for a line of attribution, and the
+      iPod of this walk is not one of its models: it is drawn on a canvas, screen and click wheel included.</li>
+    <li><a href="https://www.summerengine.com/asset-store/fps-viewmodel-arms-hand-gripping-black-flashlight-58d2898e"
+      rel="noopener" target="_blank">FPS Viewmodel Arms, hand gripping a black flashlight</a>: omar ebrahim, on the
+      Summer Engine asset store, a single GLB, the pose a first-person game uses to hold a torch, which is the same
+      problem <code>js/station/flashlight.js</code> solves with geometry. The page declares the licence as
+      <code>Free</code> and publishes no terms; free is not a licence with the duties written down, so this is the one
+      of the five that cannot enter the manifest at all: <code>describeLicense</code> refuses what it cannot read, on
+      purpose.</li>
+  </ul>
+  <p>If one of them ever comes in, the work is not the download: it is the manifest entry, the attribution line where the
+    licence asks for one, and the change of direction that follows, because this walk has no textures, no image files and
+    lights its rooms with Lambert materials. <code>scripts/smoke.mjs</code> checks that this page and the manifest still
+    agree: the day a model of these packs enters the game, that test fails until this paragraph is rewritten.</p>
+
   <h2>The door that tells the truth, and the sea behind it</h2>
   <p>Every wing ends at a door whose plate says <code>EXIT?</code> from a distance and <code>NO EXIT</code> once you
     are close enough to read it: those doors take you back to the shop with one more lap counted. One door only

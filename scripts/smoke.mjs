@@ -224,6 +224,45 @@ await testAsync('credits.html reads the manifest and invents no attribution', as
   assert(html.includes('GPL-3.0'), 'Faircamp dichiarato come strumento non ridistribuito');
 });
 
+await testAsync('the model packs that were only read are declared, and none of them is redistributed', async () => {
+  const html = await readFile('credits.html', 'utf8');
+  const manifest = (await readFile('assets/manifest.json', 'utf8')).toLowerCase();
+  const start = html.indexOf('Model packs, read and not used');
+  assert(start > 0, 'la pagina credits deve dichiarare i pacchi di modelli che sono stati solo guardati');
+  const next = html.indexOf('<h2>', start + 10);
+  // Il testo va letto a capo sciolto: nell HTML un nome spezzato su due righe resta lo stesso nome.
+  const section = html.slice(start, next > 0 ? next : html.length).replace(/\s+/g, ' ');
+
+  // Cinque pacchi, cinque fonti: la pagina punta all originale invece di citarlo a memoria.
+  const packs = [
+    ['Ultimate House Interior Pack', 'Quaternius', 'https://poly.pizza/bundle/Ultimate-House-Interior-Pack-2SXnFbwFzm'],
+    ['The Office Pack', 'dook', 'https://poly.pizza/bundle/The-Office-Pack-UGIy7YcQP9'],
+    ['Furniture Kit', 'Kenney', 'https://poly.pizza/bundle/Furniture-Kit-NoG1sEUD1z'],
+    ['Retro', 'Charlie', 'https://poly.pizza/bundle/Retro-Computers-tD2dNnGHex'],
+    ['FPS Viewmodel Arms', 'omar ebrahim',
+      'https://www.summerengine.com/asset-store/fps-viewmodel-arms-hand-gripping-black-flashlight-58d2898e'],
+  ];
+  packs.forEach(([name, author, url]) => {
+    assert(section.includes(name), `manca il pacco ${name}`);
+    assert(section.includes(author), `manca l autore di ${name}`);
+    assert(section.includes(url), `manca il link a ${name}`);
+  });
+
+  // Le licenze come le dichiara la fonte, non come farebbero comodo: due CC0, un pacco misto,
+  // un CC BY obbligatorio, e un "Free" che non e' una licenza e per questo non entra nel manifest.
+  assert(section.includes('Public Domain (CC0)'), 'i pacchi CC0 vanno dichiarati per quello che sono');
+  assert(section.includes('Creative Commons Attribution'), 'il pacco CC BY va dichiarato con la sua attribuzione');
+  assertEqual(/<code>Free<\/code>/.test(section), true, 'il pacco di Summer Engine dichiara "Free": la pagina lo dice');
+
+  // La promessa che conta: di questi pacchi qui non c'e' niente. Il giorno in cui un modello entra
+  // nel gioco la sezione va riscritta e il manifest va compilato, e questo test lo ricorda invece
+  // di lasciare in giro una pagina che si contraddice.
+  const names = ['quaternius', 'kenney', 'dook', 'charlie', 'omar ebrahim', 'poly.pizza', 'summerengine'];
+  const taken = names.filter((name) => manifest.includes(name));
+  assertEqual(taken.length, 0,
+    `un modello di questi pacchi e' nel manifest (${taken.join(', ')}): va dichiarato con autore e licenza, e la sezione di credits.html va riscritta`);
+});
+
 // ------------------------------------------------------- parser di Faircamp
 test('parser of a Faircamp release page', () => {
   const html = `<!DOCTYPE html><html><head>
