@@ -6,8 +6,8 @@
 // alla porta in fondo, si scarica la scaletta come .m3u. Il file si costruisce
 // qui nel browser: nessun server, nessun account.
 import { KEYS, RUN, TURN } from './config.js';
-import { SPAWN, validateStation, roomAt } from './world.js';
-import { createViewer, stepViewer, focusExit, backToStart, goToBeach, currentWorld } from './sim.js';
+import { SPAWN, validateStation, roomAt, inShore } from './world.js';
+import { createViewer, stepViewer, focusExit, backToStart } from './sim.js';
 import { createHud } from './hud.js';
 import { createStationAudio } from './audio.js';
 import { createPlaylist, toM3U, m3uFileName } from './playlist.js';
@@ -68,6 +68,9 @@ let lastRoomLabel = null;
 let lastRoomId = null;
 let lastExitPrompt = '';
 let saidExitHint = false;
+// La prima volta che si mette il piede sulla sabbia: una riga sola, perche' la
+// porta che si attraversa non si e' aperta con un tasto e nessuno l'ha spiegata.
+let saidShore = false;
 // Quanti giri: ogni porta di fondo riporta al negozio, e il conto dice che il
 // giro e' finito senza che il gioco sia finito.
 let laps = 0;
@@ -283,10 +286,10 @@ function intent() {
   return { forward, strafe, speedMul };
 }
 
-// Le porte: si usano da vicino e guardandole. Due mestieri diversi. Le porte
-// dei bracci riportano al negozio, e da li' si sceglie un altro braccio. Una
-// sola, quella che non ha il punto interrogativo, apre sul mare, e dal mare si
-// torna al negozio dalla porta del bagno.
+// Le porte: si usano da vicino e guardandole. Solo quelle murate si usano, e
+// riportano tutte al negozio, da dove si sceglie un altro braccio. La porta del
+// braccio di mezzo non compare qui: non si usa, si attraversa, perche' dietro
+// non c'e' un altro mondo ma la sabbia.
 function useExit() {
   if (hud.isOpen()) return false;
   const focus = focusExit(viewer);
@@ -295,29 +298,19 @@ function useExit() {
     // sbagliato niente, deve solo sapere dove si trova la porta.
     if (!saidExitHint) {
       saidExitHint = true;
-      hud.toast('every wing ends at a door that takes you back to the shop, and one door is not a lie');
+      hud.toast('every wing ends at a door that takes you back to the shop. one of them is not a door: walk through it');
     }
     return false;
   }
   audio.blip(480, 0.09);
-  if (focus.target === 'beach') {
-    // La porta vera: si passa dall'altra parte.
-    if (scene) scene.setLevel('beach');
-    goToBeach(viewer);
-    lastRoomId = null;
-    lastRoomLabel = null;
-    hud.toast('the door opens on the beach. it is february, and the sea is grey');
-    return true;
-  }
-  // Ritorno al negozio, che si arrivi dalla spiaggia o da un braccio.
-  if (scene) scene.setLevel('station');
-  const fromBeach = currentWorld() === 'beach';
+  // Ritorno al negozio. Il mondo e' sempre lo stesso: non c'e' niente da
+  // ricaricare, si sposta il corpo. Dalla sabbia non si arriva qui, perche' li'
+  // non c'e' nessuna porta da usare e si torna indietro a piedi.
   backToStart(viewer);
   lastRoomId = null;
   lastRoomLabel = null;
   laps += 1;
-  if (fromBeach) hud.toast('back in the shop, sand in your shoes');
-  else hud.toast(laps === 1 ? 'back in the shop' : `back in the shop. laps: ${laps}`);
+  hud.toast(laps === 1 ? 'back in the shop' : `back in the shop. laps: ${laps}`);
   return true;
 }
 
@@ -370,15 +363,24 @@ function toggleHelp() {
   openHelp();
 }
 
-const BEACH_LABEL = 'the beach at Rimini, february';
+const SHORE_LABEL = 'the beach at Rimini, february';
 
 function updateRoom() {
-  // La spiaggia non e' una stanza e non ha un nome che cambia: si dice dove si
-  // e' una volta, e basta. Anche il segno del passaggio non ha senso li'.
-  if (currentWorld() === 'beach') {
-    if (lastRoomLabel === BEACH_LABEL) return;
-    lastRoomLabel = BEACH_LABEL;
-    hud.setRoom(BEACH_LABEL);
+  // La riva non e' una stanza e non ha un nome che cambia: si dice dove si e'
+  // una volta, e basta. E' sabbia fuori dalla griglia, non un altro mondo.
+  if (inShore(viewer.x, viewer.z)) {
+    if (lastRoomLabel === SHORE_LABEL) return;
+    if (lastRoomId) {
+      visited.add(lastRoomId);
+      if (scene) scene.markVisited(lastRoomId);
+      lastRoomId = null;
+    }
+    lastRoomLabel = SHORE_LABEL;
+    hud.setRoom(SHORE_LABEL);
+    if (!saidShore) {
+      saidShore = true;
+      hud.toast('the passage lets out on the sand. the sea is grey and closed');
+    }
     return;
   }
   const room = roomAt(viewer.x, viewer.z);
@@ -411,9 +413,7 @@ function updatePrompt() {
     return;
   }
   const focus = focusExit(viewer);
-  const hint = focus
-    ? (focus.target === 'beach' ? 'EXIT / ENTER: THE BEACH' : 'ENTER: BACK TO THE SHOP')
-    : '';
+  const hint = focus ? 'ENTER: BACK TO THE SHOP' : '';
   if (hint === lastExitPrompt) return;
   lastExitPrompt = hint;
   hud.setPrompt(hint);

@@ -11,7 +11,6 @@ const hexColor = (value) => {
   return `#${number.toString(16).padStart(6, '0').slice(-6)}`;
 };
 
-export const NEON_TEXTURE = { width: 256, height: 64 };
 
 // Il disegno sta in `paintNeon` perche' le targhe delle porte lo rifanno al
 // volo: la stessa insegna dice EXIT? da lontano e NO EXIT da vicino, e per

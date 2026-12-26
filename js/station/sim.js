@@ -1,38 +1,21 @@
 // Movimento e puntamento, senza rendering e senza DOM.
 // Il passo e' separato sugli assi: contro un muro si scivola invece di
 // incastrarsi, che e' il difetto classico di questi movimenti a griglia.
+//
+// C'e' un mondo solo. La stazione e' la griglia di celle, la riva e' la sabbia
+// che comincia dove la griglia finisce: `pointFree` in world.js conosce tutte e
+// due, quindi qui non serve nessun cambio di mondo, nessuna porta che sposta, e
+// il passo e' lo stesso dal negozio all'acqua.
 import { WALK, ACCEL, FRICTION, RADIUS, EYE, EXIT_REACH, EXIT_DOT } from './config.js';
 import { pointFree, zoneAt, SPAWN, EXITS } from './world.js';
-import { beachFree, beachSpawn, beachDoor } from './beach.js';
 
 const clamp = (value) => Math.max(-1, Math.min(1, value));
 
-// Due mondi, una camminata sola. `station` e' la stazione con i suoi tre bracci,
-// `beach` e' la spiaggia dietro l'unica porta vera. Il mondo attivo decide dove
-// si puo' mettere i piedi, quale pavimento si sente sotto (le palline) e quali
-// porte si possono usare. Senza questo, le collisioni della stazione
-// bloccherebbero la sabbia e viceversa.
-const WORLDS = {
-  station: { canStand: pointFree, zoneAt, doors: EXITS, spawn: SPAWN },
-  beach: { canStand: beachFree, zoneAt: () => null, doors: [beachDoor], spawn: beachSpawn },
-};
-
-let world = 'station';
-
-export function currentWorld() {
-  return world;
-}
-
-// Il cambio di mondo non muove nessuno: chi chiama decide dove mettere i piedi.
-export function setWorld(name) {
-  world = WORLDS[name] ? name : 'station';
-  return world;
-}
-
-// Le porte del mondo attivo: dentro la stazione sono le tre uscite, sulla
-// spiaggia e' la porta del bagno che riporta al negozio.
+// Le porte che si usano con Invio: solo quelle murate, che riportano dentro. La
+// porta sul mare non e' in questo elenco perche' non c'e' niente da usare, c'e'
+// un buco nel muro da attraversare a piedi.
 export function activeDoors() {
-  return WORLDS[world].doors;
+  return EXITS.filter((exit) => exit.target !== 'shore');
 }
 
 export function createViewer(spawn = SPAWN) {
@@ -43,10 +26,10 @@ export function createViewer(spawn = SPAWN) {
   };
 }
 
-// Il corpo e' un cerchio. Muri e ingombri stanno in world.pointFree, una
-// funzione sola: se un arredo e' solido per il disegno lo e' anche qui.
+// Il corpo e' un cerchio. Muri, sabbia e ingombri stanno in world.pointFree,
+// una funzione sola: se un arredo e' solido per il disegno lo e' anche qui.
 export function canStand(x, z, radius = RADIUS) {
-  return WORLDS[world].canStand(x, z, radius);
+  return pointFree(x, z, radius);
 }
 
 // intent: { forward: -1..1, strafe: -1..1, speedMul }
@@ -71,7 +54,7 @@ export function stepViewer(viewer, intent = {}, dt = 0.016) {
   const multiplier = Math.max(0.4, Math.min(3, intent.speedMul || 1));
   // Nelle palline si cammina piano e si affonda: la zona e' il pavimento, non un
   // ostacolo, e il rallentamento e' quello che la fa sentire.
-  const zone = WORLDS[world].zoneAt(viewer.x, viewer.z);
+  const zone = zoneAt(viewer.x, viewer.z);
   const speed = WALK * multiplier * (zone ? zone.speed : 1);
   viewer.sink += ((zone ? zone.sink : 0) - (viewer.sink || 0)) * Math.min(1, step * 6);
   // Chi corre accelera anche piu' in fretta, altrimenti i primi passi sembrano frenati.
@@ -104,10 +87,9 @@ export function eyePosition(viewer, bounce = 1) {
   return { x: viewer.x, y: viewer.eyeY - sink + Math.sin(viewer.bob) * amplitude, z: viewer.z };
 }
 
-// Le porte di fondo si usano da vicino e guardandole: distanza e cono, non un
+// Le porte murate si usano da vicino e guardandole: distanza e cono, non un
 // raggio che attraversa i muri. Sono l'unico oggetto con cui si interagisce,
-// perche' l'iPod sta in mano e non si punta. Con tre bracci la porta da usare e'
-// quella davanti, non la prima dell'elenco.
+// perche' l'iPod sta in mano e non si punta.
 export function focusExit(viewer) {
   const fx = -Math.sin(viewer.yaw);
   const fz = -Math.cos(viewer.yaw);
@@ -125,49 +107,26 @@ export function focusExit(viewer) {
 }
 
 // Solo per i test e per il rientro dal pannello: riporta il giocatore davanti a
-// una porta di fondo senza attraversare muri. Senza argomenti vale la porta del
-// mondo in cui si sta.
+// una porta senza attraversare muri.
 export function standBeforeExit(viewer, exit = null, distance = 0) {
-  if (typeof exit === 'number') {
-    // La vecchia firma (viewer, distance): la distanza come secondo argomento.
-    return standBeforeExit(viewer, null, exit);
-  }
-  if (!exit) exit = activeDoors()[0];
-  viewer.x = exit.standX + exit.n.x * distance;
-  viewer.z = exit.standZ + exit.n.z * distance;
+  const door = exit || activeDoors()[0];
+  viewer.x = door.standX + door.n.x * distance;
+  viewer.z = door.standZ + door.n.z * distance;
   // forward = (-sin yaw, -cos yaw) deve puntare al muro: sin yaw = n.x, cos yaw = n.z
-  viewer.yaw = Math.atan2(exit.n.x, exit.n.z);
+  viewer.yaw = Math.atan2(door.n.x, door.n.z);
   viewer.pitch = 0;
   viewer.vx = 0;
   viewer.vz = 0;
   return canStand(viewer.x, viewer.z);
 }
 
-// La porta di fondo non chiude il giro: lo riapre. Chi la usa si ritrova al
+// La porta murata non chiude il giro: lo riapre. Chi la usa si ritrova al
 // negozio, di faccia al banco, con la testa alta e senza passo addosso: da li'
 // puo' scegliere un altro braccio, o rifare lo stesso.
 export function backToStart(viewer) {
-  world = 'station';
   viewer.x = SPAWN.x;
   viewer.z = SPAWN.z;
   viewer.yaw = SPAWN.yaw || 0;
-  viewer.pitch = 0;
-  viewer.vx = 0;
-  viewer.vz = 0;
-  viewer.speed = 0;
-  viewer.bob = 0;
-  viewer.sink = 0;
-  return canStand(viewer.x, viewer.z);
-}
-
-// La porta che non mente apre sul mare. Si arriva con i piedi sulla sabbia
-// bagnata e il mare davanti, senza passo addosso: chi entra da una porta non
-// entra di corsa.
-export function goToBeach(viewer) {
-  world = 'beach';
-  viewer.x = beachSpawn.x;
-  viewer.z = beachSpawn.z;
-  viewer.yaw = beachSpawn.yaw || 0;
   viewer.pitch = 0;
   viewer.vx = 0;
   viewer.vz = 0;

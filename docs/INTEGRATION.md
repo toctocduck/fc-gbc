@@ -109,15 +109,22 @@ shop; one says `EXIT`, and it is the only one that is telling the truth. `scene.
 currently says, redraws the canvas texture of that plate only when the text changes (`updatePlates`, `paintSign`), so
 the cost is one texture per approach, not one per frame.
 
-Behind that door there is not a room, there is a second world: `js/station/beach.js` holds the beach at Rimini in
-February, five kilometres away in coordinates (`OFFSET.x = 5200`) so that the two scenes never see each other. The
-sand is 140 by 45 m, water is solid at `waterline` 45.6 m, the props are boxes with the same collision contract as
-the furniture, and the door of the closed bathing establishment (`DOOR`, plate `BACK`) is the way home. `sim.js`
-carries the two worlds in a small table (`WORLDS = { station, beach }`) with its own `canStand`, its own zones and
-its own doors: `setWorld(name)` switches, `goToBeach(viewer)` and `backToStart(viewer)` move the body, and
-`focusExit` iterates `activeDoors()` so that on the sand the only usable door is the one that brings you back. The
-beach uses the same walk code, the same collision radius and the same head bob: nothing in the movement knows that
-the ground has changed, only `canStand` does.
+Behind that door there is not a room and not a second world either: there is sand. `js/station/shore.js` holds the
+beach at Rimini in February in local coordinates (x from the centre of the door, z from the outer face of the south
+wall), and `world.js` moves it into the world once, in `SHORE`: the sand begins exactly at `GRID_H * CELL`
+(z = 185.6) and runs 46 m to the waterline, 340 m wide. The door is not used, it is walked through: the cell of that
+exit and the two rows of wall between it and the facade are open (`SHORE_PASSAGE`, added to `OPEN` next to the door
+cells), so they form a passage 3.2 m wide and 9.6 m long that lets out on the sand. The other two exits stay sealed
+and keep saying `NO EXIT`, because they really take you back to the shop.
+
+There is one world, so there is one collision function. `pointFree` in `world.js` answers for the rooms and, outside
+the grid, hands the question to `shoreFree`: sand is walkable, water is solid at `waterline` (185.6 + 46), the props
+of the beach are boxes with the same contract as the furniture, and against the facade you cannot pass except in
+front of the passage. `sim.js` has no worlds, no `setWorld`, no `goToBeach`: it moves a body and asks whether the
+next step is free, so the passage costs nothing and nothing teleports. `focusExit` iterates `activeDoors()`, which is
+`EXITS` minus the shore exit, and the movement code, the collision radius and the head bob are the same on the sand
+as in the shop. The waves are the only thing that changes with the place, and `scene.js` animates them only when you
+are on the shore or close enough to see the water through the passage.
 
 Alternate wings are corridors one cell deep (3.2 m): low ceiling, corridor theme (hotel, offices, ward, car park,
 yellow rooms). Even wings are halls three or four cells deep, and their ceiling starts from the theme and rises
@@ -504,11 +511,11 @@ cells, the footprints of solid furniture (`SOLIDS`), door jambs (`DOOR_CHEEKS`),
 (`sim.js`), by world validation and by the simulated run (`scripts/headless-station.mjs`), which does a flood fill
 on a half-metre grid with the same function, checks that all 177 rooms have at least one reachable point, and then
 walks one full lap per arm: to the exit of that arm, up close, looking at it, and back to the shop through
-`backToStart`, plus one return on foot so the arms are not one-way streets. Then it does the same on the beach with
-a second flood fill, built from `beachFree` instead of `pointFree`: it walks from the arrival point to two metres
-from the waterline (and fails if the body ends up past it), walks back to the door of the bathing establishment,
-checks that this is the only door in focus, and comes home. If a piece of furniture closes a passage,
-the walking test never arrives and the suite fails. It also fails if an arm comes out shorter than ten minutes,
+`backToStart`, plus one return on foot so the arms are not one-way streets. Then it walks out to the shore on the
+same flood fill, because the sand is part of the same map: it walks from the shop to a metre and a half from the
+waterline (and fails if the body ends up past it), checks that there is nothing to press on the sand, and comes home
+on foot through the same passage. If a piece of furniture closes a passage, the walking test never arrives and the
+suite fails. It also fails if an arm comes out shorter than ten minutes,
 which is what happened at 1.6 m of deck around the basins: the body passed, the step got caught in the corners, and
 the bot stopped forty metres short of the door. The deck is 2.5 m now, and the bot needed two fixes of its own
 (lookahead shortened after a jam, sideways slide instead of pushing against the rim) before the three laps ran

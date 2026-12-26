@@ -4,7 +4,6 @@
 import { TORCH_DEFAULTS } from './torch.js';
 
 export const RES = { w: 320, h: 240 };
-export const ASPECT = RES.w / RES.h;
 
 export const CELL = 3.2;        // lato di una cella della griglia
 

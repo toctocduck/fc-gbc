@@ -75,10 +75,6 @@ export function totalTracks(catalog) {
   return catalog.releases.reduce((sum, release) => sum + release.tracks.length, 0);
 }
 
-export function findRelease(catalog, permalink) {
-  return catalog.releases.find((release) => release.permalink === permalink) || null;
-}
-
 // The URL of the Faircamp page of a release: the way out towards the HTML.
 export function releasePageUrl(catalog, permalink) {
   const base = catalog.site || 'https://tommasocroce.it';

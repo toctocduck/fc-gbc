@@ -38,8 +38,7 @@
     with the door between two bands at the opposite end, so the walk goes in a zig-zag
     (<code>js/station/layout.js</code>, root in <code>LAYOUT_SEED</code>). Each wing ends at a door that takes you
     back to the shop with one more lap counted, so the game has three routes and no final screen, and one of the three
-    doors is not a lie: it opens on the winter beach, where the door of the bathing establishment takes you back to
-    the shop. Every room takes an environment from the lore of liminal spaces
+    doors is not a lie: it is a hole in the wall of the middle wing, and behind it the sand begins. Every room takes an environment from the lore of liminal spaces
     (<code>js/station/themes.js</code>), and every two bands you step out into a courtyard with no ceiling,
     parapets instead of walls, the sky above and thinner fog. The fog changes with the place: that is what makes the
     environments arrive one at a time. Same root, same floor plan; no level files. It is not a demo: it is playable in full, and the contents can also be read without a canvas.</p>
@@ -95,15 +94,17 @@
     lights its rooms with Lambert materials. <code>scripts/smoke.mjs</code> checks that this page and the manifest still
     agree: the day a model of these packs enters the game, that test fails until this paragraph is rewritten.</p>
 
-  <h2>The door that tells the truth, and the sea behind it</h2>
+  <h2>The door that tells the truth, and the sand behind it</h2>
   <p>Every wing ends at a door whose plate says <code>EXIT?</code> from a distance and <code>NO EXIT</code> once you
     are close enough to read it: those doors take you back to the shop with one more lap counted. One door only
-    keeps its promise, and the plate becomes <code>EXIT</code>. It opens on a beach at Rimini in February: cold sand,
-    a closed bathing establishment, the wooden walkway running down to the water, closed umbrellas tied in a bundle,
-    three gulls, puddles holding the sky and a grey sea with five waves on it (<code>js/station/beach.js</code>,
-    <code>js/station/sea.js</code>). The beach is not a room of the station: it is a second world, five kilometres
-    away in coordinates so that the two never see each other. The door of the bathing establishment takes you back to
-    the shop. There are no reflections and no caustics: on a 320x240 canvas, with five sine waves summed on the CPU,
+    keeps its promise, and the plate becomes <code>EXIT</code>. It is not used, it is walked through: the cell of
+    that door and the two rows of wall behind it are open, and they make a passage six metres long that lets out on
+    a beach at Rimini in February. Cold sand, a closed bathing establishment, the wooden walkway running down to the
+    water, closed umbrellas tied in a bundle, three gulls, puddles holding the sky and a grey sea with five waves on
+    it (<code>js/station/shore.js</code>, <code>js/station/sea.js</code>). The sand starts where the south wall of
+    the station ends: there is one world, not two, and <code>pointFree</code> in <code>js/station/world.js</code>
+    knows the rooms and the shore with the same rule. You come back the way you went out, on foot, through the same
+    passage. There are no reflections and no caustics: on a 320x240 canvas, with five sine waves summed on the CPU,
     that is the budget.</p>
 
   <h2>Three water projects, and what was taken from them</h2>
