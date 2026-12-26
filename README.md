@@ -41,8 +41,8 @@ the simulated walk in `npm run test:station` measures with the real collisions.
 
 At the bottom of every wing there is a door with a plate that says `EXIT`. In front of it, Enter does not close the
 game: it puts you back in the shop, facing the counter, with the lap counter one higher and a line at the bottom
-that says so. Walk the same wing again, or take a different corridor: the three routes add up to about four thousand
-two hundred metres, and nothing is ever finished. The plate is the only promise the building makes and it keeps it.
+that says so. Walk the same wing again, or take a different corridor: the three routes add up to 5145 metres on
+foot, four thousand two hundred as the crow flies, and nothing is ever finished. The plate is the only promise the building makes and it keeps it.
 
 The cost of branching is rooms: 177 against 66, three times the plan for three walks of the same length. The lights
 are not three times as many: 214 lamps exist as objects, but only eighteen `PointLight`s are live at any moment, the
