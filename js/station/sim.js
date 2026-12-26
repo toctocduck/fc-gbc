@@ -1,8 +1,8 @@
 // Movimento e puntamento, senza rendering e senza DOM.
 // Il passo e' separato sugli assi: contro un muro si scivola invece di
 // incastrarsi, che e' il difetto classico di questi movimenti a griglia.
-import { WALK, ACCEL, FRICTION, RADIUS, EYE, FOCUS, FOCUS_DOT } from './config.js';
-import { pointFree, SPAWN, TERMINALS } from './world.js';
+import { WALK, ACCEL, FRICTION, RADIUS, EYE, EXIT_REACH, EXIT_DOT } from './config.js';
+import { pointFree, SPAWN, EXIT } from './world.js';
 
 const clamp = (value) => Math.max(-1, Math.min(1, value));
 
@@ -64,40 +64,28 @@ export function eyePosition(viewer) {
   return { x: viewer.x, y: viewer.eyeY + Math.sin(viewer.bob) * amplitude, z: viewer.z };
 }
 
-// Il terminale si legge da vicino e guardandolo: distanza e cono, non un raggio
-// che attraversa i muri.
-export function focusTerminal(viewer) {
+// La porta in fondo si usa da vicino e guardandola: distanza e cono, non un
+// raggio che attraversa i muri. E' l'unico oggetto con cui si interagisce,
+// perche' l'iPod sta in mano e non si punta.
+export function focusExit(viewer) {
+  const dx = EXIT.x - viewer.x;
+  const dz = EXIT.z - viewer.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist > EXIT_REACH || dist < 0.2) return null;
   const fx = -Math.sin(viewer.yaw);
   const fz = -Math.cos(viewer.yaw);
-  let best = null;
-  let bestScore = -Infinity;
-
-  TERMINALS.forEach((terminal) => {
-    const dx = terminal.x - viewer.x;
-    const dz = terminal.z - viewer.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist > FOCUS || dist < 0.2) return;
-    const dot = (dx * fx + dz * fz) / dist;
-    if (dot < FOCUS_DOT) return;
-    const score = dot - dist / (FOCUS * 4);
-    if (score > bestScore) {
-      bestScore = score;
-      best = { ...terminal, distance: dist, dot };
-    }
-  });
-
-  return best;
+  const dot = (dx * fx + dz * fz) / dist;
+  if (dot < EXIT_DOT) return null;
+  return { ...EXIT, distance: dist, dot };
 }
 
 // Solo per i test e per il rientro dal pannello: riporta il giocatore davanti
-// a un terminale senza attraversare muri.
-export function standBefore(viewer, terminalId, distance = 1.4) {
-  const terminal = TERMINALS.find((item) => item.id === terminalId);
-  if (!terminal) return false;
-  viewer.x = terminal.x + terminal.n.x * distance;
-  viewer.z = terminal.z + terminal.n.z * distance;
+// alla porta senza attraversare muri.
+export function standBeforeExit(viewer, distance = 0) {
+  viewer.x = EXIT.standX + EXIT.n.x * distance;
+  viewer.z = EXIT.standZ + EXIT.n.z * distance;
   // forward = (-sin yaw, -cos yaw) deve puntare al muro: sin yaw = n.x, cos yaw = n.z
-  viewer.yaw = Math.atan2(terminal.n.x, terminal.n.z);
+  viewer.yaw = Math.atan2(EXIT.n.x, EXIT.n.z);
   viewer.pitch = 0;
   viewer.vx = 0;
   viewer.vz = 0;

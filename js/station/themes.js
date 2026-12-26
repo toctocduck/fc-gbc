@@ -24,13 +24,14 @@ export const THEMES = [
     intensity: 22,
     distance: 14,
     height: 4.4,
-    props: ['records', 'desk', 'sign', 'window'],
+    props: ['desk', 'sign', 'window'],
   },
   {
-    // La stanza in fondo a ogni ala: quella per cui si cammina. Non e' un
-    // ambiente liminale, e' un posto dove stare fermi ad ascoltare.
+    // Una stanza con una panca e niente da fare: il posto in cui ci si ferma ad
+    // ascoltare quello che l'iPod sta suonando. Non e' piu' la sala di una
+    // release, e' solo una stanza piu' quieta delle altre.
     id: 'ascolto',
-    label: 'SALA D ASCOLTO',
+    label: 'STANZA D ASCOLTO',
     pattern: 'carpet',
     wall: 0x3a2b42,
     floor: 0x241a2c,
@@ -39,7 +40,7 @@ export const THEMES = [
     intensity: 12,
     distance: 9,
     height: 4.8,
-    props: ['bench', 'plant', 'sign', 'records'],
+    props: ['bench', 'plant', 'sign'],
   },
   {
     id: 'pool',
@@ -246,9 +247,10 @@ export const THEMES = [
 
 export const THEME_BY_ID = Object.fromEntries(THEMES.map((theme) => [theme.id, theme]));
 
-// I locali liminali: tutto tranne il negozio e le sale d'ascolto, che hanno un
-// tema fisso perche' sono una destinazione, non un passaggio.
-export const LIMINAL_THEMES = THEMES.filter((theme) => theme.id !== 'shop' && theme.id !== 'ascolto');
+// I locali liminali: tutte le famiglie tranne il negozio, che e' l'ingresso e
+// resta quello. Anche la stanza d'ascolto entra nel sorteggio: non e' piu' la
+// destinazione di una release, e' una stanza come le altre, solo piu' quieta.
+export const LIMINAL_THEMES = THEMES.filter((theme) => theme.id !== 'shop');
 
 // Chi sta bene in un corridoio (soffitto basso, niente vasca) e chi vuole una
 // sala. Servono a scegliere il tema in base alla forma della stanza: un albergo

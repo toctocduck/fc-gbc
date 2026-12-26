@@ -12,14 +12,14 @@
 // pausa fra una sala e l'altra. Una fila di stanze tutte larghe dodici metri e
 // alte tre sembrava un capannone, non un negozio.
 //
-// Le stanze non si scelgono una per una: si generano finche' ogni release del
-// catalogo non ha la sua sala d'ascolto, piu' due stanze di riserva per la porta
-// chiusa in fondo. Aggiungere una release in data/catalog.json (e rifare la
-// build, che riscrive js/station/wings.js) allunga il percorso di un'ala.
+// Le stanze non si scelgono una per una: si generano finche' il percorso non ha
+// abbastanza stanze al chiuso, piu' due di riserva per la porta in fondo. Il
+// numero non viene dal catalogo: la discografia sta nell'iPod, non nella pianta,
+// quindi pubblicare un disco nuovo non allunga la camminata.
 //
 // Nessun import di three.js e nessun DOM: la pianta si puo' provare a piedi.
 import { LAYOUT_SEED } from './config.js';
-import { ROUTE, gridFor, isCorridorBand, isOutdoorBand, releasePositions, roomsNeeded, roomsPerBand } from './plan.js';
+import { ROUTE, gridFor, isCorridorBand, isOutdoorBand, roomsNeeded, roomsPerBand } from './plan.js';
 
 // Generatore deterministico: stessa radice, stessa sequenza di numeri.
 export function mulberry32(seed) {
@@ -52,11 +52,11 @@ function bandWidths(grid, count, rng, firstRoomWide) {
 
 const key = (x, y) => `${x},${y}`;
 
-// wings: quante sale d'ascolto servono. grid: lato della griglia in celle.
+// wings: quante ali di stanze (fisse). grid: lato della griglia in celle.
 export function generateRoute({
   seed = LAYOUT_SEED,
   grid = null,
-  wings = 1,
+  wings = ROUTE.wings,
 } = {}) {
   const count = Math.max(1, Math.floor(wings));
   const size = grid || gridFor(count);
@@ -139,21 +139,9 @@ export function generateRoute({
     y = band.y1 + 2;
   }
 
-  // Le sale d'ascolto stanno solo nelle fasce larghe: un corridoio non ha
-  // spazio per una panca ne' senso per fermarsi.
-  const hallPositions = order
-    .map((index, position) => (rooms[index].corridor || rooms[index].outdoor || position === 0 ? null : position))
-    .filter((position) => position !== null);
-  const positionRooms = releasePositions(hallPositions.length ? hallPositions : order.map((_, i) => i), count);
-  const releaseRooms = positionRooms.map((position, slot) => ({
-    slot,
-    order: position,
-    index: order[position],
-  }));
-
-  // La porta chiusa: sul fondo dell'ultima stanza del percorso, verso il muro
-  // esterno. Oggi e' un muro con una porta murata; quando la discografia cresce
-  // la pianta si allunga e quello spazio diventa una stanza vera.
+  // L'uscita: sul fondo dell'ultima stanza del percorso, verso il muro esterno.
+  // E' una porta murata, e davanti c'e' il punto in cui si scarica la scaletta
+  // costruita camminando. Non si apre: si usa.
   const lastIndex = order[order.length - 1];
   const lastRoom = rooms[lastIndex];
   const lastBand = bands[lastRoom.band];
@@ -174,7 +162,6 @@ export function generateRoute({
     doors,
     order,
     bands,
-    releaseRooms,
     sealed,
     roomCells: (() => {
       const cells = new Set();

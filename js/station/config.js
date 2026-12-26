@@ -6,14 +6,12 @@ export const ASPECT = RES.w / RES.h;
 
 export const CELL = 3.2;        // lato di una cella della griglia
 
-// Il lato della griglia non e' una costante: dipende da quante release ha la
-// discografia. Con quattro release bastano 33 celle (105 metri per lato); la
-// pianta passa a 49 solo quando le stanze non ci stanno piu'.
+// Il lato della griglia viene dal piano del percorso, non dal catalogo: la
+// pianta ha una lunghezza fissa, la discografia sta nell'iPod. Con le ali di
+// adesso bastano 33 celle (105 metri per lato).
 import { gridFor } from './plan.js';
-import { RELEASE_COUNT } from './wings.js';
 
-export const RELEASES = RELEASE_COUNT;
-export const GRID = gridFor(RELEASE_COUNT);
+export const GRID = gridFor();
 export const WALL_H = 7.6;      // altezza massima dei locali, i soffitti variano
 // La porta e' una cella aperta larga 3.2 m: senza spalle e architrave sembra un
 // muro mancante. Le spalle restringono il passaggio e si collisionano.
@@ -27,21 +25,12 @@ export const FRICTION = 9.0;
 export const RADIUS = 0.34;     // ingombro del corpo negli angoli
 export const TURN = 0.0022;     // radianti per pixel di mouse
 
-export const FOCUS = 3.4;       // distanza massima per leggere un terminale
-export const FOCUS_DOT = 0.66;  // ampiezza del cono di puntamento
+export const EXIT_REACH = 3.0;  // distanza massima per usare la porta in fondo
+export const EXIT_DOT = 0.55;   // ampiezza del cono: la porta si guarda
 export const FOG_DENSITY = 0.032;
 
 // La pianta si genera da questa radice: stesso numero, stesso negozio.
 export const LAYOUT_SEED = 20261226;
-
-// Il brano che parte da solo all'apertura del negozio. E' "Paper Tide", primo
-// brano di Backwards: l'URL e' quello del catalogo, non composto a mano.
-export const OPENING_TRACK = {
-  url: 'https://tommasocroce.it/backwards-paper-tide/opus-96/PIRKLUH4-aI/01%20Tommaso%20Croce%20-%20Paper%20Tide.opus',
-  label: 'Backwards / Paper Tide',
-  loop: true,
-  volume: 0.7,
-};
 
 // L'insegna del negozio: la usano la scena, la pagina e i pannelli.
 export const SHOP = {
@@ -64,13 +53,19 @@ export const COLORS = {
   street: 0x0b0812,
 };
 
-// Tasti: coerenti con il resto del sito, senza inventare comandi.
+// Tasti: coerenti con il resto del sito, senza inventare comandi. Sull'iPod che
+// si tiene in mano: E salva o toglie il brano che sta suonando, N e P cambiano
+// brano, L apre la lista. Invio, davanti alla porta in fondo, scarica la m3u.
 export const KEYS = {
   forward: ['ArrowUp', 'w', 'W'],
   back: ['ArrowDown', 's', 'S'],
   left: ['ArrowLeft', 'a', 'A'],
   right: ['ArrowRight', 'd', 'D'],
-  interact: ['e', 'E', 'Enter'],
+  save: ['e', 'E'],
+  next: ['n', 'N'],
+  prev: ['p', 'P'],
+  list: ['l', 'L'],
+  export: ['Enter'],
   close: ['Escape', 'x', 'X'],
   mute: ['m', 'M'],
   run: ['Shift', 'ShiftLeft', 'ShiftRight'],
