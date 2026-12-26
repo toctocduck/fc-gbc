@@ -5,7 +5,7 @@
 // The functions take the document as a parameter: the tests use a fake DOM.
 import { formatTime, formatTotal, releaseTotal, releasePageUrl } from '../catalog.js';
 import { SHOP } from './config.js';
-import { COMMANDS, TOUCH_NOTES, commandRows, stripRows } from './commands.js';
+import { COMMANDS, commandRows, stripRows } from './commands.js';
 
 function makeEl(doc) {
   return (tag, className, text) => {
@@ -21,7 +21,7 @@ const IDS = [
   'station-torch', 'station-torch-bar', 'station-torch-value', 'station-listen',
   'station-keys',
   'panel', 'panel-kicker', 'panel-title', 'panel-meta', 'panel-body', 'panel-actions',
-  'station-room', 'toast', 'station-fallback', 'station-fallback-body',
+  'station-room', 'toast', 'station-fallback', 'station-fallback-kicker', 'station-fallback-body',
 ];
 
 export function createHud(options = {}) {
@@ -127,7 +127,6 @@ export function createHud(options = {}) {
       list.append(term, detail);
     });
     body.append(list);
-    body.append(el('p', 'key-touch', `With your fingers: ${TOUCH_NOTES.join('; ')}.`));
     body.append(el('p', 'key-touch', 'The panel closes with H, with Esc or with the button. While it is open, time stops.'));
     return open({
       kind: 'help',
@@ -262,8 +261,12 @@ export function createHud(options = {}) {
 
   // Fallback without WebGL: no shop, but the catalogue stays readable and
   // linked, with the length of every release.
-  function fallback(catalog, reason) {
+  function fallback(catalog, reason, title) {
     show(nodes['station-fallback'], true);
+    // Il titolo cambia con il motivo: "the 3D did not start" e' falso quando il
+    // disegno funziona e il problema e' che non c'e' un computer.
+    const kicker = nodes['station-fallback-kicker'];
+    if (kicker && title) kicker.textContent = title;
     const body = nodes['station-fallback-body'];
     if (!body) return;
     const list = el('ul', 'fallback-list');

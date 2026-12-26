@@ -6,13 +6,16 @@ soundtrack is the whole [tommasocroce.it](https://tommasocroce.it) discography i
 
 Live: **https://toctocduck.github.io/fc-gbc/** (no install, no account, no server: the page is the game).
 
+It is made for a desktop: keyboard and mouse. On a phone or a tablet the page shows the catalogue instead, with
+every release linked.
+
 ## Playing
 
 | Key | What |
 | --- | --- |
 | `WASD` or arrows | walk |
 | `Shift` | run |
-| mouse, drag, or the left pad on touch | look |
+| mouse or trackpad | look |
 | `F` | torch on and off: the battery drains while it is on |
 | `C` | hold to hear the room instead of the music |
 | `E` | save the track that is playing |
@@ -43,7 +46,7 @@ Nothing teleports, nothing loads: the rooms, the courtyards, the fog and the sho
 
 - three.js 0.160.0 from a CDN through an import map, no build step, no bundler, no dependencies to install.
 - 320x240 internal resolution, scaled up with square pixels, no antialiasing, small nearest-filtered textures:
-  the look of a 32-bit console, and a budget that a phone browser can keep.
+  the look of a 32-bit console.
 - The data lives apart from the drawing. `world.js` is the plan, the walls, the props, the lights, the shore and
   the collisions; `scene.js` turns that data into meshes. Everything that can be checked without a browser is
   checked without a browser.
@@ -88,7 +91,7 @@ credits.html         licences, references, and what was read but not used
 npm test              smoke: 61 tests on the plan, the catalogue, the licences, the state machine
 npm run test:keys     23 checks on the key table
 npm run test:mechanics 70 checks on torch, playlist, iPod screen
-npm run test:help     63 checks on the command bar and the help panel
+npm run test:help     62 checks on the command bar and the help panel
 npm run licences      every asset declared and allowed
 npm run test:station  a simulated player walks all three wings and the beach: 414 checks
 npm run test:scene    the scene is built and drawn with a fake three.js

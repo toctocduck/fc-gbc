@@ -5,7 +5,7 @@
 // che si apre senza righe. Qui si controlla la tabella e si costruisce l'HUD
 // vero sopra un DOM finto, come fa `smoke.mjs` con gli altri pannelli.
 import { readFile } from 'node:fs/promises';
-import { COMMANDS, TOUCH_NOTES, commandRows, stripRows, documentedCommands, undocumentedCommands, unknownCommands } from '../js/station/commands.js';
+import { COMMANDS, commandRows, stripRows, documentedCommands, undocumentedCommands, unknownCommands } from '../js/station/commands.js';
 import { createHud } from '../js/station/hud.js';
 import { KEYS } from '../js/station/config.js';
 
@@ -32,7 +32,6 @@ ok(COMMANDS.every((row) => row.keys && row.keys.trim()), 'ogni riga ha i tasti')
 ok(COMMANDS.every((row) => row.label && row.label.trim()), 'ogni riga dice cosa fa');
 ok(COMMANDS.every((row) => Array.isArray(row.commands) && row.commands.length), 'ogni riga nomina i suoi comandi');
 ok(COMMANDS.some((row) => row.commands.includes('help')), 'il tasto dell aiuto e scritto da qualche parte');
-ok(TOUCH_NOTES.length >= 2, 'le note per il touch ci sono');
 
 const strip = stripRows();
 ok(strip.length >= 5 && strip.length < COMMANDS.length, `la barra in basso tiene poche righe (${strip.length})`);
@@ -115,7 +114,7 @@ equal(list.children.length, COMMANDS.length * 2, 'una riga per comando, tasti e 
 equal(list.children[0].textContent, COMMANDS[0].keys, 'la prima riga parte dai suoi tasti');
 const withNote = COMMANDS.findIndex((row) => row.note);
 ok(withNote >= 0 && list.children[withNote * 2 + 1].children.length === 2, 'la riga con la nota ha due pezzi');
-ok(body.children.some((node) => String(node.textContent || '').includes('With your fingers')), 'the touch notes are in the panel');
+ok(!body.children.some((node) => String(node.textContent || '').includes('With your fingers')), 'il pannello non parla piu di dita');
 ok(doc.getElementById('panel-actions').children.length >= 1, 'il pannello ha il pulsante per chiudere');
 
 // Il pannello si chiude da se', e chiudendolo si torna al gioco.

@@ -75,8 +75,6 @@ let saidShore = false;
 // giro e' finito senza che il gioco sia finito.
 let laps = 0;
 let last = 0;
-let touchMove = null;
-let touchLook = null;
 let look = { x: 0, y: 0 };
 
 const hud = createHud({
@@ -115,6 +113,19 @@ function hasWebgl() {
     return false;
   }
 }
+
+// Il gioco e' per un computer: tastiera e mouse. Un puntatore "fine" e' il segno
+// piu' onesto che ci sia di un mouse o di un trackpad, e i portatili con il
+// touchscreen lo hanno lo stesso. Un telefono risponde di no, e allora la pagina
+// resta il catalogo. Se matchMedia non c'e' non si blocca nessuno.
+function hasFinePointer() {
+  try {
+    return Boolean(globalThis.matchMedia && globalThis.matchMedia('(any-pointer: fine)').matches);
+  } catch (error) {
+    return true;
+  }
+}
+const finePointer = hasFinePointer();
 
 async function loadThree() {
   let lastError = null;
@@ -275,6 +286,9 @@ function requestLock() {
 // chiesto dentro il gesto dell'utente, altrimenti il browser lo nega; se lo nega
 // si cammina lo stesso con la tastiera.
 function beginWalk() {
+  // Senza un mouse non si comincia: niente scena e niente audio, si legge il
+  // catalogo.
+  if (!finePointer) return;
   startListening();
   requestLock();
 }
@@ -288,13 +302,7 @@ function intent() {
   if (input.down('right')) strafe += 1;
   if (input.down('left')) strafe -= 1;
 
-  let speedMul = input.down('run') ? RUN : 1;
-  if (touchMove) {
-    forward = Math.max(-1, Math.min(1, forward - touchMove.y));
-    strafe = Math.max(-1, Math.min(1, strafe + touchMove.x));
-    // Su touch non c'e' Shift: si corre spingendo il pollice oltre il bordo del pad.
-    if (Math.hypot(touchMove.x, touchMove.y) > 0.86) speedMul = RUN;
-  }
+  const speedMul = input.down('run') ? RUN : 1;
   return { forward, strafe, speedMul };
 }
 
@@ -489,6 +497,10 @@ window.addEventListener('keydown', (event) => {
   // Con un modificatore premuto il tasto non e' del gioco: Ctrl+W chiude la
   // scheda, e il negozio non deve mangiarsela.
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  // Su un telefono la pagina e' il catalogo: i tasti non devono far partire ne'
+  // audio ne' camminata. Senza preventDefault resta lo scorrimento del browser,
+  // che li' e' l'unica cosa utile.
+  if (!finePointer) return;
   const key = keyName(event.key);
   // Con un pannello aperto lo spazio che ha il fuoco su un pulsante deve
   // attivare il pulsante, non mettere in pausa la musica.
@@ -603,42 +615,10 @@ document.addEventListener('mousemove', (event) => {
   look.y += event.movementY || 0;
 });
 
-// Touch: meta' sinistra muove, meta' destra guarda. Due pollici, nessun pad finto.
-canvas?.addEventListener('pointerdown', (event) => {
-  if (event.pointerType === 'mouse') return;
-  const left = event.clientX < window.innerWidth / 2;
-  if (left && !touchMove) touchMove = { id: event.pointerId, x: 0, y: 0, ox: event.clientX, oy: event.clientY };
-  if (!left && !touchLook) touchLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
-  startListening();
-});
-
-window.addEventListener('pointermove', (event) => {
-  if (touchMove && event.pointerId === touchMove.id) {
-    const dx = (event.clientX - touchMove.ox) / 56;
-    const dy = (event.clientY - touchMove.oy) / 56;
-    touchMove.x = Math.max(-1, Math.min(1, dx));
-    touchMove.y = Math.max(-1, Math.min(1, dy));
-  }
-  if (touchLook && event.pointerId === touchLook.id) {
-    look.x += event.clientX - touchLook.x;
-    look.y += event.clientY - touchLook.y;
-    touchLook.x = event.clientX;
-    touchLook.y = event.clientY;
-  }
-});
-
-function endPointer(event) {
-  if (touchMove && event.pointerId === touchMove.id) touchMove = null;
-  if (touchLook && event.pointerId === touchLook.id) touchLook = null;
-}
-
-window.addEventListener('pointerup', endPointer);
-window.addEventListener('pointercancel', endPointer);
-
 // ------------------------------------------------------------------ avvio
-function showFallback(reason) {
+function showFallback(reason, title) {
   hud.setStatus('TEXT MODE');
-  hud.fallback(catalog, reason);
+  hud.fallback(catalog, reason, title);
   scene = null;
   // Senza 3D il bottone "start walking" non porterebbe da nessuna parte: si
   // toglie la schermata d'avvio e resta il catalogo, che si legge lo stesso.
@@ -687,6 +667,13 @@ async function boot() {
 
   if (!hasWebgl()) {
     showFallback('This browser cannot draw in 3D right now (it happens with hardware acceleration off, in power saving, or without a GPU). The catalogue stays below, and reads just the same.');
+    return;
+  }
+
+  // Solo desktop: prima di chiedere three.js si guarda che ci sia un mouse. Un
+  // telefono qui non deve nemmeno provare a disegnare, e non deve suonare.
+  if (!finePointer) {
+    showFallback('Night Records is made for desktop: open it on a computer with a keyboard and mouse.', 'made for a desktop');
     return;
   }
 

@@ -81,19 +81,6 @@ export const COMMANDS = [
   },
 ];
 
-// What works with fingers instead of a keyboard. It lives only in the help: on
-// the bottom bar it would cover the game.
-//
-// It is short because it is all there is. The HUD used to carry three transport
-// buttons, a battery to tap, a bar to tap and a door prompt to tap: four targets
-// that repeated keys already written one line above them. They are gone, and the
-// HUD is a readout. The cost is on a phone: walking and looking still work, the
-// rest needs a keyboard.
-export const TOUCH_NOTES = [
-  'left half of the screen to move, thumb past the edge to run',
-  'right half to look around',
-];
-
 // The help rows, as a copy: whoever draws them must not be able to change them.
 export function commandRows(rows = COMMANDS) {
   return rows.map((row) => ({
