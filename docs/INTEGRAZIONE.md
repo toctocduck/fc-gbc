@@ -156,21 +156,33 @@ si e' appena lasciata, e `main.js` la chiama quando cambia l'id della stanza sot
 
 ## La barra dei comandi e l'aiuto
 
-`js/station/commands.js` e' una tabella sola: undici righe con i tasti da mostrare, la descrizione, una nota
+`js/station/commands.js` e' una tabella sola: dodici righe con i tasti da mostrare, la descrizione, una nota
 facoltativa, i nomi di `KEYS` che la riga documenta e il flag `strip`. `hud.js` la legge in due modi: `setCommands`
-disegna nella barra in basso le righe con `strip` (otto: WASD, Shift, F, C, E, N P, L, H) come `kbd` piu' etichetta,
+disegna nella barra in basso le righe con `strip` (sette: WASD, Shift, F, C, E, L, H) come `kbd` piu' etichetta,
 e `helpPanel` apre la tabella intera nello stesso pannello della scaletta, con `kind: 'help'`, quindi si chiude con
 H, con Esc o con il pulsante e mentre e' aperta il corpo non cammina e la torcia non consuma.
+
+N P e lo spazio restano fuori dalla barra di proposito: al loro posto ci sono i tre tasti del trasporto che
+`hud.js` disegna in `setTransport`, cioe' PRIMA, PAUSA/PLAY e DOPO dentro `#station-transport`, sotto la barra.
+Sono `<button>` veri con `aria-label` e `aria-pressed`, perche' su un telefono la tastiera non c'e' e le tre
+scorciatoie da sole lascerebbero il gioco senza comandi per cambiare o fermare il brano.
+
+La pausa e' dell'elemento audio, non della scena: `js/station/audio.js` espone `pause`, `resume` e `togglePause`,
+che lavorano sullo stesso `<audio>` gia' avviato, quindi il brano riprende dal punto in cui si era e non riparte da
+capo. `togglePause` torna `'paused'`, `'playing'` o `null` quando non c'e' niente da fermare (nessun brano, o muto);
+`main.js` usa quel valore per aggiornare i tasti, la riga `IN PAUSA` dell'HUD e lo schermo dell'iPod, dove `PAUSA`
+compare in alto e la barra del tempo smette di essere gialla.
 
 Il pannello ha una classe `help-body` con una `dl.key-list`: i tasti a sinistra, la spiegazione a destra, la nota
 sotto. Le note per il touch stanno in `TOUCH_NOTES` nello stesso file, perche' su un telefono la barra e' anche il
 pulsante che apre l'aiuto: `hud.js` le mette un listener che chiama `onHelp`, e in `main.js` `openHelp` chiude
 quello che c'e' gia' aperto, suona un blip e toglie il pointer lock.
 
-La tabella non puo' invecchiare: `scripts/smoke-help.mjs` (`npm run test:help`, 47 controlli) verifica che ogni
+La tabella non puo' invecchiare: `scripts/smoke-help.mjs` (`npm run test:help`, 71 controlli) verifica che ogni
 chiave di `KEYS` sia documentata (`undocumentedCommands`), che nessuna riga nomini un comando inesistente
 (`unknownCommands`), che le righe della barra siano un sottoinsieme proprio, e costruisce l'HUD vero su un DOM
-finto per controllare che la barra abbia una voce per riga e che il pannello contenga `2 * righe` elementi. In piu'
+finto per controllare che la barra abbia una voce per riga, che i tre tasti del trasporto chiamino `onPrev`,
+`onPause` e `onNext` e che PAUSA diventi PLAY, e che il pannello contenga `2 * righe` elementi. In piu'
 confronta gli id cercati da `hud.js` con quelli presenti in `index.html`: un refuso li' non da' errori in console,
 da' un pannello che non si apre.
 

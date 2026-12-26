@@ -39,6 +39,9 @@ ok(strip.length >= 5 && strip.length < COMMANDS.length, `la barra in basso tiene
 ok(strip.every((row) => row.strip), 'nella barra finiscono solo le righe scelte');
 ok(strip.some((row) => row.commands.includes('torch')), 'la torcia sta nella barra');
 ok(!strip.some((row) => row.commands.includes('close')), 'chiudere i pannelli si legge solo nell aiuto');
+ok(COMMANDS.some((row) => row.commands.includes('pause')), 'la pausa e scritta da qualche parte');
+ok(COMMANDS.some((row) => row.commands.includes('next') && row.commands.includes('prev')), 'avanti e indietro sono documentati');
+ok(!strip.some((row) => row.commands.includes('pause')), 'la pausa non allunga la barra: sta nei tasti sotto');
 
 // La copia non deve poter modificare la tabella originale.
 const copy = commandRows();
@@ -58,10 +61,12 @@ function makeDoc() {
         hidden: false,
         style: {},
         dataset: {},
+        attrs: {},
         children: [],
         listeners: {},
         append(...items) { this.children.push(...items); },
         replaceChildren(...items) { this.children = items; },
+        setAttribute(name, value) { this.attrs[name] = String(value); },
         addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); },
         click() { (this.listeners.click || []).forEach((fn) => fn()); },
       };
@@ -95,6 +100,43 @@ equal(first.children[1].textContent, strip[0].label, 'la voce mostra cosa fa');
 stripNode.click();
 equal(helped, 1, 'un tocco sulla barra chiede l aiuto');
 
+// ------------------------------------------------------ i tasti del trasporto
+// Tre pulsanti veri sotto la barra: su un telefono la tastiera non c'e', e chi
+// non vede lo schermo deve trovare il nome del tasto e quello che fa.
+let paused = 0;
+let back = 0;
+let forward = 0;
+const docTransport = makeDoc();
+const hudTransport = createHud({
+  document: docTransport,
+  onPause: () => { paused += 1; },
+  onPrev: () => { back += 1; },
+  onNext: () => { forward += 1; },
+});
+const transport = docTransport.getElementById('station-transport');
+equal(transport.children.length, 3, 'il trasporto ha tre tasti');
+equal(transport.children[0].textContent, 'PRIMA', 'il primo tasto torna indietro');
+equal(transport.children[1].textContent, 'PAUSA', 'il centrale mette in pausa');
+equal(transport.children[2].textContent, 'DOPO', 'l ultimo tasto va avanti');
+ok(String(transport.children[0].attrs['aria-label']).includes('P'), 'il tasto indietro dice il tasto della tastiera');
+ok(String(transport.children[2].attrs['aria-label']).includes('N'), 'il tasto avanti dice il tasto della tastiera');
+ok(String(transport.children[1].attrs['aria-label']).toLowerCase().includes('pausa'), 'il tasto centrale dice cosa fa');
+equal(transport.children[1].attrs['aria-pressed'], 'false', 'da fermo dichiara di non essere premuto');
+
+transport.children[0].click();
+transport.children[2].click();
+transport.children[1].click();
+equal(back, 1, 'PRIMA torna indietro');
+equal(forward, 1, 'DOPO va avanti');
+equal(paused, 1, 'PAUSA chiama la pausa');
+
+hudTransport.setTransport({ paused: true });
+equal(transport.children[1].textContent, 'PLAY', 'in pausa il tasto diventa PLAY');
+ok(String(transport.children[1].attrs['aria-label']).toLowerCase().includes('riprendi'), 'in pausa il nome cambia');
+equal(transport.children[1].attrs['aria-pressed'], 'true', 'in pausa lo dichiara');
+hudTransport.setTransport({ paused: false });
+equal(transport.children[1].textContent, 'PAUSA', 'riprendendo torna PAUSA');
+
 // --------------------------------------------------------------- l'aiuto
 const panel = hud.helpPanel();
 equal(panel.kind, 'help', 'il pannello dei comandi si chiama help');
@@ -126,17 +168,23 @@ hud.close();
 // ------------------------------------------------------------ collegamenti
 const config = await readFile('js/station/config.js', 'utf8');
 ok(config.includes("help: ['h', 'H']"), 'config.js dichiara H');
+ok(config.includes("pause: [' ', 'Spacebar']"), 'config.js dichiara lo spazio per la pausa');
 
 const main = await readFile('js/station/main.js', 'utf8');
 ok(main.includes('KEYS.help'), 'main.js risponde a H');
+ok(main.includes('KEYS.pause'), 'main.js risponde allo spazio');
+ok(main.includes('togglePause'), 'main.js ha la pausa');
+ok(main.includes('setTransport'), 'main.js aggiorna i tasti del trasporto');
 ok(main.includes('helpPanel'), 'main.js apre il pannello dei comandi');
 
 const html = await readFile('index.html', 'utf8');
 ok(html.includes('id="station-keys"'), 'la pagina ha il posto per la barra dei comandi');
+ok(html.includes('id="station-transport"'), 'la pagina ha il posto per i tasti del trasporto');
 ok(/H mostra tutti i comandi/i.test(html), 'la pagina dice che H mostra i comandi');
 
 const css = await readFile('css/station.css', 'utf8');
 ok(css.includes('.keys'), 'la barra ha uno stile suo');
+ok(css.includes('.transport-button'), 'i tasti del trasporto hanno uno stile loro');
 ok(css.includes('.key-list'), 'la tabella dell aiuto ha uno stile suo');
 
 const hudSource = await readFile('js/station/hud.js', 'utf8');

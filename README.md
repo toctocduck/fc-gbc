@@ -46,7 +46,9 @@ di comparire tutto insieme appena si apre una porta.
 Lo shuffle non e' casuale a ogni frame: `js/station/playlist.js` tiene un mazzo mescolato con `Math.random`,
 lo consuma, e quando finisce lo rimescola evitando di ripartire con lo stesso brano con cui si era chiuso il
 giro precedente. I brani si cambiano con N e P; un brano nuovo parte anche da solo quando il precedente finisce
-(l'elemento audio dice quando). E salva il brano corrente, E di nuovo lo toglie. I preferiti restano in
+(l'elemento audio dice quando). Lo spazio ferma il brano dove e' e lo riprende dallo stesso punto, senza creare un
+secondo elemento `audio`: la pausa e la ripresa lavorano su quello che sta gia' suonando, e il tempo sullo schermo
+dell'iPod si ferma con lui. E salva il brano corrente, E di nuovo lo toglie. I preferiti restano in
 `localStorage` sotto `fc-station-saved`, quindi chiudere la pagina non li butta via.
 
 La lista si apre con L: copertina, titolo, artista, release, durata, e per ogni riga un pulsante per togliere.
@@ -101,10 +103,15 @@ Non e' memoria del giocatore, e' memoria del posto: il percorso davanti resta la
 
 ## I comandi in basso
 
-La tabella dei comandi sta in `js/station/commands.js`, non nel markup: undici righe, ognuna con i tasti, cosa
-fanno, una nota dove serve e i nomi dei comandi di `KEYS` che documenta. Otto di quelle righe hanno `strip: true`
-e finiscono nella barra in basso, sempre visibile mentre si cammina, a mezza opacita: WASD, Shift, F, C, E, N P, L
-e H. Le altre tre (Invio, M, Esc) si leggono solo con H, perche' sulla barra non ci stanno senza coprire il gioco.
+La tabella dei comandi sta in `js/station/commands.js`, non nel markup: dodici righe, ognuna con i tasti, cosa
+fanno, una nota dove serve e i nomi dei comandi di `KEYS` che documenta. Sette di quelle righe hanno `strip: true`
+e finiscono nella barra in basso, sempre visibile mentre si cammina, a mezza opacita: WASD, Shift, F, C, E, L e H.
+Le altre (Invio, N P, spazio, M, Esc) si leggono con H, perche' sulla barra non ci stanno senza coprire il gioco.
+
+Sotto la barra ci sono i tre tasti del trasporto dell'iPod: PRIMA, PAUSA (che diventa PLAY quando il brano e'
+fermo) e DOPO. Sono `<button>` veri e non scorciatoie nascoste: su un telefono la tastiera non c'e', quindi senza
+quei tre tasti non si potrebbe ne' cambiare brano ne' fermarlo, e chi usa uno screen reader li trova con il nome
+dell'azione e con il tasto che li fa da tastiera (P, spazio, N). Compaiono dopo il primo gesto, come la barra.
 
 H apre il pannello dei comandi, lo stesso pannello della scaletta, quindi si chiude con H, con Esc o con il
 pulsante, e mentre e' aperto il corpo non cammina e il tempo della torcia si ferma. Dentro c'e' la tabella
@@ -184,7 +191,7 @@ catalogo, grafica a tile.
 | `npm test` | 57 test senza browser: percorso generato, corridoi bassi, proporzioni, cortili senza soffitto con parapetti e nebbia piu' rada, catalogo completo 59/289 con il moniker di ogni release, shuffle senza ripetizioni immediate, preferiti, formato della m3u, pannello della scaletta, focus della porta, arredi solidi, iPod agganciato alla camera |
 | `npm run test:station` | partita simulata: flood fill su una griglia da mezzo metro con le collisioni vere, ogni stanza raggiungibile, cammino fino alla porta in fondo e ritorno |
 | `npm run test:keys` | i tasti senza browser: Shift premuto e rilasciato nell'ordine che lasciava il tasto dentro, corsa, comandi sovrapposti, azzeramento quando la pagina perde il fuoco |
-| `npm run test:help` | la barra dei comandi e l'aiuto con H sopra un DOM finto: ogni tasto di `KEYS` ha la sua riga, la barra mostra solo le righe scelte, il pannello si apre e si chiude, e ogni id cercato dall'HUD esiste nella pagina |
+| `npm run test:help` | la barra dei comandi, i tre tasti del trasporto e l'aiuto con H sopra un DOM finto: ogni tasto di `KEYS` ha la sua riga, la barra mostra solo le righe scelte, PRIMA e DOPO chiamano i brani, PAUSA diventa PLAY, il pannello si apre e si chiude, e ogni id cercato dall'HUD esiste nella pagina |
 | `npm run test:mechanics` | torcia, sagoma e ascolto senza browser: novanta secondi di luce, ricarica a piedi e da fermo, sfarfallio sotto soglia, sagoma dentro i limiti di tutte le stanze, attesa e cooldown dell'ascolto |
 | `npm run test:headless` | partita simulata della versione Game Boy: quattro porte, jukebox, salvataggio |
 | `npm run test:scene` | costruisce la scena vera con un three.js finto e la disegna per dodici frame: prende gli errori di codice, non quelli di resa |
@@ -194,11 +201,12 @@ catalogo, grafica a tile.
 | `npm run serve` | server statico locale sulla porta 8080 |
 
 Comandi in gioco: WASD o frecce per muoversi, mouse per guardare, Shift per correre, F per la torcia, C tenuto
-premuto per ascoltare, E per salvare o togliere il brano, N e P per cambiare brano, L per la scaletta, H per la
-tabella dei comandi, Invio davanti alla porta in fondo per scaricare la m3u, M per il silenzio, Esc per chiudere
-i pannelli. In basso, durante la camminata, resta una barra con gli otto comandi essenziali, e la barra stessa si
-tocca per aprire l'aiuto su un telefono. Su touch: meta' schermo sinistra per muoversi (pollice oltre il bordo
-per correre), meta' destra per guardare, barra in basso per i comandi dell'iPod.
+premuto per ascoltare, E per salvare o togliere il brano, N e P per cambiare brano, spazio per la pausa e la
+ripresa, L per la scaletta, H per la tabella dei comandi, Invio davanti alla porta in fondo per scaricare la m3u,
+M per il silenzio, Esc per chiudere i pannelli. In basso, durante la camminata, restano la barra dei sette comandi
+essenziali e i tre tasti PRIMA, PAUSA e DOPO; la barra stessa si tocca per aprire l'aiuto su un telefono. Su touch:
+meta' schermo sinistra per muoversi (pollice oltre il bordo per correre), meta' destra per guardare, PRIMA e DOPO
+per i brani, PAUSA per fermare la musica.
 
 ## Struttura
 

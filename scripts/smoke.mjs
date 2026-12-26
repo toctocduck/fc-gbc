@@ -1274,9 +1274,23 @@ await testAsync('il suono: play passa volume e onEnded, il mute lo ferma', async
   assertEqual(created[0].volume, 0.7, 'volume passato');
   assertEqual(created[0].loop, false, 'un brano per volta, non in loop');
   assertEqual(audio.time, 12.5, 'il tempo letto dall elemento');
+
+  // Pausa e ripresa sullo stesso elemento: il brano si ferma dove e', non
+  // ricomincia da capo, e riprendere non crea un secondo lettore.
+  assertEqual(audio.pause(), true, 'pausa accettata');
+  assertEqual(created[0].paused, true, 'l elemento si ferma davvero');
+  assertEqual(audio.paused, true, 'il lettore sa di essere in pausa');
+  assertEqual(audio.togglePause(), 'playing', 'lo stesso tasto riprende');
+  assertEqual(created[0].paused, false, 'riparte dallo stesso elemento');
+  assertEqual(created.length, 1, 'riprendere non crea un secondo elemento');
+  assertEqual(audio.togglePause(), 'paused', 'e si ferma di nuovo');
+  assertEqual(audio.resume(), true, 'resume esplicito');
+  assertEqual(audio.paused, false, 'di nuovo in ascolto');
+
   created[0].fire('ended');
   assertEqual(ended, 1, 'alla fine del brano si passa al successivo');
   assertEqual(audio.paused, true, 'l elemento e stato lasciato andare');
+  assertEqual(audio.togglePause(), null, 'senza brano la pausa non ha niente da fermare');
 
   assertEqual(audio.toggleMuted(), true, 'muto');
   assertEqual(audio.play('https://tommasocroce.it/y.opus'), false, 'da muto non riparte');
@@ -1297,6 +1311,10 @@ await testAsync('main.js: tasti dell iPod e scaricamento della scaletta', async 
   assert(main.includes('localStorage'), 'i preferiti non sopravvivono al ricaricamento');
   assert(!main.includes('OPENING_TRACK'), 'c e ancora il brano di apertura fisso');
   assert(!main.includes('focusTerminal'), 'main.js punta ancora i terminali');
+  assert(main.includes('KEYS.pause'), 'main.js non risponde allo spazio');
+  assert(main.includes('togglePause'), 'main.js non ha la pausa');
+  assert(main.includes('setTransport'), 'i tasti del trasporto non sono collegati all HUD');
+  assert(main.includes('scene.paused'), 'l iPod non sa quando e in pausa');
   const config = await readFile('js/station/config.js', 'utf8');
   assert(!config.includes('OPENING_TRACK'), 'config.js ha ancora il brano di apertura');
   assert(!config.includes('FOCUS_DOT'), 'config.js ha ancora il cono dei terminali');
