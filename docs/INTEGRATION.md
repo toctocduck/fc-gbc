@@ -254,6 +254,42 @@ of overhang and 11 cm of height, which from a shallow angle is a fence, the wate
 two lane ropes and a steel ladder. The coping is 0.22 by 0.07, the water sits 2 cm from the edge, and the ropes and
 the ladder are gone, so the basin reads as one piece of water from one room to the next.
 
+## The nave
+
+The cathedral was the worst room in the station and it took two separate bugs to make it one. The theme kit was
+`['column', 'column', 'pew', 'pew', 'stainedGlass', 'altar', 'candle']`, and floor furniture is drawn from a
+3.1-metre lattice with `yaw = 0`: two pillars in the middle of the floor and benches facing north in every direction
+of the compass. The window never appeared at all. `stainedGlass` was 4.2 metres tall at `y = 3.4`, the ceiling of
+those rooms is 7.2, and the placement loop drops a wall prop when `y + height > room.height - 0.1`. It dropped it
+without a word, in every cathedral, for as long as the theme existed.
+
+`NAVES` in `world.js` replaced the kit. `naveFor(room)` tries the long axis first and the short one second, because a
+nave laid across a 22 by 9.6 metre room is a transept with no church attached; it puts the apse at the end with fewer
+doors, since an altar in front of the entrance is a mistake you see from the doorway; and it lays out bays every
+`NAVE_BAY` (3.2 m) from `NAVE_CHANCEL` (4.8 m) to `length - 2.8`, with piers at `±NAVE_HALF` (2.6 m), the nave clear
+width between pier faces of 4.1 m, pews `NAVE_PEW` (3.4 m) wide facing the altar, the altar at 2.0 m and two candles
+beside it. Pews are spread over the run that is left rather than dropped at a fixed pitch: at 1.9 m a twelve-metre
+nave got two rows, and a church with two rows of benches is a waiting room.
+
+The one rule that keeps drawing and collision together is `navePoint(nave, d, v)`: a distance from the apse and an
+offset from the axis become a point. `buildProps` uses it for the furniture, `scene.js` uses it for the arcades,
+so an arch cannot stand where there is no pier. Everything else in `scene.js` is built on top of that: a slat arch
+per bay per side (`naveArch`, six slats, because a box cannot have a semicircle cut out of it, so the opening narrows
+with height and the rest stays solid), the band above the apex up to the ceiling (without it the wall above the
+arcade is open to the roof), a transverse arch across the choir at the first pair of piers, the stone facing behind
+the altar with a plinth and a step, and a rose window of twelve petals with a torus ring, turned to face the nave
+according to `nave.dir`.
+
+Two things are gone. The continuous cornice at the impost line, which ran across the openings and closed each arch
+with a beam. And `stainedGlass` at its old size: it is 3.4 metres tall at `y = 2.6` now, which is why the windows
+exist, four per nave, on the long walls of the aisles.
+
+The checks are in two places. `smoke.mjs` works on the plan: piers in pairs at 2.6 from the axis, regular bays, pews
+pointing at the altar, the altar inside the choir and 3.4 metres from any door, the side aisle at least 0.9 m wide,
+every window under the ceiling. `test:scene` works on the meshes: openings per room equal to `(bays - 1) * 2 + 1`,
+every slat starting at the impost line, one band reaching the ceiling, one rose per nave inside the wall, and no
+piece of the nave outside the room rectangle.
+
 ## The iPod and the playlist
 
 `js/station/playlist.js` does not touch the DOM: it is a deck shuffled with the injected `Math.random`, a cursor,
