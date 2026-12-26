@@ -529,10 +529,18 @@ function buildExit(exit) {
 
 const EXIT_INFO = LAYOUT.exits.map((exit) => buildExit(exit));
 
-// Le porte che riportano all'inizio: una per braccio.
+// Una sola porta non riporta all'inizio: e' quella che dara' sulla spiaggia.
+// Il braccio di mezzo, perche' e' quello che si prende per primo quando non si
+// sa dove andare, ed e' giusto che il premio stia li'.
+const BEACH_ARM = Math.min(1, LAYOUT.arms.length - 1);
+
+// Le porte di fondo: la targa lontana dice EXIT? su tutte e tre, perche' nessuna
+// promette niente. Da vicino due si smentiscono (NO EXIT), una sola diventa una
+// promessa vera (EXIT) e si apre sul mare. Le prime due riportano comunque al
+// negozio: mentono, ma non bloccano.
 export const EXITS = EXIT_INFO.map((info, index) => ({
   id: `uscita${index}`,
-  label: 'EXIT',
+  label: index === BEACH_ARM ? 'EXIT' : 'EXIT?',
   arm: info.arm,
   room: ROOMS[info.room].id,
   side: info.side,
@@ -542,7 +550,13 @@ export const EXITS = EXIT_INFO.map((info, index) => ({
   n: info.n,
   standX: info.stand.x,
   standZ: info.stand.z,
+  target: index === BEACH_ARM ? 'beach' : 'shop',
+  plate: { far: 'EXIT?', near: index === BEACH_ARM ? 'EXIT' : 'NO EXIT' },
 }));
+
+// Quante volte si e' passati da una porta che diceva di no: la scena lo scrive
+// sotto la targa, il gioco non lo spiega.
+export const BEACH_EXIT_ID = EXITS[BEACH_ARM].id;
 
 // La prima uscita resta raggiungibile con il nome storico: i test che ne
 // provano una sola usano questa.
@@ -1158,7 +1172,11 @@ function exitProps() {
         height: 0.55,
         y: Math.min(room.height - 0.4, 2.9),
         color: 0x53e8ff,
-        text: 'EXIT',
+        text: exit.plate.far,
+        // La targa cambia quando ci si avvicina: la scena ridisegna la texture.
+        // Un cartello che dice sempre la stessa cosa non puo' smentirsi.
+        plate: exit.plate,
+        exit: exit.id,
       },
     ];
   });

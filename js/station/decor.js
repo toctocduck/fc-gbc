@@ -88,6 +88,10 @@ function buildProp(prop) {
     );
     mesh.position.z = 0.02;
     mesh.userData.phase = signMeshes.length * 2.1;
+    // Le targhe delle porte sanno smentirsi: `plate` porta il testo da lontano e
+    // quello da vicino, e la scena ridisegna la texture quando ci si avvicina.
+    mesh.userData.plate = prop.plate || null;
+    mesh.userData.exit = prop.exit || null;
     signMeshes.push(mesh);
     group.add(mesh);
   } else if (prop.kind === 'window') {
