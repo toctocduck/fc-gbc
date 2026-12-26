@@ -1244,6 +1244,10 @@ export function createScene(canvas, options = {}) {
     saved(value) {
       ipod.setSaved(value);
     },
+    // Pausa o ripresa: la placca lo scrive in alto, al posto del tempo che scorre.
+    paused(value) {
+      ipod.setPaused(value);
+    },
     // Per il banco di prova: se la sagoma sta venendo su o se ne sta andando.
     presence: () => ({ visible: figure.visible, alpha: figureAlpha }),
     // Per il banco di prova: la nebbia del momento. Un test puo' cosi' vedere

@@ -182,6 +182,7 @@ export function createIpod(THREE, options = {}) {
     track: null,
     elapsed: 0,
     saved: false,
+    paused: false,
     shuffle: true,
     lastDraw: -1,
     lastSignature: '',
@@ -235,6 +236,12 @@ export function createIpod(THREE, options = {}) {
     ctx.textAlign = 'right';
     ctx.fillStyle = COLORS.dim;
     ctx.fillText(clock(state.elapsed), SCREEN_W - 10, 18);
+    if (state.paused) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = COLORS.saved;
+      ctx.font = 'bold 11px "Courier New", monospace';
+      ctx.fillText('PAUSA', SCREEN_W / 2, 18);
+    }
 
     if (!track) {
       ctx.textAlign = 'left';
@@ -285,7 +292,7 @@ export function createIpod(THREE, options = {}) {
     ctx.fillStyle = '#1b2130';
     ctx.fillRect(10, track_, SCREEN_W - 20, 4);
     const ratio = track.duration ? Math.max(0, Math.min(1, state.elapsed / track.duration)) : 0;
-    ctx.fillStyle = COLORS.accent;
+    ctx.fillStyle = state.paused ? COLORS.dim : COLORS.accent;
     ctx.fillRect(10, track_, (SCREEN_W - 20) * ratio, 4);
     ctx.fillStyle = COLORS.dim;
     ctx.font = '10px "Courier New", monospace';
@@ -318,6 +325,14 @@ export function createIpod(THREE, options = {}) {
       state.lastSignature = '';
       draw();
     },
+    // In pausa lo schermo lo dice, e la barra del tempo smette di essere gialla:
+    // altrimenti un brano fermo e uno che suona si vedono uguali.
+    setPaused(value) {
+      if (state.paused === Boolean(value)) return;
+      state.paused = Boolean(value);
+      state.lastSignature = '';
+      draw();
+    },
     setShuffle(value) {
       state.shuffle = Boolean(value);
       state.lastSignature = '';
@@ -330,7 +345,7 @@ export function createIpod(THREE, options = {}) {
       const bob = Math.sin(state.sway * 1.7) * (moving ? 0.006 : 0.0022);
       group.position.y = -0.175 + bob;
       group.rotation.z = 0.10 + Math.sin(state.sway * 1.1) * (moving ? 0.03 : 0.012);
-      const signature = `${state.track ? state.track.id || state.track.title : ''}|${Math.round(state.elapsed)}|${state.saved}`;
+      const signature = `${state.track ? state.track.id || state.track.title : ''}|${Math.round(state.elapsed)}|${state.saved}|${state.paused}`;
       if (signature !== state.lastSignature || elapsed - state.lastDraw > 0.25) {
         state.lastSignature = signature;
         state.lastDraw = elapsed;

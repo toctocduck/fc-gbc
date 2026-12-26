@@ -74,6 +74,7 @@ export const KEYS = {
   back: ['ArrowDown', 's', 'S'],
   left: ['ArrowLeft', 'a', 'A'],
   right: ['ArrowRight', 'd', 'D'],
+  pause: [' ', 'Spacebar'],
   save: ['e', 'E'],
   next: ['n', 'N'],
   prev: ['p', 'P'],

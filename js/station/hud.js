@@ -19,7 +19,7 @@ function makeEl(doc) {
 const IDS = [
   'station-status', 'station-progress', 'station-prompt', 'station-now',
   'station-torch', 'station-torch-bar', 'station-torch-value', 'station-listen',
-  'station-keys',
+  'station-keys', 'station-transport',
   'panel', 'panel-kicker', 'panel-title', 'panel-meta', 'panel-body', 'panel-actions',
   'station-room', 'toast', 'station-fallback', 'station-fallback-body',
 ];
@@ -33,6 +33,9 @@ export function createHud(options = {}) {
   const onPrompt = options.onPrompt || (() => {});
   const onTorch = options.onTorch || (() => {});
   const onHelp = options.onHelp || (() => {});
+  const onPrev = options.onPrev || (() => {});
+  const onPause = options.onPause || (() => {});
+  const onNext = options.onNext || (() => {});
 
   const nodes = {};
   IDS.forEach((id) => {
@@ -40,6 +43,8 @@ export function createHud(options = {}) {
   });
 
   const state = { open: null, prompt: '' };
+  let transport = null;
+  let transportPaused = null;
 
   function show(node, visible) {
     if (node) node.hidden = !visible;
@@ -113,6 +118,37 @@ export function createHud(options = {}) {
     });
     strip.replaceChildren(...chips);
     return chips;
+  }
+
+  // I tre tasti del trasporto, sotto la barra dei comandi: brano prima, pausa,
+  // brano dopo. Sono pulsanti veri e non scorciatoie nascoste, perche' su un
+  // telefono la tastiera non c'e' e chi usa uno screen reader li trova con il
+  // loro nome e con il tasto che li fa da tastiera.
+  function setTransport(info = {}) {
+    const node = nodes['station-transport'];
+    if (!node) return null;
+    const paused = Boolean(info.paused);
+    // I pulsanti si costruiscono una volta sola: ricrearli a ogni brano
+    // porterebbe via il fuoco a chi ci e' arrivato con Tab.
+    if (!transport) {
+      transport = {
+        prev: button('PRIMA', 'transport-button', () => onPrev()),
+        toggle: button('PAUSA', 'transport-button', () => onPause()),
+        next: button('DOPO', 'transport-button', () => onNext()),
+      };
+      transport.prev.title = 'brano prima (P)';
+      transport.prev.setAttribute?.('aria-label', 'Brano prima (tasto P)');
+      transport.next.title = 'brano dopo (N)';
+      transport.next.setAttribute?.('aria-label', 'Brano dopo (tasto N)');
+      node.replaceChildren(transport.prev, transport.toggle, transport.next);
+    }
+    if (transportPaused === paused) return transport;
+    transportPaused = paused;
+    transport.toggle.textContent = paused ? 'PLAY' : 'PAUSA';
+    transport.toggle.title = paused ? 'riprendi (spazio)' : 'pausa (spazio)';
+    transport.toggle.setAttribute?.('aria-label', paused ? 'Riprendi il brano (spazio)' : 'Metti in pausa il brano (spazio)');
+    transport.toggle.setAttribute?.('aria-pressed', paused ? 'true' : 'false');
+    return transport;
   }
 
   // L'aiuto con H: la stessa tabella, con la riga che spiega. Il pannello e'
@@ -288,6 +324,7 @@ export function createHud(options = {}) {
   });
 
   setCommands();
+  setTransport({ paused: false });
 
   return {
     setStatus,
@@ -297,6 +334,7 @@ export function createHud(options = {}) {
     setTorch,
     setListen,
     setCommands,
+    setTransport,
     helpPanel,
     setNowPlaying,
     toast,

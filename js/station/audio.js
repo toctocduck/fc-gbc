@@ -120,6 +120,37 @@ export function createStationAudio(options = {}) {
     return true;
   }
 
+  // Pausa e ripresa sullo stesso elemento: fermare e ricreare perderebbe il
+  // punto in cui si era. Senza elemento (nessun brano, o muto) non c'e' niente
+  // da mettere in pausa, e si dice con null invece di fingere che sia andata.
+  function pause() {
+    if (!element || muted) return false;
+    if (!element.paused) element.pause?.();
+    return true;
+  }
+
+  function resume() {
+    if (!element || muted) return false;
+    const started = element.play?.();
+    if (started && typeof started.catch === 'function') {
+      // Un browser che rifiuta la ripresa non deve rompere il gioco.
+      started.catch(() => {});
+    }
+    return true;
+  }
+
+  // 'paused' o 'playing', null se non c'e' musica: e' quello che il gioco
+  // scrive sullo schermo e sul tasto.
+  function togglePause() {
+    if (!element || muted) return null;
+    if (element.paused) {
+      resume();
+      return 'playing';
+    }
+    pause();
+    return 'paused';
+  }
+
   function setMuted(value) {
     muted = Boolean(value);
     if (master) master.gain.value = muted ? 0 : 0.85;
@@ -205,6 +236,9 @@ export function createStationAudio(options = {}) {
     blip,
     play,
     stop,
+    pause,
+    resume,
+    togglePause,
     setMuted,
     setDuck,
     listen,

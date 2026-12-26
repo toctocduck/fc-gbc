@@ -245,6 +245,46 @@ body[data-started="1"] .keys { display: flex; }
 
 .keys .key-label { color: var(--dim); letter-spacing: 0.08em; }
 
+/* Il trasporto dell'iPod: prima, pausa, dopo. Sta sotto la barra dei comandi,
+   quindi non ruba spazio al gioco, e c'e' solo dopo il primo gesto. Su un
+   telefono e' l'unico modo per cambiare brano e per fermarlo. */
+.transport {
+  display: none;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  gap: 0.35rem;
+  pointer-events: auto;
+}
+
+body[data-started="1"] .transport { display: flex; }
+
+.transport-button {
+  font-family: var(--mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--screen);
+  background: rgba(16, 10, 23, 0.55);
+  border: 1px solid rgba(83, 232, 255, 0.32);
+  padding: 0.12rem 0.5rem;
+  cursor: pointer;
+  transition: border-color 0.2s linear, opacity 0.2s linear;
+  opacity: 0.62;
+}
+
+.transport-button:hover,
+.transport-button:focus-visible {
+  opacity: 1;
+  border-color: var(--neon);
+  outline: none;
+}
+
+.transport-button[aria-pressed="true"] {
+  opacity: 1;
+  border-color: var(--neon);
+  color: var(--neon);
+}
+
 /* L'aiuto: la stessa tabella, con la riga che spiega. */
 .key-list {
   display: grid;

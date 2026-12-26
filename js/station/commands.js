@@ -45,7 +45,13 @@ export const COMMANDS = [
     commands: ['next', 'prev'],
     keys: 'N P',
     label: 'brano dopo e prima',
-    strip: true,
+    note: 'oppure PRIMA e DOPO sotto i comandi',
+  },
+  {
+    commands: ['pause'],
+    keys: 'SPAZIO',
+    label: 'pausa e riprendi',
+    note: 'il brano si ferma dove e, e riparte da li',
   },
   {
     commands: ['list'],
@@ -82,6 +88,7 @@ export const TOUCH_NOTES = [
   'meta dello schermo a sinistra per muoversi, pollice oltre il bordo per correre',
   'meta a destra per guardarsi attorno',
   'la batteria in alto si tocca: accende e spegne la torcia',
+  'PRIMA, PAUSA e DOPO sotto la barra dei comandi fanno quello che fanno N, spazio e P',
   'davanti alla porta in fondo il pulsante apre la scaletta',
 ];
 

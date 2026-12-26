@@ -81,6 +81,9 @@ const hud = createHud({
   onPrompt: () => useExit(),
   onTorch: () => toggleTorch(),
   onHelp: () => openHelp(),
+  onPrev: () => prevTrack(),
+  onNext: () => nextTrack(),
+  onPause: () => togglePause(),
 });
 
 function describe(error) {
@@ -130,6 +133,30 @@ function playTrack(track) {
   }
   hud.setNowPlaying(`IN ASCOLTO / ${track.artist} - ${track.title}`);
   if (scene) scene.saved(playlist.has(track));
+  setPaused(false);
+}
+
+// Pausa e ripresa. Non si ferma il gioco: si ferma il brano, dove e', e il
+// tasto sotto i comandi passa da PAUSA a PLAY. Lo schermo dell'iPod lo scrive
+// in alto, perche' un brano fermo e uno che suona non devono sembrare uguali.
+function setPaused(paused) {
+  hud.setTransport({ paused });
+  if (scene) scene.paused(paused);
+  const track = playlist.current();
+  if (track) hud.setNowPlaying(`${paused ? 'IN PAUSA' : 'IN ASCOLTO'} / ${track.artist} - ${track.title}`);
+}
+
+function togglePause() {
+  const result = audio.togglePause();
+  if (!result) {
+    hud.toast(audio.muted ? 'AUDIO MUTO / M PER RIACCENDERLO' : 'NESSUNA MUSICA');
+    return null;
+  }
+  const paused = result === 'paused';
+  setPaused(paused);
+  hud.toast(paused ? 'PAUSA' : 'RIPRENDE');
+  audio.blip(paused ? 470 : 900, 0.05);
+  return result;
 }
 
 function nextTrack(auto = false) {
@@ -199,7 +226,7 @@ function startListening() {
   started = true;
   armAudio();
   nextTrack(true);
-  hud.toast('E SALVA IL BRANO / N IL PROSSIMO');
+  hud.toast('E SALVA IL BRANO / SPAZIO PAUSA / N IL PROSSIMO');
 }
 
 function requestLock() {
@@ -407,6 +434,14 @@ window.addEventListener('keydown', (event) => {
     toggleTorch();
     return;
   }
+  if (KEYS.pause.includes(key)) {
+    // Lo spazio fa scorrere la pagina, e se il fuoco e' su un pulsante lo
+    // attiverebbe: qui il tasto e' della musica, non del documento.
+    event.preventDefault();
+    if (!started) startListening();
+    else togglePause();
+    return;
+  }
   if (KEYS.save.includes(key)) {
     event.preventDefault();
     if (!started) startListening();
@@ -442,6 +477,7 @@ window.addEventListener('keydown', (event) => {
   if (KEYS.mute.includes(key)) {
     const muted = audio.toggleMuted();
     hud.toast(muted ? 'AUDIO MUTO' : 'AUDIO ATTIVO');
+    setPaused(false);
     if (!muted && started) playTrack(playlist.current());
   }
   armAudio();
