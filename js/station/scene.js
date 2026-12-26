@@ -3,15 +3,17 @@
 // scatole.
 //
 // La scena non conosce la pianta: la legge da world.js. Qui si traducono stanze,
-// arredi, terminali e luci in mesh. Il negozio e' la prima stanza, le altre sono
-// gli ambienti liminali che si aprono dietro, ognuno con il suo pavimento, il suo
-// soffitto, il suo colore e i suoi arredi.
+// arredi e luci in mesh. Il negozio e' la prima stanza, le altre sono gli
+// ambienti liminali che si aprono dietro, ognuno con il suo pavimento, il suo
+// soffitto, il suo colore e i suoi arredi. L'unica cosa che non appartiene a
+// nessuna stanza e' l'iPod: sta in mano, attaccato alla camera.
 import { RES, CELL, DOOR_WIDTH, GRID, WALL_H, FOG_DENSITY, COLORS, SHOP } from './config.js';
 import {
-  WALL_CELLS, LOW_WALLS, TERMINALS, LIGHTS, ROOMS, PROPS, SKIRTS, DOORS, DOOR_CHEEKS,
+  WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, SKIRTS, DOORS, DOOR_CHEEKS,
   isOpenCell, roomAt, wallHeightAt,
 } from './world.js';
 import { eyePosition } from './sim.js';
+import { createIpod } from './ipod.js';
 
 // three.js non si importa piu' come modulo nudo: lo passa main.js, che puo'
 // provare piu' di un CDN e dire all'utente quale dei due ha fallito. Cosi' un
@@ -277,76 +279,6 @@ export function streetTexture() {
   });
 }
 
-// Il monitor del terminale: poche righe leggibili, il resto lo dice il pannello DOM.
-export function screenTexture(title, sub, accent = COLORS.screen) {
-  return makeTexture(192, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#07101a';
-    ctx.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 2) {
-      ctx.fillStyle = 'rgba(83,232,255,0.07)';
-      ctx.fillRect(0, y, w, 1);
-    }
-    ctx.fillStyle = hex(accent);
-    ctx.font = 'bold 15px monospace';
-    wrapText(ctx, title, w - 24).forEach((line, index) => {
-      ctx.fillText(line, 12, 26 + index * 18);
-    });
-    ctx.fillStyle = 'rgba(159,240,255,0.7)';
-    ctx.font = '11px monospace';
-    ctx.fillText(String(sub || '').toUpperCase(), 12, h - 26);
-    ctx.fillStyle = hex(accent);
-    ctx.fillRect(12, h - 16, 8, 2);
-    ctx.fillRect(24, h - 16, 4, 2);
-  });
-}
-
-// Copertina esposta: e' una copertina in negozio, letta di sfuggita sulle mensole.
-export function sleeveTexture(release, accent = COLORS.neon, label = 'DN') {
-  return makeTexture(160, 160, (ctx, w, h) => {
-    ctx.fillStyle = hex(accent);
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#0a0812';
-    ctx.fillRect(8, 8, w - 16, h - 16);
-
-    ctx.fillStyle = hex(accent);
-    ctx.fillRect(8, 8, w - 16, 6);
-
-    ctx.font = 'bold 9px monospace';
-    ctx.fillText(`${label} / 33 GIRI`, 16, 26);
-
-    ctx.fillStyle = '#f6f0ff';
-    ctx.font = 'bold 16px monospace';
-    wrapText(ctx, release?.title || 'VUOTO', w - 32).forEach((line, index) => {
-      ctx.fillText(line, 16, 50 + index * 19);
-    });
-
-    ctx.fillStyle = 'rgba(246,240,255,0.55)';
-    ctx.font = '10px monospace';
-    const meta = release && release.tracks && release.tracks.length
-      ? `${release.year || '----'} / ${release.tracks.length} BRANI`
-      : 'BANCO / SERVIZIO';
-    ctx.fillText(meta, 16, h - 28);
-
-    // Un disco che esce dalla copertina, in alto a destra.
-    ctx.beginPath();
-    ctx.arc(w - 34, 40, 22, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(10,8,18,0.9)';
-    ctx.fill();
-    ctx.strokeStyle = hex(accent);
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(w - 34, 40, 5, 0, Math.PI * 2);
-    ctx.fillStyle = hex(accent);
-    ctx.fill();
-
-    for (let i = 0; i < 26; i += 1) {
-      ctx.fillStyle = i % 4 === 0 ? hex(accent) : 'rgba(246,240,255,0.3)';
-      ctx.fillRect(16 + i * 4, h - 18, i % 2 ? 2 : 1, 6);
-    }
-  });
-}
-
 // Insegna al neon: testo con alone, sfondo trasparente, mescolato in addizione.
 export function neonTexture(text, color = COLORS.neon) {
   return makeTexture(256, 64, (ctx, w, h) => {
@@ -373,32 +305,11 @@ export function neonTexture(text, color = COLORS.neon) {
   });
 }
 
-export function rugTexture() {
-  return makeTexture(128, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#150f20';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(255,79,163,0.55)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(6, 6, w - 12, h - 12);
-    ctx.strokeStyle = 'rgba(83,232,255,0.35)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(14, 14, w - 28, h - 28);
-    ctx.fillStyle = 'rgba(246,240,255,0.5)';
-    ctx.font = 'bold 11px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(SHOP.name, w / 2, h / 2 - 2);
-    ctx.font = '8px monospace';
-    ctx.fillStyle = 'rgba(246,240,255,0.3)';
-    ctx.fillText(SHOP.tagline.toUpperCase(), w / 2, h / 2 + 12);
-    noise(ctx, w, h, 120, 0.5);
-  });
-}
 
 export function createScene(canvas, options = {}) {
-  const { bySlot = [], three = null } = options;
+  const { three = null } = options;
   if (three) installThree(three);
   ensureThree();
-  const content = { bySlot };
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'low-power' });
   renderer.setPixelRatio(1);
   renderer.setSize(RES.w, RES.h, false);
@@ -413,6 +324,9 @@ export function createScene(canvas, options = {}) {
   const SKY_RADIUS = 150;
   const camera = new THREE.PerspectiveCamera(70, RES.w / RES.h, 0.06, 200);
   camera.rotation.order = 'YXZ';
+  // La camera sta dentro la scena perche' l'iPod e' un suo figlio: cosi' resta in
+  // mano qualunque cosa si guardi, senza conti per frame.
+  scene.add(camera);
 
   // La luce d'ambiente e' quella di una stanza chiusa: fuori e' la luna, e la
   // scena la alza quando si e' all'aperto (vedi `sky` piu' sotto).
@@ -484,8 +398,6 @@ export function createScene(canvas, options = {}) {
     skyline.add(block);
   }
   scene.add(skyline);
-
-  const slotColors = [COLORS.neon, COLORS.neonAlt, COLORS.lamp, 0x9a6bff];
 
   // La nebbia di ogni stanza, calcolata una volta: i locali chiusi tengono la
   // densita' di sempre, gli esterni hanno quella del loro tema, piu' rada e
@@ -1112,142 +1024,6 @@ export function createScene(canvas, options = {}) {
   if (spineMesh.instanceColor) spineMesh.instanceColor.needsUpdate = true;
   scene.add(spineMesh);
 
-  // ------------------------------------------------------------ terminali d'ascolto
-  const turntables = [];
-  const consoles = TERMINALS.map((terminal) => {
-    const release = terminal.kind === 'release' ? content.bySlot[terminal.slot] : null;
-    const accent = terminal.kind === 'release'
-      ? slotColors[terminal.slot % slotColors.length]
-      : (terminal.kind === 'sealed' ? COLORS.neon : COLORS.lamp);
-    const title = terminal.kind === 'release' ? (release?.title || 'VUOTO') : terminal.label;
-    const sub = terminal.kind === 'release'
-      ? (release ? `${release.tracks.length} brani` : 'nessuna release')
-      : (terminal.kind === 'radio'
-        ? 'premi per ascoltare'
-        : (terminal.kind === 'sealed' ? 'porta chiusa' : 'autori e licenze'));
-
-    const group = new THREE.Group();
-    group.position.set(terminal.x + terminal.n.x * 0.16, 0, terminal.z + terminal.n.z * 0.16);
-    group.rotation.y = Math.atan2(terminal.n.x, terminal.n.z);
-
-    const pedestal = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 0.92, 0.32),
-      new THREE.MeshLambertMaterial({ color: COLORS.metal }),
-    );
-    pedestal.position.y = 0.46;
-    group.add(pedestal);
-
-    const trim = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.1, 0.03),
-      new THREE.MeshBasicMaterial({ color: accent }),
-    );
-    trim.position.set(0, 0.9, 0.162);
-    group.add(trim);
-
-    const screen = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.78, 0.52),
-      new THREE.MeshBasicMaterial({ map: screenTexture(title, sub, accent) }),
-    );
-    screen.position.set(0, 1.16, 0.04);
-    screen.rotation.x = -0.12;
-    group.add(screen);
-
-    const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(0.88, 0.62, 0.1),
-      new THREE.MeshLambertMaterial({ color: 0x1b1526 }),
-    );
-    frame.position.set(0, 1.16, -0.02);
-    frame.rotation.x = -0.12;
-    group.add(frame);
-
-    if (terminal.kind === 'radio') {
-      // Piatto del giradischi sul banco: gira, e si vede che gira.
-      const platter = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.17, 0.17, 0.03, 12),
-        new THREE.MeshLambertMaterial({ color: 0x0d0a14 }),
-      );
-      platter.position.set(0.3, 0.94, 0.12);
-      group.add(platter);
-      const label = new THREE.Mesh(
-        new THREE.CircleGeometry(0.055, 10),
-        new THREE.MeshBasicMaterial({ color: COLORS.neon }),
-      );
-      label.rotation.x = -Math.PI / 2;
-      label.position.set(0.3, 0.957, 0.12);
-      group.add(label);
-      turntables.push(platter);
-    }
-
-    scene.add(group);
-
-    // L'espositore: la copertina non e' piu' un foglio appoggiato al muro a
-    // 2 m da terra. E' una teca con cornice di 9 cm, neon sui quattro lati,
-    // copertina incassata, targhetta sotto e mensola con un disco appoggiato.
-    // Si vede da lontano che li' c'e' qualcosa, e da vicino che c'e' un disco.
-    const display = new THREE.Group();
-    display.position.set(terminal.x + terminal.n.x * 0.05, 1.96, terminal.z + terminal.n.z * 0.05);
-    display.rotation.y = Math.atan2(terminal.n.x, terminal.n.z);
-
-    const caseBox = new THREE.Mesh(
-      new THREE.BoxGeometry(1.46, 1.46, 0.1),
-      new THREE.MeshLambertMaterial({ color: 0x120d19 }),
-    );
-    display.add(caseBox);
-
-    const cover = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.24, 1.24),
-      new THREE.MeshLambertMaterial({
-        map: sleeveTexture(release || { title: terminal.label, year: null, tracks: [] }, accent, terminal.kind === 'release' ? 'DN' : 'SHOP'),
-        emissive: 0x120c1c,
-      }),
-    );
-    cover.position.z = 0.055;
-    display.add(cover);
-
-    const glowMaterial = new THREE.MeshBasicMaterial({ color: accent });
-    [
-      { w: 1.5, h: 0.025, y: 0.73 },
-      { w: 1.5, h: 0.025, y: -0.73 },
-      { w: 0.025, h: 1.5, x: 0.73 },
-      { w: 0.025, h: 1.5, x: -0.73 },
-    ].forEach((bar) => {
-      const glow = new THREE.Mesh(new THREE.BoxGeometry(bar.w || 0.025, bar.h || 0.025, 0.03), glowMaterial);
-      glow.position.set(bar.x || 0, bar.y || 0, 0.06);
-      display.add(glow);
-    });
-
-    // Mensola sotto la teca: il disco che sta per suonare, appoggiato.
-    const shelf = new THREE.Mesh(
-      new THREE.BoxGeometry(1.46, 0.05, 0.26),
-      new THREE.MeshLambertMaterial({ color: COLORS.metal }),
-    );
-    shelf.position.set(0, -0.79, 0.13);
-    display.add(shelf);
-    const standing = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.32, 0.012),
-      new THREE.MeshLambertMaterial({ color: 0x0d0a14 }),
-    );
-    standing.position.set(0.38, -0.6, 0.16);
-    standing.rotation.x = -0.12;
-    display.add(standing);
-
-    const plate = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.1, 0.14),
-      new THREE.MeshBasicMaterial({
-        map: neonTexture(terminal.label, accent),
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    plate.position.set(0, -0.62, 0.13);
-    display.add(plate);
-
-    scene.add(display);
-
-    return { terminal, group, screen };
-  });
-
   // ------------------------------------------------------------------- luci
   const lights = LIGHTS.map((item, index) => {
     const light = new THREE.PointLight(item.color, item.intensity, item.distance, 1.8);
@@ -1284,6 +1060,13 @@ export function createScene(canvas, options = {}) {
     scene.add(bulb);
     return light;
   });
+
+  // ------------------------------------------------------------------- l'iPod
+  // Il lettore che si tiene in mano: sta davanti alla camera, in basso a destra,
+  // con il cavo delle cuffie che esce dall'inquadratura. Non e' un menu: e'
+  // quello che si sta ascoltando, sempre visibile.
+  const ipod = createIpod(THREE, { document: globalThis.document });
+  camera.add(ipod.group);
 
   // Polvere sospesa: nelle luci si vede, altrove no.
   const dustCount = 220;
@@ -1335,10 +1118,6 @@ export function createScene(canvas, options = {}) {
         map.offset.y = ((elapsed * (0.22 + index * 0.01)) % 1);
       });
 
-      turntables.forEach((platter) => {
-        platter.rotation.y = elapsed * 1.7;
-      });
-
       dust.rotation.y = elapsed * 0.015;
       dust.position.y = Math.sin(elapsed * 0.27) * 0.12;
 
@@ -1358,7 +1137,20 @@ export function createScene(canvas, options = {}) {
       const outdoors = !!(here && here.outdoor);
       ambient.intensity += ((outdoors ? 0.95 : 0.55) - ambient.intensity) * blend;
 
+      ipod.tick(elapsed, (viewer.speed || 0) > 0.45);
+
       renderer.render(scene, camera);
+    },
+    // Quello che l'iPod deve mostrare: lo schermo lo disegna lui, la scena fa
+    // solo da tramite per non far sapere a main.js come e' fatta la mesh.
+    nowPlaying(track) {
+      ipod.setTrack(track);
+    },
+    elapsed(seconds) {
+      ipod.setElapsed(seconds);
+    },
+    saved(value) {
+      ipod.setSaved(value);
     },
     // Per il banco di prova: la nebbia del momento. Un test puo' cosi' vedere
     // che entrando in un cortile la nebbia si e' davvero aperta.
@@ -1388,7 +1180,7 @@ export function createScene(canvas, options = {}) {
       spines: spines.length,
       ceilings,
       stars: starCount,
-      consoles: consoles.length,
+      ipod: true,
       lights: lights.length,
     }),
   };

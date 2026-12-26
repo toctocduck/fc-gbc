@@ -1,13 +1,19 @@
-// Avvio del negozio. Il gioco non e' un contenuto dentro una pagina: la
-// pagina e' il gioco, e tutto il testo leggibile passa dal DOM (hud.js).
-import { KEYS, RUN, TURN, OPENING_TRACK } from './config.js';
-import { SPAWN, TERMINALS, WINGS, validateStation, roomAt } from './world.js';
-import { createViewer, stepViewer, focusTerminal } from './sim.js';
+// Avvio del negozio. Il gioco non e' un contenuto dentro una pagina: la pagina
+// e' il gioco, e tutto il testo leggibile passa dal DOM (hud.js).
+//
+// Il suono e' la parte nuova: un iPod in mano, il catalogo intero in shuffle, e
+// un tasto per salvare il brano che piace. Alla fine della camminata, davanti
+// alla porta in fondo, si scarica la scaletta come .m3u. Il file si costruisce
+// qui nel browser: nessun server, nessun account.
+import { KEYS, RUN, TURN } from './config.js';
+import { SPAWN, validateStation, roomAt } from './world.js';
+import { createViewer, stepViewer, focusExit } from './sim.js';
 import { createHud } from './hud.js';
 import { createStationAudio } from './audio.js';
-import { loadCatalog, releaseForDoor, totalTracks } from '../catalog.js';
+import { createPlaylist, toM3U, m3uFileName } from './playlist.js';
+import { loadCatalog, totalTracks } from '../catalog.js';
 
-const SEEN_KEY = 'fc-station-seen';
+const SAVED_KEY = 'fc-station-saved';
 
 // Da dove arriva three.js. Due CDN perche' il primo puo' essere bloccato da una
 // estensione, da un firewall o da un disservizio, e il negozio non deve cadere
@@ -19,9 +25,9 @@ const THREE_SOURCES = [
 
 const canvas = document.getElementById('screen');
 
-function loadSeen() {
+function readSaved() {
   try {
-    const raw = globalThis.localStorage?.getItem(SEEN_KEY);
+    const raw = globalThis.localStorage?.getItem(SAVED_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : [];
   } catch (error) {
@@ -29,42 +35,40 @@ function loadSeen() {
   }
 }
 
-function saveSeen(seen) {
+function writeSaved(ids) {
   try {
-    globalThis.localStorage?.setItem(SEEN_KEY, JSON.stringify([...seen]));
+    globalThis.localStorage?.setItem(SAVED_KEY, JSON.stringify(ids));
   } catch (error) {
-    // modalita' privata: la memoria della visita non e' necessaria
+    // modalita' privata: la scaletta vale per questa visita e basta
   }
 }
 
-const hud = createHud({
-  onClose: () => {
-    // Il prompt dipende da cosa si sta guardando: dopo un pannello va ricalcolato.
-    lastFocusId = null;
-    requestLock();
-  },
-  onPlay: (url, label) => {
-    const started = audio.play(url);
-    // Se parte un brano scelto a mano, il brano di apertura non deve piu' tornare.
-    if (started) opening.state = 'playing';
-    hud.setNowPlaying(started ? `IN ONDA / ${label}` : 'AUDIO NON DISPONIBILE');
-  },
-  onInteract: () => interact(),
-});
-
 const audio = createStationAudio();
-const opening = { state: 'idle', lastTry: 0 };
 const viewer = createViewer(SPAWN);
 const keys = new Set();
-const seen = new Set(loadSeen());
 let catalog = { site: '', releases: [] };
+let playlist = null;
 let scene = null;
-let lastFocusId = null;
+let started = false;
 let lastRoomLabel = null;
+let lastExitPrompt = '';
 let last = 0;
 let touchMove = null;
 let touchLook = null;
 let look = { x: 0, y: 0 };
+
+const hud = createHud({
+  onClose: () => {
+    requestLock();
+  },
+  onDownload: (tracks) => downloadPlaylist(tracks),
+  onRemove: (id) => {
+    playlist.remove(id);
+    persistSaved();
+    hud.toast('TOLTO DALLA SCALETTA');
+  },
+  onPrompt: () => useExit(),
+});
 
 function describe(error) {
   if (!error) return 'motivo sconosciuto';
@@ -82,47 +86,107 @@ function hasWebgl() {
 }
 
 async function loadThree() {
-  let last = null;
+  let lastError = null;
   for (const url of THREE_SOURCES) {
     try {
       const module = await import(url);
       return module;
     } catch (error) {
-      last = error;
+      lastError = error;
     }
   }
-  throw last || new Error('nessuna copia di three.js raggiungibile');
+  throw lastError || new Error('nessuna copia di three.js raggiungibile');
 }
 
-// Il brano di apertura. I browser bloccano l'audio prima di un gesto: si prova
-// subito, e se il tentativo non parte si riprova al primo clic o tasto.
-function startOpeningTrack() {
-  if (audio.muted) return;
-  if (opening.state === 'playing') return;
-  const now = Date.now();
-  if (now - opening.lastTry < 1200) return;
-  opening.lastTry = now;
-  const accepted = audio.play(OPENING_TRACK.url, { loop: OPENING_TRACK.loop, volume: OPENING_TRACK.volume });
-  if (!accepted) return;
-  setTimeout(() => {
-    if (audio.muted) {
-      audio.stop();
-      opening.state = 'idle';
-      return;
-    }
-    if (!audio.paused) {
-      opening.state = 'playing';
-      hud.setNowPlaying(`IN ONDA / ${OPENING_TRACK.label}`);
-    }
-  }, 500);
+// ------------------------------------------------------------------- scaletta
+function persistSaved() {
+  writeSaved(playlist.favourites().map((track) => track.id));
+  hud.setSaved(playlist.favourites().length, playlist.size);
 }
 
-// Un solo posto per sbloccare l'audio su gesto: prima la traccia, il ronzio solo
-// se in quel momento non suona niente.
+function playTrack(track) {
+  if (!track) return;
+  if (scene) scene.nowPlaying(track);
+  const accepted = audio.play(track.stream, {
+    volume: 0.85,
+    onEnded: () => nextTrack(true),
+  });
+  if (!accepted) {
+    hud.setNowPlaying('AUDIO NON DISPONIBILE');
+    return;
+  }
+  hud.setNowPlaying(`IN ASCOLTO / ${track.artist} - ${track.title}`);
+  if (scene) scene.saved(playlist.has(track));
+}
+
+function nextTrack(auto = false) {
+  const track = playlist.next();
+  if (!track) return;
+  playTrack(track);
+  if (!auto) hud.toast('BRANO DOPO');
+  audio.blip(880, 0.05);
+}
+
+function prevTrack() {
+  const track = playlist.prev();
+  if (!track) return;
+  playTrack(track);
+  hud.toast('BRANO PRIMA');
+  audio.blip(520, 0.05);
+}
+
+function toggleSaved() {
+  const track = playlist.current();
+  if (!track) {
+    hud.toast('NESSUNA MUSICA');
+    return;
+  }
+  const saved = playlist.toggle(track);
+  if (scene) scene.saved(saved);
+  persistSaved();
+  hud.toast(saved ? `SALVATO / ${track.title.toUpperCase()}` : `TOLTO / ${track.title.toUpperCase()}`);
+  audio.blip(saved ? 980 : 440, 0.06);
+}
+
+function downloadPlaylist(tracks) {
+  const text = toM3U(tracks);
+  try {
+    const blob = new Blob([text], { type: 'audio/x-mpegurl' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = m3uFileName();
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    hud.toast(`SCALETTA PRONTA / ${tracks.length} BRANI`);
+  } catch (error) {
+    hud.toast('IL BROWSER NON SALVA IL FILE');
+  }
+}
+
+function openPlaylist() {
+  hud.playlistPanel({ tracks: playlist.favourites(), catalog });
+  try {
+    document.exitPointerLock?.();
+  } catch (error) {
+    // nessun lock attivo
+  }
+}
+
+// ------------------------------------------------------------------- ingresso
 function armAudio() {
   audio.unlock();
-  startOpeningTrack();
   if (audio.paused) audio.startAmbient();
+}
+
+function startListening() {
+  if (started) return;
+  started = true;
+  armAudio();
+  nextTrack(true);
+  hud.toast('E SALVA IL BRANO / N IL PROSSIMO');
 }
 
 function requestLock() {
@@ -154,35 +218,18 @@ function intent() {
   return { forward, strafe, speedMul };
 }
 
-function markSeen(id) {
-  if (seen.has(id)) return;
-  seen.add(id);
-  saveSeen(seen);
-  updateProgress();
-}
-
-function updateProgress() {
-  const total = TERMINALS.filter((terminal) => terminal.kind === 'release').length;
-  const read = TERMINALS.filter((terminal) => terminal.kind === 'release' && seen.has(terminal.id)).length;
-  hud.setProgress(read, total);
-}
-
-function interact() {
-  if (hud.isOpen()) return;
-  const focus = focusTerminal(viewer);
+// La porta in fondo: si usa solo da vicino e guardandola. Non si apre, si sceglie
+// cosa portarsi via.
+function useExit() {
+  if (hud.isOpen()) return false;
+  const focus = focusExit(viewer);
   if (!focus) {
-    hud.toast('NIENTE IN VETRINA QUI');
-    return;
+    hud.toast('NIENTE QUI / CAMMINA FINO IN FONDO');
+    return false;
   }
-  audio.blip(720);
-  markSeen(focus.id);
-  const release = focus.kind === 'release' ? releaseForDoor(catalog, focus.slot + 1) : null;
-  hud.openTerminal(focus, { catalog, release, wings: WINGS });
-  try {
-    document.exitPointerLock?.();
-  } catch (error) {
-    // nessun lock attivo
-  }
+  audio.blip(760);
+  openPlaylist();
+  return true;
 }
 
 function updateRoom() {
@@ -192,12 +239,6 @@ function updateRoom() {
   const previous = lastRoomLabel;
   lastRoomLabel = label;
   hud.setRoom(label);
-  // Arrivare in una sala d'ascolto e' il momento per cui si cammina: si dice
-  // quale release c'e' sul leggio, senza aprire niente.
-  if (room && room.role === 'ascolto' && previous !== null) {
-    const release = releaseForDoor(catalog, room.releaseSlot + 1);
-    hud.toast(release ? `SALA / ${release.title.toUpperCase()}` : 'SALA D ASCOLTO');
-  }
   // Uscire si sente: un cortile non e' una stanza piu' grande, e' l'unico posto
   // dove sopra la testa c'e' il cielo. Si dice una volta, senza spiegare.
   if (room && room.role === 'esterno' && previous !== null) {
@@ -205,20 +246,17 @@ function updateRoom() {
   }
 }
 
+// Due prompt soli: la porta in fondo, e nient'altro. L'iPod non si punta.
 function updatePrompt() {
-  if (hud.isOpen()) return;
-  const focus = focusTerminal(viewer);
-  if (!focus) {
-    if (lastFocusId !== null) {
-      lastFocusId = null;
-      hud.setPrompt('');
-    }
+  if (hud.isOpen()) {
+    lastExitPrompt = '';
     return;
   }
-  if (focus.id === lastFocusId) return;
-  lastFocusId = focus.id;
-  const hint = matchMedia('(hover: none)')?.matches ? 'TOCCA PER APRIRE' : 'E PER LEGGERE';
-  hud.setPrompt(`${focus.label} / ${hint}`);
+  const focus = focusExit(viewer);
+  const hint = focus ? 'USCITA / INVIO PER LA SCALETTA' : '';
+  if (hint === lastExitPrompt) return;
+  lastExitPrompt = hint;
+  hud.setPrompt(hint);
 }
 
 function frame(now) {
@@ -236,6 +274,7 @@ function frame(now) {
   // si passa al catalogo in elenco, che e' sempre leggibile.
   if (scene) {
     try {
+      scene.elapsed(audio.time);
       scene.render(viewer, dt * 1000);
     } catch (error) {
       scene = null;
@@ -256,16 +295,42 @@ window.addEventListener('keydown', (event) => {
     hud.close();
     return;
   }
-  if (KEYS.interact.includes(event.key)) {
+  if (KEYS.save.includes(event.key)) {
     event.preventDefault();
-    interact();
+    if (!started) startListening();
+    else toggleSaved();
+    return;
+  }
+  if (KEYS.next.includes(event.key)) {
+    event.preventDefault();
+    if (!started) startListening();
+    else nextTrack();
+    return;
+  }
+  if (KEYS.prev.includes(event.key)) {
+    event.preventDefault();
+    if (!started) startListening();
+    else prevTrack();
+    return;
+  }
+  if (KEYS.list.includes(event.key)) {
+    event.preventDefault();
+    if (hud.isOpen()) hud.close();
+    else openPlaylist();
+    return;
+  }
+  if (KEYS.export.includes(event.key)) {
+    if (!started) {
+      startListening();
+      return;
+    }
+    if (!hud.isOpen()) useExit();
     return;
   }
   if (KEYS.mute.includes(event.key)) {
     const muted = audio.toggleMuted();
     hud.toast(muted ? 'AUDIO MUTO' : 'AUDIO ATTIVO');
-    // Riaccendendo l'audio si riprova subito con il brano, senza aspettare.
-    if (!muted) opening.lastTry = 0;
+    if (!muted && started) playTrack(playlist.current());
   }
   armAudio();
 });
@@ -278,13 +343,13 @@ window.addEventListener('blur', () => keys.clear());
 
 canvas?.addEventListener('click', () => {
   if (document.body) document.body.dataset.started = '1';
-  armAudio();
+  startListening();
   requestLock();
 });
 
 // Bloccare il puntatore non deve nascondere il prompt: quello lo decide il focus.
 document.addEventListener('pointerlockchange', () => {
-  lastFocusId = null;
+  lastExitPrompt = '';
 });
 
 document.addEventListener('mousemove', (event) => {
@@ -299,7 +364,7 @@ canvas?.addEventListener('pointerdown', (event) => {
   const left = event.clientX < window.innerWidth / 2;
   if (left && !touchMove) touchMove = { id: event.pointerId, x: 0, y: 0, ox: event.clientX, oy: event.clientY };
   if (!left && !touchLook) touchLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
-  armAudio();
+  startListening();
 });
 
 window.addEventListener('pointermove', (event) => {
@@ -346,16 +411,18 @@ async function boot() {
     catalog = { site: '', releases: [] };
   }
 
+  playlist = createPlaylist(catalog);
+  const saved = readSaved();
+  saved.forEach((id) => {
+    const track = playlist.tracks.find((item) => item.id === id);
+    if (track) playlist.toggle(track);
+  });
+
   hud.setStatus(`${catalog.releases.length} release / ${totalTracks(catalog)} brani`);
-  updateProgress();
+  persistSaved();
 
-  startOpeningTrack();
-
-  // Una release per sala d'ascolto: il percorso e' la discografia in ordine.
-  const bySlot = catalog.releases.map((release) => release);
-  if (catalog.releases.length !== WINGS) {
-    console.warn(`catalogo con ${catalog.releases.length} release, percorso con ${WINGS} ali: rifai la build del catalogo`);
-    hud.toast(`CATALOGO ${catalog.releases.length} / PERCORSO ${WINGS}`);
+  if (!catalog.releases.length) {
+    console.warn('catalogo vuoto: la camminata parte ma non c e niente da ascoltare');
   }
 
   if (!canvas) {
@@ -387,7 +454,7 @@ async function boot() {
   }
 
   try {
-    scene = module.createScene(canvas, { bySlot, three });
+    scene = module.createScene(canvas, { three });
   } catch (error) {
     console.error('scena non costruita', error);
     showFallback(`Il negozio non si e costruito (${describe(error)}). Il catalogo resta leggibile qui sotto.`);

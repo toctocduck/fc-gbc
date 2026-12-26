@@ -1,6 +1,7 @@
-// Audio del negozio: un ronzio continuo fatto con due oscillatori, un blip
-// quando si legge un terminale, e un solo elemento <audio> per gli stream veri.
-// Niente campioni: se il browser non ha WebAudio il modulo resta zitto.
+// Audio del negozio: un ronzio continuo fatto con due oscillatori, un blip per i
+// tocchi dell'iPod, e un solo elemento <audio> per gli stream veri. Un brano alla
+// volta: quando finisce si passa al successivo della scaletta, e la scelta la fa
+// main.js. Niente campioni: se il browser non ha WebAudio il modulo resta zitto.
 export function createStationAudio(options = {}) {
   const AudioCtor = options.AudioContext || globalThis.AudioContext || globalThis.webkitAudioContext;
   const AudioEl = options.Audio || globalThis.Audio;
@@ -85,8 +86,9 @@ export function createStationAudio(options = {}) {
     }
   }
 
-  // play(url, { loop, volume }): l'URL e' sempre quello del catalogo. Il loop
-  // serve al brano di apertura, che deve durare quanto la visita.
+  // play(url, { loop, volume, onEnded }): l'URL e' sempre quello del catalogo.
+  // `onEnded` e' come il gioco passa al brano dopo: il lettore non decide la
+  // scaletta, la decide playlist.js.
   function play(url, options = {}) {
     if (!url || !AudioEl || muted) return false;
     stop();
@@ -98,6 +100,13 @@ export function createStationAudio(options = {}) {
     media.addEventListener?.('error', () => {
       if (element === media) element = null;
     });
+    if (typeof options.onEnded === 'function') {
+      const handler = () => {
+        if (element === media) element = null;
+        options.onEnded();
+      };
+      media.addEventListener?.('ended', handler);
+    }
     const started = media.play?.();
     if (started && typeof started.catch === 'function') {
       // Il browser blocca l'audio prima di un gesto: la traccia non e' partita.
@@ -151,6 +160,12 @@ export function createStationAudio(options = {}) {
     },
     get paused() {
       return element ? Boolean(element.paused) : true;
+    },
+    get time() {
+      return element && Number.isFinite(element.currentTime) ? element.currentTime : 0;
+    },
+    get url() {
+      return element ? element.src : null;
     },
     dispose,
     unlock: () => context(),

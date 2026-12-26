@@ -1,5 +1,6 @@
-// Il catalogo e' l'unico ponte tra questo gioco e Faircamp.
-// Lo genera scripts/build-catalog.mjs leggendo i sorgenti del sito, non l'HTML.
+// Il catalogo e' l'unico ponte tra questo gioco e il sito.
+// Lo genera scripts/catalog-from-m3u.mjs leggendo la playlist M3U pubblicata da
+// Faircamp: titoli, durate, stream e copertine in un file solo.
 
 export const SCHEMA_VERSION = 1;
 export const CATALOG_URL = 'data/catalog.json';
@@ -42,6 +43,10 @@ export function parseCatalog(raw) {
       description: typeof release.description === 'string' ? release.description : '',
       tracks: tracks.map((track) => ({
         title: typeof track?.title === 'string' ? track.title.trim() : 'SENZA TITOLO',
+        // L'artista del brano non sempre coincide con quello della release: in
+        // playlist ci sono dischi a nome Jangwa, PCxTC, Dilating Times. Se manca
+        // vale l'artista della release, che a sua volta ha un valore di riserva.
+        artist: typeof track?.artist === 'string' ? track.artist.trim() : '',
         duration: Number.isFinite(track?.duration) ? track.duration : null,
         stream: typeof track?.stream === 'string' ? track.stream : null,
       })),
