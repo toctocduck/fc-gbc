@@ -12,6 +12,7 @@ import {
   WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, SKIRTS, DOORS, DOOR_CHEEKS,
   CANALS, CANAL_CELLS, ZONES, STATUE_SCALE, GRID_W, GRID_H, EXITS,
   isOpenCell, roomAt, roomRect, wallHeightAt, pointFree, skylineBlocks, fogDensityFor,
+  NAVES, NAVE_PIER, navePoint,
 } from './world.js';
 import { eyePosition } from './sim.js';
 import { OFFSET, STAGE, PROPS as BEACH_PROPS, GULLS, HORIZON } from './beach.js';
@@ -466,6 +467,194 @@ export function createScene(canvas, options = {}) {
     ceiling.position.set(room.center.x, room.height, room.center.z);
     scene.add(ceiling);
     ceilings += 1;
+  });
+
+
+  // ----------------------------------------------------------------- le navate
+  // La cattedrale era la stanza con due colonne sparse e il soffitto piatto: si
+  // vedeva una sala, non una chiesa. Adesso la navata si costruisce, sopra gli
+  // arredi che `world.js` ha gia' messo in fila: due arcate lungo i corridoi
+  // laterali, un arco traverso davanti al presbiterio, il rosone sul fondo, il
+  // rivestimento dell'altare e i gradini. Gli archi sono a listelli perche' con
+  // le scatole non si ritaglia un semicerchio dentro un muro, e a 320x240 sei
+  // listelli sono un arco.
+  const naveStone = new THREE.MeshLambertMaterial({ color: 0xa89f90 });
+  const naveDark = new THREE.MeshLambertMaterial({ color: 0x7d7568 });
+  let naves = 0;
+  let naveArches = 0;
+  let roseWindows = 0;
+  // La stanza a cui appartiene il pezzo che si sta disegnando: serve a marcare
+  // ogni trave, cosi' i test possono contare gli archi di una navata sola.
+  let naveRoom = null;
+
+  // Una trave di pietra: `along` e' l'asse su cui corre la lunghezza, `fix` la
+  // coordinata sull'altro asse.
+  const naveBar = (along, fix, centre, width, y0, y1, thickness, material, arch = false) => {
+    const height = Math.max(0.02, y1 - y0);
+    const size = along === 'x'
+      ? new THREE.BoxGeometry(width, height, thickness)
+      : new THREE.BoxGeometry(thickness, height, width);
+    const mesh = new THREE.Mesh(size, material);
+    mesh.position.set(
+      along === 'x' ? centre : fix,
+      (y0 + y1) / 2,
+      along === 'x' ? fix : centre,
+    );
+    mesh.userData.nave = { room: naveRoom, along, fix, centre, width, y0, y1, arch };
+    scene.add(mesh);
+    return mesh;
+  };
+
+  // Il muro fra l'arco e la linea di colmo, listello per listello: a ogni quota
+  // l'apertura si stringe come un semicerchio, e quello che resta ai due lati e'
+  // pieno. Se il colmo dell'arco non arriva al soffitto, sopra ci va una fascia
+  // piena larga quanto la corda.
+  const naveArch = (along, fix, mid, radius, spring, top, thickness, material, steps = 6, band = null) => {
+    const apex = Math.min(top, spring + radius);
+    // Il numero dell'apertura: i listelli di un arco sono tanti pezzi, e i test
+    // devono poter contare gli archi, non i pezzi. `naveArches` conta le
+    // aperture, quindi il primo arco e' la zero.
+    const opening = { room: naveRoom, id: naveArches };
+    for (let i = 0; i < steps; i += 1) {
+      const y0 = spring + ((apex - spring) * i) / steps;
+      const y1 = spring + ((apex - spring) * (i + 1)) / steps;
+      const rise = Math.max(0, Math.min(1, (y1 - spring) / radius));
+      const half = radius * Math.sqrt(Math.max(0, 1 - rise * rise));
+      const width = radius - half;
+      if (width < 0.03) continue;
+      [-1, 1].forEach((side) => {
+        // Un filo di sovrapposizione: senza, fra un listello e l'altro si vede
+        // il soffitto, e l'arco diventa un pettine.
+        const slat = naveBar(along, fix, mid + (side * (half + width / 2)), width, y0 - 0.012, y1 + 0.012, thickness, material, true);
+        slat.userData.nave.opening = opening.id;
+      });
+    }
+    // La fascia sopra il colmo e' larga quanto la campata, non quanto la luce:
+    // se no sopra ogni pilastro resta un buco di un metro fra un arco e
+    // l'altro, e la parete sembra un muro con i denti.
+    if (top > apex) {
+      const cap = naveBar(along, fix, mid, band ?? radius * 2, apex, top, thickness, material, true);
+      cap.userData.nave.opening = opening.id;
+    }
+    naveArches += 1;
+  };
+
+  const rosone = () => makeTexture(96, 96, (ctx, w, h) => {
+    const petals = ['#8f3f6f', '#2f5f9f', '#2f8f6f', '#bf8f2f', '#7f3f8f', '#3f6fbf', '#a8532f', '#2f8f8f'];
+    const cx = w / 2;
+    const cy = h / 2;
+    ctx.fillStyle = '#140f18';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 12; i += 1) {
+      ctx.fillStyle = petals[i % petals.length];
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, w * 0.47, (i * Math.PI) / 6, ((i + 1) * Math.PI) / 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Le razze di pietra e i due cerchi: senza, dodici spicchi colorati sono
+    // una ruota di fortuna.
+    ctx.strokeStyle = '#241c16';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 12; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      const a = (i * Math.PI) / 6;
+      ctx.lineTo(cx + Math.cos(a) * w * 0.47, cy + Math.sin(a) * w * 0.47);
+      ctx.stroke();
+    }
+    [0.47, 0.34, 0.16].forEach((r) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, w * r, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.fillStyle = '#f0d68a';
+    ctx.beginPath();
+    ctx.arc(cx, cy, w * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  let roseMap = null;
+
+  NAVES.forEach((nave) => {
+    const room = ROOMS.find((entry) => entry.id === nave.room);
+    if (!room) return;
+    naves += 1;
+    naveRoom = nave.room;
+    const spring = nave.spring;
+    const top = room.height;
+    const along = nave.axis;
+    const across = along === 'x' ? 'z' : 'x';
+    const at = (d, v) => navePoint(nave, d, v);
+    const coord = (point) => (along === 'x' ? point.x : point.z);
+    const sideOf = (point) => (along === 'x' ? point.z : point.x);
+
+    // Le due arcate: una campata per ogni coppia di pilastri consecutivi. La
+    // luce e' quella fra le facce dei pilastri, non fra i centri: un arco che
+    // parte dal centro del pilastro se lo mangia.
+    const radius = (nave.baysD[1] - nave.baysD[0] - NAVE_PIER) / 2;
+    for (let i = 0; i + 1 < nave.baysD.length; i += 1) {
+      const mid = (nave.baysD[i] + nave.baysD[i + 1]) / 2;
+      [-nave.half, nave.half].forEach((v) => {
+        const centre = at(mid, v);
+        naveArch(along, sideOf(centre), coord(centre), radius, spring, top, 0.34, naveStone, 6, radius * 2 + NAVE_PIER);
+      });
+    }
+
+    // Le nervature del soffitto. Un soffitto piatto sopra una navata con gli
+    // archi si legge come il coperchio di una scatola: una costola di traverso
+    // per campata, una di colmo, e la volta si vede senza costruirla. Le costole
+    // si fermano dentro la fascia, non nel vuoto del corridoio.
+    nave.baysD.forEach((d) => {
+      const spot = at(d, 0);
+      naveBar(across, coord(spot), sideOf(spot), nave.half * 2 + 0.3, room.height - 0.3, room.height, 0.28, naveStone);
+    });
+    const ridgeFrom = at(0.3, 0);
+    const ridgeTo = at(nave.length - 0.4, 0);
+    naveBar(along, sideOf(ridgeFrom), (coord(ridgeFrom) + coord(ridgeTo)) / 2,
+      Math.abs(coord(ridgeTo) - coord(ridgeFrom)), room.height - 0.26, room.height, 0.3, naveDark);
+
+    // L'arco traverso del presbiterio: parte dalle facce interne dei pilastri
+    // della prima coppia e chiude la navata prima dell'altare.
+    const chancel = at(nave.chancel, 0);
+    naveArch(across, coord(chancel), sideOf(chancel), nave.half - NAVE_PIER / 2, spring, top, 0.4, naveDark, 8, nave.half * 2);
+
+    // Niente cornice continua alla quota d'imposta: passava sopra le aperture
+    // e chiudeva ogni arco con una trave, cioe' li rendeva dei rettangoli. Il
+    // capitello di ogni pilastro basta a segnare dove parte l'arco.
+
+    // Il presbiterio: rivestimento di pietra sul fondo, rosone sopra, e due
+    // gradini che portano all'altare. I gradini sono bassi di proposito: la
+    // telecamera non sale, e uno scalino alto si attraverserebbe con i piedi
+    // dentro.
+    const wall = at(0.16, 0);
+    naveBar(across, coord(wall), sideOf(wall), 3.4, 0.2, 2.6, 0.28, naveDark);
+    const plinth = at((0.3 + 3.4) / 2, 0);
+    naveBar(along, sideOf(plinth), coord(plinth), 3.1, 0, 0.2, 4.2, naveStone);
+    const step = at((3.4 + 4.2) / 2, 0);
+    naveBar(along, sideOf(step), coord(step), 0.8, 0, 0.1, 4.6, naveStone);
+
+    if (nave.rose) {
+      if (!roseMap) roseMap = rosone();
+      const rose = new THREE.Mesh(
+        new THREE.CircleGeometry(nave.rose.radius, 16),
+        new THREE.MeshBasicMaterial({ map: roseMap }),
+      );
+      const spot = at(0.3, 0);
+      rose.position.set(along === 'x' ? spot.x : spot.x, nave.rose.y, along === 'x' ? spot.z : spot.z);
+      // La faccia deve guardare la navata, cioe' il verso in cui cresce la
+      // distanza dall'abside.
+      if (along === 'x') rose.rotation.y = nave.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      else rose.rotation.y = nave.dir > 0 ? 0 : Math.PI;
+      rose.userData.rose = { room: nave.room, y: nave.rose.y, radius: nave.rose.radius };
+      scene.add(rose);
+      // La ghiera di pietra intorno al vetro.
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(nave.rose.radius + 0.09, 0.12, 6, 14), naveDark);
+      ring.position.copy(rose.position);
+      ring.rotation.copy(rose.rotation);
+      scene.add(ring);
+      roseWindows += 1;
+    }
   });
 
   // ---------------------------------------------------------------- le vasche
@@ -1672,6 +1861,12 @@ export function createScene(canvas, options = {}) {
       canals: CANALS.length,
       canalCells: CANAL_CELLS.size,
       ballPits: ZONES.length,
+      // Le navate: quante stanze hanno un asse, quanti archi sono stati
+      // disegnati sopra i pilastri e quanti rosoni. Se la pianta decide una
+      // navata e la scena non la costruisce, questi numeri lo dicono.
+      naves,
+      naveArches,
+      roseWindows,
       // Le due mani, in coordinate camera: l'iPod a destra, la torcia a sinistra,
       // e il punto da cui parte il fascio. Sono i numeri che decidono se la torcia
       // sembra uscire dalla mano o da dietro il lettore, e a occhio non si misurano.
