@@ -1,6 +1,8 @@
 // Costanti del negozio. Unita': metri. La risoluzione interna e' quella di una
 // console a 32 bit, non quella dello schermo: 320x240 ingranditi con i pixel
 // quadrati, cosi' il gioco ha lo stesso peso visivo su ogni monitor.
+import { TORCH_DEFAULTS } from './torch.js';
+
 export const RES = { w: 320, h: 240 };
 export const ASPECT = RES.w / RES.h;
 
@@ -56,6 +58,17 @@ export const COLORS = {
 // Tasti: coerenti con il resto del sito, senza inventare comandi. Sull'iPod che
 // si tiene in mano: E salva o toglie il brano che sta suonando, N e P cambiano
 // brano, L apre la lista. Invio, davanti alla porta in fondo, scarica la m3u.
+// La torcia e la sagoma: la batteria e' la regola che rende il buio una scelta,
+// non un incidente. Il fascio e' un cono stretto, il resto della stanza resta
+// quello che era: la luce illumina davanti, non accende la stanza.
+export const TORCH = {
+  ...TORCH_DEFAULTS,
+  beam: 26,        // metri di getto
+  halfAngle: 0.34, // ampiezza del cono in radianti
+  intensity: 2.8,  // a batteria piena
+  dimVisited: 0.84, // quanto resta accesa una stanza gia attraversata
+};
+
 export const KEYS = {
   forward: ['ArrowUp', 'w', 'W'],
   back: ['ArrowDown', 's', 'S'],
@@ -69,4 +82,6 @@ export const KEYS = {
   close: ['Escape', 'x', 'X'],
   mute: ['m', 'M'],
   run: ['Shift', 'ShiftLeft', 'ShiftRight'],
+  torch: ['f', 'F'],
+  listen: ['c', 'C'],
 };

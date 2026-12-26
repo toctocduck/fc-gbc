@@ -10,6 +10,8 @@ export function createStationAudio(options = {}) {
   let hum = null;
   let element = null;
   let muted = false;
+  let ducked = 1;      // 1 = musica a volume pieno, 0.18 = si sta ascoltando la stanza
+  let baseVolume = 0.85;
 
   function context() {
     if (!AudioCtor) return null;
@@ -96,7 +98,8 @@ export function createStationAudio(options = {}) {
     element = media;
     media.preload = 'none';
     media.loop = Boolean(options.loop);
-    media.volume = typeof options.volume === 'number' ? options.volume : 0.85;
+    baseVolume = typeof options.volume === 'number' ? options.volume : 0.85;
+    media.volume = baseVolume * ducked;
     media.addEventListener?.('error', () => {
       if (element === media) element = null;
     });
@@ -123,6 +126,55 @@ export function createStationAudio(options = {}) {
     if (hum?.gain) hum.gain.gain.value = muted ? 0 : 0.055;
     if (muted) stop();
     return muted;
+  }
+
+  // Ascoltare: la musica scende quasi a zero e il ronzio della stanza sale. Non
+  // e' un effetto, e' un modo per sentire dove si e' senza guardare.
+  function setDuck(amount) {
+    const value = Math.max(0, Math.min(1, Number(amount)));
+    ducked = Number.isFinite(value) ? value : 1;
+    if (element) element.volume = baseVolume * ducked;
+    return ducked;
+  }
+
+  function listen(active) {
+    if (!hum?.gain || !ctx) return false;
+    const target = active ? 0.13 : 0.055;
+    try {
+      hum.gain.gain.cancelScheduledValues?.(ctx.currentTime);
+      hum.gain.gain.linearRampToValueAtTime(muted ? 0 : target, ctx.currentTime + 0.35);
+    } catch (error) {
+      hum.gain.gain.value = muted ? 0 : target;
+    }
+    return Boolean(active);
+  }
+
+  // Il rumore lontano che si sente restando in ascolto: due sinusoidi basse che
+  // muoiono subito, filtrate. Non si capisce da dove viene, ed e' il punto.
+  function event() {
+    const audio = context();
+    if (!audio || muted) return false;
+    const gain = audio.createGain();
+    const filter = audio.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 240;
+    gain.gain.value = 0.12;
+    gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 1.1);
+    const low = audio.createOscillator();
+    low.type = 'sine';
+    low.frequency.value = 58;
+    const high = audio.createOscillator();
+    high.type = 'sine';
+    high.frequency.value = 43;
+    low.connect(filter);
+    high.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    low.start();
+    high.start();
+    low.stop(audio.currentTime + 1.15);
+    high.stop(audio.currentTime + 1.15);
+    return true;
   }
 
   function dispose() {
@@ -154,6 +206,9 @@ export function createStationAudio(options = {}) {
     play,
     stop,
     setMuted,
+    setDuck,
+    listen,
+    event,
     toggleMuted: () => setMuted(!muted),
     get muted() {
       return muted;

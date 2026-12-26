@@ -17,6 +17,7 @@ function makeEl(doc) {
 
 const IDS = [
   'station-status', 'station-progress', 'station-prompt', 'station-now',
+  'station-torch', 'station-torch-bar', 'station-torch-value', 'station-listen',
   'panel', 'panel-kicker', 'panel-title', 'panel-meta', 'panel-body', 'panel-actions',
   'station-room', 'toast', 'station-fallback', 'station-fallback-body',
 ];
@@ -28,6 +29,7 @@ export function createHud(options = {}) {
   const onDownload = options.onDownload || (() => {});
   const onRemove = options.onRemove || (() => {});
   const onPrompt = options.onPrompt || (() => {});
+  const onTorch = options.onTorch || (() => {});
 
   const nodes = {};
   IDS.forEach((id) => {
@@ -77,6 +79,31 @@ export function createHud(options = {}) {
   function setRoom(label) {
     if (!nodes['station-room']) return;
     nodes['station-room'].textContent = label || '';
+  }
+
+  // La torcia: la percentuale e una barra, non un numero da leggere. Lo stato
+  // (accesa, spenta, scarsa, scarica) cambia il colore, cosi' si vede con la
+  // coda dell'occhio mentre si cammina.
+  function setTorch(state = {}) {
+    const level = Math.max(0, Math.min(100, Number(state.level) || 0));
+    const node = nodes['station-torch'];
+    if (!node) return;
+    show(node, true);
+    const mode = state.dead ? 'dead' : !state.on ? 'off' : level < 22 ? 'low' : 'on';
+    if (node.dataset) node.dataset.torch = mode;
+    const bar = nodes['station-torch-bar'];
+    if (bar && bar.style) bar.style.width = `${level}%`;
+    const value = nodes['station-torch-value'];
+    if (value) value.textContent = state.dead ? 'SCARICA' : `${Math.round(level)}%`;
+  }
+
+  // Mentre si ascolta: la musica e' quasi muta e la stanza si sente. Un segno
+  // solo, in alto, che non spiega niente.
+  function setListen(active) {
+    const node = nodes['station-listen'];
+    if (!node) return;
+    node.textContent = active ? 'ASCOLTO' : '';
+    show(node, Boolean(active));
   }
 
   function setNowPlaying(text) {
@@ -206,12 +233,16 @@ export function createHud(options = {}) {
 
   // Il prompt e' anche il pulsante per chi sta su touch: un tocco equivale a E.
   nodes['station-prompt']?.addEventListener('click', () => onPrompt());
+  // Senza tastiera, la torcia si accende toccando la batteria.
+  nodes['station-torch']?.addEventListener('click', () => onTorch());
 
   return {
     setStatus,
     setSaved,
     setRoom,
     setPrompt,
+    setTorch,
+    setListen,
     setNowPlaying,
     toast,
     playlistPanel,
