@@ -1434,3 +1434,396 @@ export const SKIRTS = ROOMS.filter((room) => !room.outdoor).flatMap((room) => {
     const center = cellCenter(spot.cx, spot.cy);
     return {
       room: room.id,
+      x: center.x - n.x * (CELL / 2 - 0.035),
+      z: center.z - n.z * (CELL / 2 - 0.035),
+      yaw: Math.atan2(n.x, n.z),
+      height: room.height,
+    };
+  }));
+});
+
+// ------------------------------------------------------------------ collisione
+// Una funzione sola per tutto: muri e ingombri. La usano il movimento, la
+// validazione e i test a piedi, cosi' non esiste il caso in cui il gioco dice
+// che un mobile e' solido e il test dice di no.
+export function pointFree(x, z, radius = RADIUS) {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  const minX = Math.floor((x - radius) / CELL);
+  const maxX = Math.floor((x + radius) / CELL);
+  const minZ = Math.floor((z - radius) / CELL);
+  const maxZ = Math.floor((z + radius) / CELL);
+  for (let cy = minZ; cy <= maxZ; cy += 1) {
+    for (let cx = minX; cx <= maxX; cx += 1) {
+      if (isOpenCell(cx, cy)) continue;
+      const nearX = Math.min(Math.max(x, cx * CELL), (cx + 1) * CELL);
+      const nearZ = Math.min(Math.max(z, cy * CELL), (cy + 1) * CELL);
+      const dx = x - nearX;
+      const dz = z - nearZ;
+      if (dx * dx + dz * dz < radius * radius) return false;
+    }
+  }
+  for (const solid of SOLIDS) {
+    const nearX = Math.min(Math.max(x, solid.x0), solid.x1);
+    const nearZ = Math.min(Math.max(z, solid.z0), solid.z1);
+    const dx = x - nearX;
+    const dz = z - nearZ;
+    if (dx * dx + dz * dz < radius * radius) return false;
+  }
+  return true;
+}
+
+// ----------------------------------------------------------------------- luci
+export const LIGHTS = ROOMS.flatMap((room) => {
+  const area = (room.rect.x1 - room.rect.x0) * (room.rect.z1 - room.rect.z0);
+
+  // All'aperto non c'e' una lampada appesa al soffitto: la luce viene dal
+  // cielo, sta alta e illumina largo. In un cortile lungo cento metri una luce
+  // sola lascerebbe metta' del selciato nera, quindi se ne mette una ogni 22 m,
+  // alternata sui due lati come i lampioni veri.
+  if (room.outdoor) {
+    const span = room.rect.x1 - room.rect.x0;
+    const count = Math.max(1, Math.round(span / 22));
+    const step = span / count;
+    return Array.from({ length: count }, (_, index) => ({
+      x: room.rect.x0 + step * (index + 0.5),
+      z: index % 2 === 0 ? room.rect.z0 + (room.rect.z1 - room.rect.z0) * 0.32 : room.rect.z0 + (room.rect.z1 - room.rect.z0) * 0.68,
+      y: 4.6,
+      ceil: null,
+      outdoor: true,
+      color: room.theme.light,
+      intensity: room.theme.intensity,
+      distance: room.theme.distance,
+      room: room.id,
+    }));
+  }
+  // In una stanza alta la stessa lampada illumina meno: si compensa con
+  // l'altezza, altrimenti i soffitti da sei metri restano neri in cima.
+  const lift = Math.max(0, room.height - 3.2);
+  const base = {
+    y: room.height - 0.32,
+    ceil: room.height,
+    color: room.theme.light,
+    intensity: room.theme.intensity * (1 + lift * 0.24),
+    distance: room.theme.distance + lift * 1.7,
+    room: room.id,
+  };
+  if (area > 600) {
+    return [
+      { ...base, x: room.center.x - 7, z: room.center.z - 7 },
+      { ...base, x: room.center.x + 7, z: room.center.z + 7 },
+    ];
+  }
+  return [{ ...base, x: room.center.x, z: room.center.z }];
+});
+
+// --------------------------------------------------------------- validazione
+export function validateStation() {
+  const problems = [];
+
+  // Ogni stanza deve essere piena di celle aperte.
+  ROOMS.forEach((room) => {
+    const { x0, y0, x1, y1 } = room.cells;
+    for (let y = y0; y <= y1; y += 1) {
+      for (let x = x0; x <= x1; x += 1) {
+        if (!isOpenCell(x, y)) problems.push(`${room.id}: cella ${x},${y} chiusa`);
+      }
+    }
+    const cellsWide = room.cells.x1 - room.cells.x0 + 1;
+    const cellsTall = room.cells.y1 - room.cells.y0 + 1;
+    const minTall = room.corridor ? ROUTE.corridorDepth : ROUTE.minBand;
+    if (cellsWide < 4 || cellsTall < minTall) problems.push(`${room.id}: stanza ${cellsWide}x${cellsTall} celle`);
+  });
+
+  // Le stanze non devono sovrapporsi.
+  const seen = new Map();
+  ROOMS.forEach((room) => {
+    for (let y = room.cells.y0; y <= room.cells.y1; y += 1) {
+      for (let x = room.cells.x0; x <= room.cells.x1; x += 1) {
+        const key = `${x},${y}`;
+        if (seen.has(key)) problems.push(`cella ${key} in due stanze`);
+        seen.set(key, room.id);
+      }
+    }
+  });
+
+  // Le uscite: una per braccio, una cella chiusa (la porta e' muro) sul fondo
+  // dell'ultima stanza, con davanti un punto calpestabile. E nessun braccio
+  // senza porta: un braccio che non si chiude e' un vicolo cieco.
+  if (EXITS.length !== ARMS) problems.push(`uscite: ${EXITS.length} per ${ARMS} bracci`);
+  EXITS.forEach((exit) => {
+    const tag = `uscita ${exit.id}`;
+    if (isOpenCell(exit.cell.x, exit.cell.y)) problems.push(`${tag}: la porta e aperta`);
+    if (!isOpenCell(exit.cell.x + exit.n.x, exit.cell.y + exit.n.z)) problems.push(`${tag}: davanti non c e una cella aperta`);
+    if (!pointFree(exit.standX, exit.standZ)) problems.push(`${tag}: davanti non ci si sta in piedi`);
+    const armRooms = ROOMS.filter((room) => room.arm === exit.arm);
+    const furthest = armRooms.reduce((best, room) => (room.leg > best.leg ? room : best), armRooms[0]);
+    if (!furthest || exit.room !== furthest.id) problems.push(`${tag}: non e nell ultima stanza del braccio (${exit.room} / ${furthest && furthest.id})`);
+    // La porta e' l'unica cosa murata del braccio: intorno deve restare un muro,
+    // altrimenti si esce dal mondo invece di tornare al negozio.
+    if (exit.cell.x <= 0 || exit.cell.x >= gridW - 1) problems.push(`${tag}: la porta e sul bordo della griglia`);
+  });
+
+  // Arredi: dentro la stanza e non addosso a chi legge.
+  PROPS.forEach((prop) => {
+    const room = ROOM_BY_ID.get(prop.room);
+    const rect = room.rect;
+    const cos = Math.abs(Math.cos(prop.yaw));
+    const sin = Math.abs(Math.sin(prop.yaw));
+    const halfX = (cos * prop.width + sin * prop.depth) / 2;
+    const halfZ = (sin * prop.width + cos * prop.depth) / 2;
+    const insideX = prop.x - halfX >= rect.x0 - 0.6 && prop.x + halfX <= rect.x1 + 0.6;
+    const insideZ = prop.z - halfZ >= rect.z0 - 0.6 && prop.z + halfZ <= rect.z1 + 0.6;
+    if (!insideX || !insideZ) problems.push(`arredo ${prop.kind} fuori da ${prop.room}`);
+    if (Math.hypot(prop.x - SPAWN.x, prop.z - SPAWN.z) < 1.0) problems.push(`arredo ${prop.kind} sulla partenza`);
+    // Il battente e la targa della porta sono davanti alla porta per definizione.
+    EXITS.forEach((exit) => {
+      const isExitProp = (prop.kind === 'door' || prop.kind === 'sign') && prop.room === exit.room;
+      if (isExitProp) return;
+      if (Math.hypot(prop.x - exit.standX, prop.z - exit.standZ) < 1.0) problems.push(`arredo ${prop.kind} davanti all uscita ${exit.id}`);
+    });
+  });
+
+  // Soffitti e luci coerenti, e ambiente adatto alla forma della stanza: un
+  // albergo in una sala da 20 m non ha senso, una piscina in un corridoio
+  // nemmeno.
+  ROOMS.forEach((room) => {
+    if (!(room.height > 2.4 && room.height <= WALL_H + 0.01)) problems.push(`${room.id}: soffitto ${room.height}`);
+    if (!LIGHTS.some((light) => light.room === room.id)) problems.push(`${room.id}: nessuna luce`);
+    if (room.corridor && !room.theme.low) problems.push(`${room.id}: ${room.theme.id} in un corridoio`);
+    if (room.corridor && room.height > 3.7) problems.push(`${room.id}: corridoio alto ${room.height.toFixed(1)} m`);
+    if (room.theme.basin && !room.basin) problems.push(`${room.id}: ${room.theme.id} senza vasca`);
+    if (room.basin && !room.basin.canal
+      && (room.basin.x1 - room.basin.x0 < 4 || room.basin.z1 - room.basin.z0 < 3)) problems.push(`${room.id}: vasca troppo piccola`);
+  });
+
+  // Il canale: almeno due stanze, i due lati calpestabili, nessuna porta che
+  // dà dentro l'acqua. Sono le tre cose che rendono una piscina attraversabile
+  // invece di un muro liquido.
+  if (!CANALS.length) problems.push('nessun canale');
+  CANALS.forEach((canal) => {
+    if (canal.rooms.length < 2) problems.push(`canale ${canal.id}: una stanza sola`);
+    const depth = canal.z1 - canal.z0;
+    if (depth < 2.8) problems.push(`canale ${canal.id}: largo ${depth.toFixed(1)} m`);
+    canal.rooms.forEach((id) => {
+      const room = ROOM_BY_ID.get(id);
+      const north = canal.z0 - room.rect.z0;
+      const south = room.rect.z1 - canal.z1;
+      // Un lato puo' essere zero: l'acqua puo' costeggiare il muro. Quello che
+      // non puo' mancare e' il lato su cui stanno le porte, altrimenti la stanza
+      // diventa un vicolo cieco.
+      if (Math.max(north, south) < 1.5) problems.push(`${room.id}: canale a filo del muro`);
+    });
+    DOORS.forEach((door) => {
+      if (door.axis !== 'x') return;
+      const west = roomAt(door.x - CELL, door.z);
+      const east = roomAt(door.x + CELL, door.z);
+      const near = [west, east].filter(Boolean).some((room) => canal.rooms.includes(room.id));
+      if (!near) return;
+      if (door.z > canal.z0 - 0.6 && door.z < canal.z1 + 0.6) problems.push(`canale ${canal.id}: una porta dà dentro l'acqua`);
+    });
+  });
+
+  // La piscina di palline: c'e', e' una zona, e chi ci sta dentro e' un arredo
+  // che deve starci. Una panca in mezzo alle palline sarebbe il primo segno che
+  // la zona e' solo un numero.
+  if (!ZONES.length) problems.push('nessuna piscina di palline');
+  ZONES.forEach((zone) => {
+    const room = ROOM_BY_ID.get(zone.room);
+    if (!room || !room.ballPit) problems.push(`zona ${zone.room}: stanza senza piscina di palline`);
+    if (!(zone.speed > 0.1 && zone.speed < 1)) problems.push(`zona ${zone.room}: velocita' ${zone.speed}`);
+    const inside = PROPS.filter((prop) => prop.room === zone.room);
+    inside.forEach((prop) => {
+      const size = SIZES[prop.kind];
+      if (!size || size.place !== 'floor') return;
+      const box = footprint(prop);
+      const overlaps = overlap(box, zone, 0.1);
+      if (overlaps && !size.inPit) problems.push(`arredo ${prop.kind} dentro la piscina di palline`);
+      if (!overlaps && size.inPit) problems.push(`arredo ${prop.kind} fuori dalla piscina di palline`);
+    });
+  });
+
+  // All'aperto: nessun soffitto, parapetto basso, nessuna vasca, nessuna sala
+  // d'ascolto. Una stanza all'aperto e' un passaggio, e il suo bello e' che
+  // sopra il muro c'e' il cielo invece di un piano grigio a sette metri.
+  const outdoors = ROOMS.filter((room) => room.outdoor);
+  if (!outdoors.length) problems.push('nessuna stanza all aperto');
+  outdoors.forEach((room) => {
+    if (room.ceiling) problems.push(`${room.id}: stanza all aperto con soffitto`);
+    if (room.height < 2.4 || room.height > 3.7) problems.push(`${room.id}: parapetto ${room.height.toFixed(1)} m`);
+    if (!room.theme.outdoor) problems.push(`${room.id}: tema ${room.theme.id} non da esterno`);
+    if (room.basin) problems.push(`${room.id}: vasca all aperto`);
+    if (room.cells.x1 - room.cells.x0 + 1 !== LAYOUT.width) problems.push(`${room.id}: cortile largo ${room.cells.x1 - room.cells.x0 + 1} celle, non tutto il braccio`);
+  });
+  if (LOW_WALLS.length < 4) problems.push(`parapetti: ${LOW_WALLS.length}`);
+  // Le stanze all'aperto non devono mai essere l'ultima di un braccio: la porta
+  // chiusa sta su un muro, non su un parapetto.
+  LAYOUT.arms.forEach((arm) => {
+    const rooms = ROOMS.filter((room) => room.arm === arm.index);
+    const last = rooms.reduce((best, room) => (room.leg > best.leg ? room : best), rooms[0]);
+    if (last && last.outdoor) problems.push(`braccio ${arm.index}: la porta chiusa finirebbe all aperto`);
+  });
+
+  // Gli arredi addossati alla parete devono toccarla: era il difetto da
+  // correggere, e se qualcuno rimette un mobile in mezzo alla stanza il test lo
+  // dice subito.
+  PROPS.forEach((prop) => {
+    const size = SIZES[prop.kind];
+    if (!size || size.place !== 'wall') return;
+    const room = ROOM_BY_ID.get(prop.room);
+    const box = footprint(prop);
+    const gaps = [box.x0 - room.rect.x0, room.rect.x1 - box.x1, box.z0 - room.rect.z0, room.rect.z1 - box.z1];
+    if (Math.min(...gaps) > 0.15) problems.push(`arredo ${prop.kind} staccato dal muro in ${prop.room}`);
+  });
+
+  // Due arredi non si sovrappongono.
+  for (let i = 0; i < PROPS.length; i += 1) {
+    for (let j = i + 1; j < PROPS.length; j += 1) {
+      if (PROPS[i].room !== PROPS[j].room) continue;
+      // Uno appeso sopra l'altro non e' una sovrapposizione: la targa sta sopra
+      // il battente, e va bene cosi'.
+      if (Math.abs((PROPS[i].y || 0) - (PROPS[j].y || 0)) > 0.3) continue;
+      if (overlap(footprint(PROPS[i]), footprint(PROPS[j]), 0.05)) {
+        problems.push(`arredi sovrapposti: ${PROPS[i].kind} e ${PROPS[j].kind} in ${PROPS[i].room}`);
+      }
+    }
+  }
+  ROOMS.filter((room) => room.basin).forEach((room) => {
+    PROPS.filter((prop) => prop.room === room.id && SIZES[prop.kind].place === 'floor').forEach((prop) => {
+      if (overlap(footprint(prop), room.basin, 0.1)) problems.push(`arredo ${prop.kind} dentro la vasca`);
+    });
+  });
+
+  // Raggiungibilita' vera, con gli ingombri: una griglia da mezzo metro, non le
+  // celle, altrimenti i mobili non contano.
+  // La griglia di prova e' un reticolo vero, agganciato ai multipli di mezzo
+  // metro: se le partenze fossero a coordinate qualsiasi, una porta da 1.7 m
+  // poteva cadere fra due punti e sembrare chiusa.
+  const step = 0.5;
+  const free = (x, z) => pointFree(x, z);
+  const start = {
+    x: Math.round(SPAWN.x / step) * step,
+    z: Math.round(SPAWN.z / step) * step,
+  };
+  if (!free(SPAWN.x, SPAWN.z) || !free(start.x, start.z)) problems.push('la partenza e occupata');
+  const walkKey = (x, z) => `${Math.round(x / step)},${Math.round(z / step)}`;
+  const walked = new Set([walkKey(start.x, start.z)]);
+  const frontier = [start];
+  while (frontier.length) {
+    const point = frontier.shift();
+    [[step, 0], [-step, 0], [0, step], [0, -step]].forEach(([dx, dz]) => {
+      const nx = point.x + dx;
+      const nz = point.z + dz;
+      const key = walkKey(nx, nz);
+      if (walked.has(key)) return;
+      if (nx < 0 || nz < 0 || nx > gridW * CELL || nz > gridH * CELL) return;
+      if (!free(nx, nz)) return;
+      walked.add(key);
+      frontier.push({ x: nx, z: nz });
+    });
+  }
+  const reachable = (x, z) => walked.has(walkKey(x, z));
+  EXITS.forEach((exit) => {
+    if (!reachable(exit.standX, exit.standZ)) problems.push(`uscita ${exit.id}: non e raggiungibile a piedi (ingombri)`);
+  });
+  // Una stanza deve essere calpestabile, non avere il centro libero: un tavolo
+  // in mezzo alla sala e' un arredo, non un difetto. Si prova il centro e otto
+  // punti attorno, e basta che uno sia raggiungibile.
+  const roomSample = (room) => {
+    const x0 = room.rect.x0 + 0.8;
+    const x1 = room.rect.x1 - 0.8;
+    const z0 = room.rect.z0 + 0.8;
+    const z1 = room.rect.z1 - 0.8;
+    const xs = [room.center.x, x0, x1, (x0 + room.center.x) / 2, (x1 + room.center.x) / 2];
+    const zs = [room.center.z, z0, z1, (z0 + room.center.z) / 2, (z1 + room.center.z) / 2];
+    const points = [];
+    xs.forEach((x) => zs.forEach((z) => points.push({ x, z })));
+    return points.some((point) => reachable(point.x, point.z));
+  };
+  ROOMS.forEach((room) => {
+    if (!roomSample(room)) problems.push(`${room.id}: non ci si sta in piedi da nessuna parte`);
+  });
+  if (new Set(ROOMS.map((room) => room.theme.id)).size < 6) problems.push('meno di sei ambienti diversi');
+
+  // Tutto raggiungibile a piedi dalla partenza, porte comprese.
+  const startCell = { x: Math.floor(SPAWN.x / CELL), y: Math.floor(SPAWN.z / CELL) };
+  if (!isOpenCell(startCell.x, startCell.y)) problems.push('la partenza non e in una cella aperta');
+  const reached = new Set([`${startCell.x},${startCell.y}`]);
+  const queue = [startCell];
+  while (queue.length) {
+    const { x, y } = queue.shift();
+    [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([dx, dy]) => {
+      const key = `${x + dx},${y + dy}`;
+      if (reached.has(key) || !isOpenCell(x + dx, y + dy)) return;
+      reached.add(key);
+      queue.push({ x: x + dx, y: y + dy });
+    });
+  }
+  ROOMS.forEach((room) => {
+    const { x0, y0, x1, y1 } = room.cells;
+    const any = reached.has(`${x0},${y0}`) || reached.has(`${x1},${y0}`)
+      || reached.has(`${x0},${y1}`) || reached.has(`${x1},${y1}`)
+      || reached.has(`${Math.floor((x0 + x1) / 2)},${Math.floor((y0 + y1) / 2)}`);
+    if (!any) problems.push(`${room.id}: non raggiungibile a piedi`);
+  });
+  return problems;
+}
+
+// Quanta strada c'e' dal negozio alla porta di fondo di ogni braccio, misurata
+// sulle stanze nell'ordine in cui si attraversano. Serve a capire quanto dura
+// una camminata senza farla a piedi: il conto vero lo fa il test che cammina.
+export function armMetres(arm) {
+  let total = 0;
+  let previous = { x: SPAWN.x, z: SPAWN.z };
+  arm.order.forEach((index) => {
+    const room = ROOMS[index];
+    total += Math.hypot(room.center.x - previous.x, room.center.z - previous.z);
+    previous = room.center;
+  });
+  const exit = EXITS.find((item) => item.arm === arm.index);
+  if (exit) total += Math.hypot(exit.standX - previous.x, exit.standZ - previous.z);
+  return Math.round(total);
+}
+
+export const ARM_STATS = LAYOUT.arms.map((arm) => {
+  const metres = armMetres(arm);
+  return {
+    arm: arm.index,
+    rooms: arm.rooms.length,
+    exit: `uscita${arm.index}`,
+    metres,
+    minutes: +(metres / 1.7 / 60).toFixed(1),
+  };
+});
+
+function metreWalk() {
+  return ARM_STATS.reduce((best, arm) => Math.max(best, arm.metres), 0);
+}
+
+export const STATS = {
+  rooms: ROOMS.length,
+  doors: DOORS.length,
+  walls: WALL_CELLS.length,
+  props: PROPS.length,
+  lights: LIGHTS.length,
+  wings: WINGS,
+  arms: ARMS,
+  bands: LAYOUT.bands.length,
+  gridW: GRID_W,
+  gridH: GRID_H,
+  // La camminata piu' lunga: e' quella che dice se un braccio basta da solo.
+  metres: metreWalk(),
+  armMetres: ARM_STATS.map((arm) => arm.metres),
+  armMinutes: ARM_STATS.map((arm) => arm.minutes),
+  sealed: SEALED.length,
+  exits: EXITS.length,
+  outdoor: ROOMS.filter((room) => room.outdoor).length,
+  lowWalls: LOW_WALLS.length,
+  themes: new Set(ROOMS.map((room) => room.theme.id)).size,
+  canals: CANALS.length,
+  canalRooms: ROOMS.filter((room) => room.basin && room.basin.canal !== undefined).length,
+  ballPits: ZONES.length,
+  // A passo d'uomo, senza contare il rallentamento nelle palline: e' il numero
+  // che dice se una camminata dura abbastanza.
+  minutes: +(metreWalk() / 1.7 / 60).toFixed(1),
+  totalMetres: ARM_STATS.reduce((sum, arm) => sum + arm.metres, 0),
+};
