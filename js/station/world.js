@@ -481,7 +481,7 @@ function buildProps(room) {
       depth: size.depth,
       height: size.full ? room.height : size.height,
       color: room.theme.light,
-      text: kind === 'sign' ? room.label : null,
+      text: kind === 'sign' ? room.theme.sign : null,
       y: 0,
       side: null,
     };

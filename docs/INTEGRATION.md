@@ -75,6 +75,15 @@ yellow rooms). Even wings are halls three or four cells deep, and their ceiling 
 with the floor area. The theme is chosen from the shape of the room: an airport in a three-metre corridor would
 make no sense, a hotel in a twenty-metre hall neither. Listening rooms only sit in the wide wings.
 
+Every theme carries two names and they never swap places. `label` is the name of the place and goes to the status
+line of the HUD, where it tells you where you are. `sign` is the technical name of the sensation the place produces,
+and it is the only text that reaches the walls: `world.js` gives the neon `room.theme.sign`, never `room.label`.
+`scripts/smoke.mjs` fails if a sign repeats its own label, so the didactic version cannot come back. The terms are
+the existing ones, not invented: xanthopsia (vision tinted yellow), jamais vu (the familiar turned unfamiliar),
+dyschronometria (distorted time estimation), hypoesthesia (dulled touch), dromomania (compulsion to travel),
+derealization,
+anhedonia, hyperacusis, claustrophobia, agoraphobia, solastalgia, topophilia, anomie, palinopsia, reverberation.
+
 ### The outdoor stretches
 
 Every second wide wing is outdoors (`ROUTE.outdoorEvery`), and the outdoor wing is a single space as wide as the

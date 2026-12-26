@@ -7,6 +7,14 @@
 // citta' oltre il muro invece di chiuderla a tre metri. `fog` e' quello che
 // rende l'uscita un'uscita: dentro la nebbia e' densa, fuori si apre.
 //
+// Ogni tema dichiara due nomi, e non sono la stessa cosa. `label` dice che posto
+// e' (serve all'HUD per orientarsi: "INDOOR POOL", "OFFICES"): resta un'etichetta
+// di servizio e non finisce mai su un muro. `sign` e' il nome tecnico della
+// sensazione che quel posto produce, e quello va scritto al neon sulle pareti:
+// "XANTHOPSIA" nelle stanze gialle, "JAMAIS VU" nel corridoio d'albergo. Un
+// cartello che scrive "HOTEL CORRIDOR" non aggiunge niente a chi ci sta dentro;
+// il termine che nomina l'effetto, si'.
+//
 // `height` e' il soffitto di una sala. `low: true` marca gli ambienti che
 // vogliono stare nei corridoi (soffitto basso, passo stretto) e che in una sala
 // larga sembrerebbero capannoni. `basin: true` vuole una vasca nel pavimento e
@@ -15,6 +23,7 @@
 export const THEMES = [
   {
     id: 'shop',
+    sign: 'NIGHT RECORDS',
     label: 'NIGHT RECORDS',
     pattern: 'wood',
     wall: 0x2b2336,
@@ -31,6 +40,7 @@ export const THEMES = [
     // ascoltare quello che l'iPod sta suonando. Non e' piu' la sala di una
     // release, e' solo una stanza piu' quieta delle altre.
     id: 'ascolto',
+    sign: 'HYPERACUSIS',
     label: 'LISTENING ROOM',
     pattern: 'carpet',
     wall: 0x3a2b42,
@@ -44,6 +54,7 @@ export const THEMES = [
   },
   {
     id: 'pool',
+    sign: 'REVERBERATION',
     label: 'INDOOR POOL',
     pattern: 'tile',
     wall: 0xd7edf4,
@@ -58,6 +69,7 @@ export const THEMES = [
   },
   {
     id: 'backrooms',
+    sign: 'XANTHOPSIA',
     label: 'YELLOW ROOMS',
     pattern: 'wallpaper',
     wall: 0xcdb56a,
@@ -72,6 +84,7 @@ export const THEMES = [
   },
   {
     id: 'mall',
+    sign: 'CLAUSTROPHOBIA',
     label: 'CLOSED GALLERY',
     pattern: 'linoleum',
     wall: 0xd7d3c7,
@@ -85,6 +98,7 @@ export const THEMES = [
   },
   {
     id: 'office',
+    sign: 'DYSCHRONOMETRIA',
     label: 'OFFICES',
     pattern: 'carpet',
     wall: 0x8d918b,
@@ -99,6 +113,7 @@ export const THEMES = [
   },
   {
     id: 'garage',
+    sign: 'DEREALIZATION',
     label: '駐車場',
     pattern: 'concrete',
     wall: 0x6c6e72,
@@ -113,6 +128,7 @@ export const THEMES = [
   },
   {
     id: 'hotel',
+    sign: 'JAMAIS VU',
     label: 'HOTEL CORRIDOR',
     pattern: 'carpet',
     wall: 0x6c3a38,
@@ -127,6 +143,7 @@ export const THEMES = [
   },
   {
     id: 'hospital',
+    sign: 'HYPOESTHESIA',
     label: 'HOSPITAL WARD',
     pattern: 'white',
     wall: 0xe3ebeb,
@@ -141,6 +158,7 @@ export const THEMES = [
   },
   {
     id: 'airport',
+    sign: 'DROMOMANIA',
     label: 'DEPARTURE HALL',
     pattern: 'terrazzo',
     wall: 0xd5d8d1,
@@ -154,6 +172,7 @@ export const THEMES = [
   },
   {
     id: 'supermarket',
+    sign: 'ANHEDONIA',
     label: 'EMPTY SUPERMARKET',
     pattern: 'linoleum',
     wall: 0xced5ce,
@@ -167,6 +186,7 @@ export const THEMES = [
   },
   {
     id: 'storage',
+    sign: 'PALINOPSIA',
     label: '창고',
     pattern: 'concrete',
     wall: 0x7a776f,
@@ -185,6 +205,7 @@ export const THEMES = [
   // e la nebbia e' piu' rada perche' fuori deve vedere lontano.
   {
     id: 'cortile',
+    sign: 'AGORAPHOBIA',
     label: 'COURTYARD',
     pattern: 'gravel',
     wall: 0x3a3d44,
@@ -200,6 +221,7 @@ export const THEMES = [
   },
   {
     id: 'strada',
+    sign: 'SOLASTALGIA',
     label: 'STREET',
     pattern: 'asphalt',
     wall: 0x35373c,
@@ -215,6 +237,7 @@ export const THEMES = [
   },
   {
     id: 'giardino',
+    sign: 'TOPOPHILIA',
     label: 'САД',
     pattern: 'grass',
     wall: 0x2b3630,
@@ -230,6 +253,7 @@ export const THEMES = [
   },
   {
     id: 'piazzale',
+    sign: 'ANOMIE',
     label: 'الميدان',
     pattern: 'concrete',
     wall: 0x43454a,

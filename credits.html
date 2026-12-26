@@ -54,7 +54,10 @@
 
   <h2>How the drawings are made</h2>
   <p>The walk draws everything on a 2D canvas at first run: plaster, carpet, tiles, sky, neon signs
-    (<code>js/station/scene.js</code>). The iPod, the screen with the cover, the hand and the headphone cable are
+    (<code>js/station/scene.js</code>). The words that reach the walls are not the names of the rooms but the
+    technical names of what those rooms do to whoever walks through: xanthopsia in the yellow rooms, jamais vu in
+    the hotel corridor (<code>js/station/themes.js</code>, field <code>sign</code>). The iPod, the screen with the
+    cover, the hand and the headphone cable are
     geometry and canvas, not photographs; the silhouette seen in the dark is a 48x96 texture drawn with a circle, a
     polygon and two rectangles. There is no image file in the repository, so there is no third-party graphics
     package to attribute. If an external tileset ever comes in, it has to be declared in the manifest with its

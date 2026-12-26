@@ -815,6 +815,24 @@ await testAsync('every generated prop has a drawing, and every theme a prop that
   const listening = THEMES.find((theme) => theme.id === 'ascolto');
   assert(listening && listening.label, 'manca il tema della stanza d ascolto');
   assertEqual(STATION_PROPS.filter((prop) => prop.kind === 'sign' && prop.text === 'EXIT').length, 1, 'the exit sign');
+
+  // Il muro non annuncia il tipo di ambiente: scrive il nome tecnico della
+  // sensazione che quel posto produce. `label` resta per l'HUD, `sign` va al neon.
+  THEMES.forEach((theme) => {
+    assert(typeof theme.sign === 'string' && theme.sign.trim(), `tema ${theme.id}: manca il nome della sensazione`);
+    if (theme.id === 'shop') {
+      assertEqual(theme.sign, SHOP.name, 'the shop sign is the shop name');
+      return;
+    }
+    assert(theme.sign !== theme.label, `tema ${theme.id}: il cartello ripete ancora "${theme.label}"`);
+    assert(/^[A-Z][A-Z' ]+$/.test(theme.sign), `tema ${theme.id}: "${theme.sign}" va scritto in maiuscolo, senza minuscole`);
+  });
+  STATION_PROPS.filter((prop) => prop.kind === 'sign' && prop.text !== 'EXIT').forEach((prop) => {
+    const room = STATION_ROOMS.find((entry) => entry.id === prop.room);
+    assertEqual(prop.text, room.theme.sign, `cartello di ${prop.room}: non e' la sensazione del tema`);
+    if (room.theme.id === 'shop') return;
+    assert(prop.text !== room.theme.label, `cartello di ${prop.room}: dice il tipo di ambiente`);
+  });
   // Niente scaffali di dischi e niente giradischi: la musica sta in mano.
   const world = await import('../js/station/world.js');
   assertEqual(world.TERMINALS, undefined, 'il mondo non ha piu terminali');

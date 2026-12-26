@@ -28,6 +28,13 @@ environment from the lore of liminal spaces: the shop itself, a listening room, 
 gallery, offices, car park, hotel corridor, ward, departure hall, empty supermarket, warehouse, and four whose names
 stay in their own language (駐車場, 창고, САД, الميدان). Floor, ceiling, wall colour, light and furniture change room by room.
 
+The neon on the walls never names the room. A sign that says "HOTEL CORRIDOR" tells you nothing you cannot see; the
+sign says JAMAIS VU, the word for the way a corridor you have never walked feels familiar. The yellow rooms carry
+XANTHOPSIA, the offices DYSCHRONOMETRIA, the ward HYPOESTHESIA, the departure hall DROMOMANIA, the car park
+DEREALIZATION, the empty supermarket ANHEDONIA, the listening room HYPERACUSIS. The name of the place stays in the
+status line at the top, where it is useful, and only there. Every theme declares both fields: `label` for the
+interface, `sign` for the wall.
+
 Every second wing, one cell wide, is outdoors: a courtyard, a street, a garden, a square. It is not a bigger room,
 it is the outside of the same plan. The outdoor wing is a single space, as long as the grid, with no ceiling: above
 your head a dome of sky with stars, beyond the parapet the shape of the city, and the walls that only touch the
