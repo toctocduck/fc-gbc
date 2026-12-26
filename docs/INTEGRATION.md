@@ -150,8 +150,14 @@ also a child of the camera: the cone follows the gaze with no per-frame maths.
 rectangle of the current room (`roomRect`), with a metre and a quarter of margin from the walls, dropped when it
 lands too far to the side or too close. The "is there room" test arrives from outside as a function (`free`), and
 the scene passes `pointFree(x, z, 0.34)`: if a piece of furniture is there it tries closer, and if there is no room
-the silhouette does not appear at all. It is seen only when the torch gives less than 12 per cent of light, rises
-in about half a second and drops in a fifth of a second.
+the silhouette does not appear at all. That choice happens once, though, not every frame: the function returns the
+chosen point as `anchor`, the scene keeps it while the room does not change, and a frame that receives an anchor
+reuses it untouched, recomputing only distance and fade. Turning the head therefore leaves the figure where it is;
+it used to be recomputed ahead of the gaze at every frame, which read as a shadow projected on the player. The
+anchor is dropped below three and a half metres, when the room changes, or when the point is no longer free, and a
+fresh one is chosen ahead; while the torch is on and the figure has already faded out the scene passes no anchor at
+all, so the spot can still follow the gaze without anyone seeing it, and freezes the moment the light goes off. It is seen only when the torch gives less than 12 per cent of light,
+rises in about half a second and drops in a fifth of a second.
 
 `js/station/listen.js` is a timer with hysteresis: 1.2 seconds of pressure to fire the event, twenty seconds of
 cooldown, and the event does not repeat until the key is released. `audio.js` exposes `setDuck(0..1)`,

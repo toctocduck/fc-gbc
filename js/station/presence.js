@@ -1,7 +1,14 @@
-// La sagoma: sta nella stanza in cui si e' adesso, davanti, e c'e' solo finche'
-// la torcia e' spenta. Non si avvicina, non insegue, non fa niente: se la luce
-// si accende sparisce, se si resta al buio resta li'. E' l'unica cosa che il
-// buio aggiunge invece di togliere.
+// La sagoma: sta nella stanza in cui si e' adesso, in un punto scelto una volta
+// sola, e c'e' solo finche' la torcia e' spenta. Non si avvicina, non insegue,
+// non fa niente: se la luce si accende sparisce, se si resta al buio resta li'.
+// E' l'unica cosa che il buio aggiunge invece di togliere.
+//
+// Il posto lo si sceglie quando compare, davanti agli occhi, e poi resta quello:
+// girandosi la sagoma non si sposta. Prima era ricalcolata a ogni frame nella
+// direzione dello sguardo, e il risultato era una silhouette sempre davanti a
+// chiunque guardasse, cioe' un'ombra proiettata addosso, che non ha senso. Il
+// posto torna a essere scelto solo quando si cambia stanza o quando ci si
+// avvicina troppo: li' la sagoma si ritira e il chiamante dimentica l'ancora.
 //
 // Sta qui e non nella scena perche' e' geometria da quattro righe: la stanza,
 // il punto davanti agli occhi, i limiti del locale. Cosi' si puo' controllare
@@ -15,12 +22,14 @@ export const PRESENCE_DEFAULTS = {
   maxLateral: 3.2,   // se finirebbe troppo di lato, meglio niente
   alphaFrom: 4.5,    // distanza da cui comincia a farsi vedere
   alphaTo: 9.0,      // distanza da cui e' pieno
+  closeBy: 3.4,      // sotto questa distanza si ritira e cambia posto
+  anchor: null,      // { x, z } scelto nei frame precedenti, se c'e'
   free: null,        // (x, z) => true se li' non c'e' un mobile
 };
 
 export function placePresence(viewer, room, rect, options = {}) {
   const cfg = { ...PRESENCE_DEFAULTS, ...options };
-  const hidden = { visible: false, x: 0, z: 0, distance: 0, forward: 0, lateral: 0, alpha: 0 };
+  const hidden = { visible: false, x: 0, z: 0, distance: 0, forward: 0, lateral: 0, alpha: 0, anchor: null, kept: false };
   if (!room || !rect || !viewer) return hidden;
 
   const width = rect.x1 - rect.x0;
@@ -36,6 +45,47 @@ export function placePresence(viewer, room, rect, options = {}) {
   const fz = -Math.cos(viewer.yaw);
   const free = typeof cfg.free === 'function' ? cfg.free : () => true;
 
+  // Distanza, componente avanti e componente di lato di un punto rispetto agli
+  // occhi. Servono per scegliere; per tenere il posto scelto conta la distanza.
+  function measure(x, z) {
+    const dx = x - viewer.x;
+    const dz = z - viewer.z;
+    return {
+      distance: Math.hypot(dx, dz),
+      forward: dx * fx + dz * fz,
+      lateral: Math.abs(dx * -fz + dz * fx),
+    };
+  }
+
+  function alphaFor(distance) {
+    const grown = (distance - cfg.alphaFrom) / Math.max(0.1, cfg.alphaTo - cfg.alphaFrom);
+    return Math.max(0.25, Math.min(1, grown));
+  }
+
+  const anchor = cfg.anchor;
+  if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.z)) {
+    const inside = anchor.x > rect.x0 && anchor.x < rect.x1 && anchor.z > rect.z0 && anchor.z < rect.z1;
+    const spot = measure(anchor.x, anchor.z);
+    // Il posto vale finche' e' dentro la stanza, lontano abbastanza da vedersi
+    // e libero: nessun ricalcolo legato allo sguardo, che e' il punto.
+    if (inside && spot.distance >= cfg.closeBy && free(anchor.x, anchor.z)) {
+      return {
+        visible: true,
+        x: anchor.x,
+        z: anchor.z,
+        distance: spot.distance,
+        forward: spot.forward,
+        lateral: spot.lateral,
+        alpha: alphaFor(spot.distance),
+        anchor: { x: anchor.x, z: anchor.z },
+        kept: true,
+      };
+    }
+    // Troppo vicina, fuori dalla stanza o dentro un mobile: si ritira. Il
+    // chiamante vede anchor null e al frame dopo ne sceglie un'altra.
+    return hidden;
+  }
+
   // Un tentativo a una certa distanza: la parete puo' accorciarlo, e allora il
   // punto si sposta di lato, che e' esattamente il caso da scartare.
   function attempt(scale) {
@@ -43,17 +93,19 @@ export function placePresence(viewer, room, rect, options = {}) {
     const wantedZ = viewer.z + fz * cfg.reach * scale;
     const x = Math.max(rect.x0 + marginX, Math.min(rect.x1 - marginX, wantedX));
     const z = Math.max(rect.z0 + marginZ, Math.min(rect.z1 - marginZ, wantedZ));
-    const dx = x - viewer.x;
-    const dz = z - viewer.z;
-    const forward = dx * fx + dz * fz;
-    // Componente perpendicolare al pugno di direzione: se e' grande, la parete
-    // ha spinto la sagoma fuori dallo sguardo e non vale la pena mostrarla.
-    const lateral = Math.abs(dx * -fz + dz * fx);
-    const distance = Math.hypot(dx, dz);
-    const visible = forward >= cfg.minDistance && lateral <= cfg.maxLateral;
-    const grown = (distance - cfg.alphaFrom) / Math.max(0.1, cfg.alphaTo - cfg.alphaFrom);
-    const alpha = visible ? Math.max(0.25, Math.min(1, grown)) : 0;
-    return { visible, x, z, distance, forward, lateral, alpha };
+    const spot = measure(x, z);
+    const visible = spot.forward >= cfg.minDistance && spot.lateral <= cfg.maxLateral;
+    return {
+      visible,
+      x,
+      z,
+      distance: spot.distance,
+      forward: spot.forward,
+      lateral: spot.lateral,
+      alpha: visible ? alphaFor(spot.distance) : 0,
+      anchor: visible ? { x, z } : null,
+      kept: false,
+    };
   }
 
   const spot = attempt(1);

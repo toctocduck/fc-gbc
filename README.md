@@ -92,12 +92,16 @@ room: it lights what is in front of you for twenty-six metres and does not light
 at the sides. With the torch off the ambient light also drops by twenty-two per cent: you can still see where you
 put your feet, but nothing can be read any more.
 
-In the dark a silhouette appears: a dark figure, still, nine and a half metres ahead, inside the room you are in. It
-does not come closer, does not chase, makes no sound, takes nothing away. If you switch the torch on it disappears
-in a fifth of a second; if you stay in the dark it stays there. If the room is short or the point ahead falls inside
-a piece of furniture, the figure moves closer, and if there is no room there either it does not appear at all:
-better nothing than a figure inside a shelf. The rule lives in `js/station/presence.js` and it is pure geometry, so
-the tests can check every room in eight directions and verify that it never ends up in a wall.
+In the dark a silhouette appears: a dark figure, still, inside the room you are in. Where it stands is decided once,
+when it shows up, nine and a half metres ahead of wherever you were looking, and then that is where it stays:
+turning around does not drag it along, and when you look back it is in the same place, not in a new one. It does not
+come closer, does not chase, makes no sound, takes nothing away. If you switch the torch on it disappears in a fifth
+of a second; if you stay in the dark it stays there. If you walk right up to it, closer than three and a half metres,
+it withdraws and a new spot is chosen ahead. If the room is short or the point ahead falls inside a piece of
+furniture, at that moment it moves closer, and if there is no room there either it does not appear at all: better
+nothing than a figure inside a shelf. The rule lives in `js/station/presence.js` and it is pure geometry, so the
+tests can check every room in eight directions and verify that it never ends up in a wall, and that a figure already
+chosen does not move when the head turns.
 
 Holding C listens: the music drops to eighteen per cent, the hum of the room rises, and after one second and two
 tenths you hear a low, distant thud, once only, then nothing for twenty seconds. It points at nothing and is good for
@@ -209,7 +213,7 @@ stays quiet for the rest of the walk.
 | `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, walk to the far door and back |
 | `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
 | `npm run test:help` | the command bar, the three transport buttons and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows, PREV and NEXT call the tracks, PAUSE becomes PLAY, the panel opens and closes, and every id the HUD looks for exists in the page |
-| `npm run test:mechanics` | torch, silhouette and listening without a browser: ninety seconds of light, recharge walking and standing, flicker below the threshold, silhouette inside the limits of every room, wait and cooldown of the listening |
+| `npm run test:mechanics` | torch, silhouette and listening without a browser: ninety seconds of light, recharge walking and standing, flicker below the threshold, silhouette inside the limits of every room and still in its place when the head turns, wait and cooldown of the listening |
 | `npm run test:scene` | builds the real scene with a fake three.js and draws it for twelve frames: it catches code errors, not rendering ones |
 | `npm run licences` | validates `assets/manifest.json` and refuses licences that are not allowed or files that are not declared |
 | `npm run check` | all seven, in order |

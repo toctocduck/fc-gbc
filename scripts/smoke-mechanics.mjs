@@ -101,6 +101,30 @@ ok(ahead.forward > 4, 'la sagoma sta davanti, non addosso');
 ok(ahead.lateral <= 3.2, 'la sagoma resta nel cono');
 ok(ahead.x >= rect.x0 && ahead.x <= rect.x1 && ahead.z >= rect.z0 && ahead.z <= rect.z1, 'la sagoma sta dentro la stanza');
 
+// Girarsi non deve spostarla: il posto si sceglie quando compare e poi resta.
+// Era il difetto segnalato: una silhouette sempre davanti a dove si guarda,
+// che sembrava un'ombra proiettata addosso invece di una cosa ferma in stanza.
+const stillThere = placePresence({ x: centre.x, z: centre.z, yaw: Math.PI }, room, rect, { anchor: ahead.anchor });
+equal(stillThere.visible, true, 'girandosi la sagoma resta al suo posto');
+near(stillThere.x, ahead.x, 0.001, 'girandosi la sagoma non si sposta in x');
+near(stillThere.z, ahead.z, 0.001, 'girandosi la sagoma non si sposta in z');
+equal(stillThere.kept, true, 'la sagoma tiene il posto scelto prima');
+// E girandosi indietro e' ancora la', non una nuova.
+const back = placePresence({ x: centre.x, z: centre.z, yaw: 0 }, room, rect, { anchor: stillThere.anchor });
+near(back.x, ahead.x, 0.001, 'tornando a guardare la sagoma e la stessa');
+// Avvicinandosi troppo si ritira, e il posto si sceglie di nuovo.
+const tooClose = placePresence({ x: ahead.x - 1.2, z: ahead.z, yaw: 0 }, room, rect, { anchor: ahead.anchor });
+equal(tooClose.visible, false, 'da vicino la sagoma si ritira');
+equal(tooClose.anchor, null, 'ritirandosi la sagoma dimentica il posto');
+// Dentro un mobile non ci sta: il posto si scarta e se ne sceglie un altro.
+const blockedSpot = placePresence(
+  { x: centre.x, z: centre.z, yaw: 0 },
+  room,
+  rect,
+  { anchor: { x: ahead.x, z: ahead.z }, free: () => false },
+);
+equal(blockedSpot.visible, false, 'un posto occupato da un mobile non tiene');
+
 const blind = placePresence({ x: centre.x, z: centre.z, yaw: 0 }, null, null);
 equal(blind.visible, false, 'senza stanza non c e nessuna sagoma');
 

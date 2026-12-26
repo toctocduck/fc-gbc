@@ -1147,6 +1147,11 @@ export function createScene(canvas, options = {}) {
   figure.renderOrder = 1;
   scene.add(figure);
   let figureAlpha = 0;
+  // Dove sta la sagoma adesso, e in che stanza: il posto scelto non cambia se
+  // ci si gira, cambia solo entrando in un'altra stanza o avvicinandosi.
+  const figureSpot = { x: 0, z: 0 };
+  let presenceAnchor = null;
+  let presenceRoom = null;
 
   // Polvere sospesa: nelle luci si vede, altrove no.
   const dustCount = 220;
@@ -1234,21 +1239,38 @@ export function createScene(canvas, options = {}) {
       const gloom = 0.78 + 0.22 * torchLevel;
       ambient.intensity += ((outdoors ? 0.95 : 0.55) * gloom - ambient.intensity) * blend;
 
-      // La sagoma: sta davanti, nella stanza in cui si e', e si vede solo se la
-      // torcia non sta facendo luce. Compare e sparisce con una dissolvenza
-      // breve, cosi' non appare di colpo quando si spegne.
+      // La sagoma: il posto lo si sceglie una volta, quando compare, e poi resta
+      // quello finche' si e' nella stanza. Prima veniva ricalcolata a ogni frame
+      // davanti agli occhi, quindi girandosi c'era sempre una silhouette davanti
+      // a dove si guardava: sembrava un'ombra proiettata, non una presenza. Si
+      // vede solo con la torcia spenta, e compare e sparisce con una dissolvenza
+      // breve, cosi' non appare di colpo.
+      if (!here || here.id !== presenceRoom) {
+        presenceRoom = here ? here.id : null;
+        presenceAnchor = null;
+      }
+      // Con la luce accesa, e la sagoma ormai svanita, il posto si puo' ancora
+      // spostare: nessuno la vede. Appena la luce si spegne il posto si ferma
+      // dov'e', e da li' in poi girare la testa non la sposta piu'.
+      const canReseat = torchLevel >= 0.12 && !figure.visible;
       const spot = placePresence(viewer, here, here ? roomRect(here) : null, {
+        anchor: canReseat ? null : presenceAnchor,
         free: (x, z) => pointFree(x, z, 0.34),
       });
+      presenceAnchor = spot.anchor;
       const wantFigure = spot.visible && torchLevel < 0.12;
       const wanted = wantFigure ? spot.alpha : 0;
       const speed = wanted > figureAlpha ? 2.4 : 6;
       figureAlpha += (wanted - figureAlpha) * Math.min(1, dt * speed);
       figure.visible = figureAlpha > 0.02;
+      if (spot.visible) {
+        figureSpot.x = spot.x;
+        figureSpot.z = spot.z;
+      }
       if (figure.visible) {
-        figure.position.set(spot.x, 0.95, spot.z);
+        figure.position.set(figureSpot.x, 0.95, figureSpot.z);
         // sempre di faccia a chi guarda: non e' un oggetto, e' una presenza
-        figure.rotation.y = Math.atan2(eye.x - spot.x, eye.z - spot.z);
+        figure.rotation.y = Math.atan2(eye.x - figureSpot.x, eye.z - figureSpot.z);
         figure.material.opacity = figureAlpha;
       }
 
@@ -1272,7 +1294,7 @@ export function createScene(canvas, options = {}) {
       ipod.setPaused(value);
     },
     // Per il banco di prova: se la sagoma sta venendo su o se ne sta andando.
-    presence: () => ({ visible: figure.visible, alpha: figureAlpha }),
+    presence: () => ({ visible: figure.visible, alpha: figureAlpha, x: figureSpot.x, z: figureSpot.z }),
     // Per il banco di prova: la nebbia del momento. Un test puo' cosi' vedere
     // che entrando in un cortile la nebbia si e' davvero aperta.
     fog: () => ({ density: scene.fog.density, color: scene.fog.color.getHexString() }),

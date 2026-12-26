@@ -63,6 +63,15 @@ scene.torch({ on: false, brightness: 0 });
 for (let frame = 0; frame < 90; frame += 1) scene.render(standing, 33);
 const dark = scene.presence();
 if (here && dark.alpha <= 0.05) problems.push('al buio la sagoma non compare');
+// Girarsi non deve spostarla: era il difetto segnalato (una silhouette sempre
+// davanti a dove si guarda, come un'ombra proiettata). Qui si guarda dall'altra
+// parte per novanta frame e la sagoma deve essere ancora nello stesso punto.
+const turned = { ...standing, yaw: standing.yaw + Math.PI };
+for (let frame = 0; frame < 90; frame += 1) scene.render(turned, 33);
+const afterTurn = scene.presence();
+if (Math.abs(afterTurn.x - dark.x) > 0.01 || Math.abs(afterTurn.z - dark.z) > 0.01) {
+  problems.push(`la sagoma si sposta girandosi: da ${dark.x.toFixed(1)},${dark.z.toFixed(1)} a ${afterTurn.x.toFixed(1)},${afterTurn.z.toFixed(1)}`);
+}
 scene.torch({ on: true, brightness: 1 });
 for (let frame = 0; frame < 60; frame += 1) scene.render(standing, 33);
 if (scene.presence().alpha > 0.05) problems.push('con la torcia accesa la sagoma resta visibile');

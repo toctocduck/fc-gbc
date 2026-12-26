@@ -123,6 +123,19 @@ export function installFakeThree() {
         };
       }
       if (/Material$/.test(prop)) return Material;
+      // Le geometrie si ricordano il proprio nome oltre agli argomenti: un test
+      // che misura gli ingombri deve sapere se una scatola e' una scatola o un
+      // piano, altrimenti prende l'altezza per la profondita'.
+      if (typeof prop === 'string' && /Geometry$/.test(prop)) {
+        const Named = class extends Obj {
+          constructor(...args) {
+            super(...args);
+            this.shape = prop;
+          }
+        };
+        target[prop] = Named;
+        return Named;
+      }
       if (prop === 'InstancedMesh') {
         return class InstancedMesh extends Obj {
           constructor(geometry, material, count) { super(); this.geometry = geometry; this.material = material; this.count = count; this.instanceMatrix = {}; this.instanceColor = {}; }
