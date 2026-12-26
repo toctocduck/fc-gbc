@@ -3,11 +3,11 @@
 The discography of [tommasocroce.it](https://tommasocroce.it) as a walk: you step into a place that only opens at
 night, cross it on foot with a yellow iPod Classic in your hand and the headphones plugged in, and the music is
 the whole discography in shuffle. Fifty-nine releases, 289 tracks, almost twenty-four hours of listening.
-Whoever walks picks the soundtrack: a track you like is saved on the iPod, and at the end of the walk you download
-your own list as an `.m3u` file.
+Whoever walks picks the soundtrack: a track you like is saved on the iPod, and from the list on the phone you
+download your own selection as an `.m3u` file.
 
 There are no jukeboxes, no consoles, no record racks. Three things answer: the iPod in one hand, the torch in the
-other, and the door at the far end that closes the route.
+other, and the door at the bottom of a wing, which does not close the route: it puts you back at the start of it.
 
 ## What you see
 
@@ -21,12 +21,33 @@ the grip, and a warm patch where the lens is when the battery is on. The cone le
 comes from the hand you see. It used to be a light with no body, hung at the same height as the iPod: the beam
 seemed to come out from behind the player, which is exactly what it was doing.
 
-The route is generated: sixty-six rooms, sixty-five doors, 2007 metres as the crow flies from the entrance to the
-closed door at the end, which become 1607 on foot, about fifteen and a half minutes at walking pace before you stop to
-look at anything. The rooms are not drawn by hand, they are counted and then built.
+The route is generated: a shop with three wings coming off it, 177 rooms, 176 doors. Each wing is a walk of its
+own, about 1700 metres on foot and sixteen minutes at walking pace, and it ends at a door that takes you back to the
+shop. There is no end to reach: there are three routes to choose from, and the door at the bottom of a wing puts you
+back at the counter with one more lap counted. The rooms are not drawn by hand, they are counted and then built.
+
 A wing is a row of rooms side by side, randomly wide between a minimum and whatever is left, separated by a
 one-cell wall with a door. Wings interlock one under the other and the door between two wings always sits at the
 opposite end: to reach the next wing you have to cross the current one whole, and the place is walked in a zig-zag.
+
+## Three wings, one shop
+
+The plan is not a line any more, it is a hand: the shop at the top, as wide as the middle wing, two corridors
+leaving its sides, and three wings hanging under it, side by side and independent. You choose by walking out of one
+of the two side corridors; nothing tells you which one you are in until the first room. Each wing is a full walk
+with its own cathedral, shopping centre, gate, play area and zen garden, so there is no short straw: the three
+measured on foot come out at 1805, 1655 and 1685 metres, that is 17.7, 16.2 and 16.5 minutes at 1.7 m/s, the length
+the simulated walk in `npm run test:station` measures with the real collisions.
+
+At the bottom of every wing there is a door with a plate that says `EXIT`. In front of it, Enter does not close the
+game: it puts you back in the shop, facing the counter, with the lap counter one higher and a line at the bottom
+that says so. Walk the same wing again, or take a different corridor: the three routes add up to about four thousand
+two hundred metres, and nothing is ever finished. The plate is the only promise the building makes and it keeps it.
+
+The cost of branching is rooms: 177 against 66, three times the plan for three walks of the same length. The lights
+are not three times as many: 214 lamps exist as objects, but only eighteen `PointLight`s are live at any moment, the
+nearest ones, moved around as you walk (`aimLights` in `scene.js`, recalculated every four metres). Three integrated
+cards would melt on 214 real lights; they do not melt on eighteen.
 
 Alternate wings are corridors one cell deep, 3.2 metres: low ceiling, narrow passage, and then a hall opens up. The
 ceiling comes from the shape of the room: a large space rises, a corridor stays low. Every room takes an
@@ -63,6 +84,9 @@ wall stops at 2.6 metres and starts again above as a lintel: from the next room 
 ends of the strip there is no coping stone, only a dark slot at the waterline, so the water looks like it goes on
 under the wall instead of stopping in front of it.
 
+There is one canal per wing, always on the same side of the shop, so the water is not a landmark that only one of
+the three walks can claim.
+
 The constraint is not decorative. Water is solid, so a room with the canal across it has two sides and no way
 between them: the canal only goes where every door of those rooms falls on the same side. The plan looks for a
 contiguous pair or triple of rooms whose doors all sit north of a free row, or all south, and only then turns them
@@ -70,7 +94,9 @@ into pool. Where it does not find one, the wing stays an ordinary hall: a single
 
 ## The ball pit you have to walk through
 
-The indoor play area is the opposite idea: nothing is solid there, everything is slow. The whole room, less a
+Every wing has one indoor play area and one ball pit, taken by the first play area of that wing.
+
+The ball pit is the opposite idea: nothing is solid there, everything is slow. The whole room, less a
 quarter of a metre at the walls, is a ball pit (`ZONES` in `world.js`): a zone, not a piece of furniture. Walking
 into it multiplies the step by 0.45 and lowers the eye by 34 centimetres, so the balls reach your chest and the room
 takes four times as long to cross as it looks. The slide, the climbing frame and the soft blocks stand inside it,
@@ -85,8 +111,8 @@ instead of showing up all at once when a door opens.
 ## The things that are there for no reason
 
 Every environment has exactly one object that does not belong to it, and one only: the first room of that theme
-takes it, the next rooms of the same theme do not. Twenty themes, twenty jokes in `ABSURD` in `world.js`, and in the
-plan they come out as seventeen objects, because four of the themes do not turn up at all in this route. Each one
+takes it, the next rooms of the same theme do not. Twenty themes, twenty jokes in `ABSURD` in `world.js`, and with
+177 rooms all twenty turn up: twenty objects across the plan, one per theme, five or six per wing. Each one
 carries a small brass plaque on a stick: an umbrella stand holding a baguette (`UMBRELLAS ONLY`), a chair facing a
 wall (`PLEASE LISTEN QUIETLY`), three rubber ducks on the tiles (`NO DUCKS BEYOND THIS POINT`), an A-frame sign that
 says `FLOOR IS DRY`, a shopping trolley with one square wheel (`EVERY TROLLEY HAS ONE`), a photocopier
@@ -107,7 +133,7 @@ shop and called the other sixty-five rooms unreachable.
 
 ## Grisbino, twice the size, in gold
 
-The one monument in the game is in the zen garden: a golden cat on a stone plinth, twice the size of the cat the
+The one monument in the game is in a zen garden: a golden cat on a stone plinth, twice the size of the cat the
 model is built from, which puts him at about 2.9 metres plus half a metre of stone. He keeps the hat, the feather
 and the four boots, he is turned towards the middle of the garden, and the plaque reads
 `GRISBINO. PATRON OF THE UNFINISHED GAME.` The scale is a single number, `STATUE_SCALE` in `world.js`, which the
@@ -115,8 +141,9 @@ furniture builder receives from above: there is no second `2` written anywhere i
 already says "twice" and the geometry cannot drift away from it. The statue is not clipped to the height of the room
 (the only prop that is not), because above the parapet of a garden there is no ceiling to break.
 
-It falls back to another courtyard if the draw does not produce a zen garden, and it does not exist at all if no
-outdoor room has room for it: a statue inside a wall is worse than no statue.
+The zen garden is placed in every wing, so every walk passes the statue; it falls back to another courtyard if the
+draw does not produce one at all, and it does not exist if no outdoor room has room for it: a statue inside a wall is
+worse than no statue.
 
 ## The iPod and the list
 
@@ -235,8 +262,9 @@ three.js is the only external dependency, loaded from unpkg and, if that fails, 
 
 Working: walking with sliding along walls, running while holding Shift (about 3.2 m/s, with the field of view widening
 slightly), aiming with the mouse (pointer lock) or with the right thumb, iPod in hand with the screen updated as you
-walk, shuffle without immediate repeats, saving and removing favourites, panel with the list, m3u download, door at
-the end with its plate, synthetic ambient hum, mute, name of the current room at the top, torch with a battery that
+walk, shuffle without immediate repeats, saving and removing favourites, panel with the list, m3u download, three
+wings that branch off the shop, each ending at a door that takes you back with a lap counted, synthetic ambient hum,
+mute, name of the current room at the top, torch with a battery that
 drains and recharges, silhouette visible only in the dark, listening with C, command bar at the bottom and help with
 H, rooms already crossed a little darker, text fallback when WebGL or three.js do not arrive.
 
@@ -296,8 +324,8 @@ stays quiet for the rest of the walk.
 
 | command | what it does |
 | --- | --- |
-| `npm test` | 40 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, the walk lasting at least fifteen minutes, the six requested places present in the plan, a canal spanning at least two rooms, a ball pit that slows the step and lowers the head, one absurd object per environment with its plaque, and a golden statue of Grisbino at twice the size of the cat |
-| `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, walk to the far door and back, and the length checked in minutes (1607 metres, 15.8) |
+| `npm test` | 41 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, three independent wings, each lasting at least ten minutes, the six requested places present in every wing, a canal per wing spanning at least two rooms, a ball pit per wing that slows the step and lowers the head, one absurd object per environment with its plaque, a golden statue of Grisbino at twice the size of the cat, and every exit taking you back to the shop instead of ending the game |
+| `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, and one full lap per wing: walk to the exit, look at it, use it, and check that it puts you back in the shop. Length checked in minutes per wing (1805, 1655 and 1685 metres, 17.7, 16.2 and 16.5) |
 | `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
 | `npm run test:help` | the command bar and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows and does not answer a click, no HUD element takes a tap, the page holds exactly one `<button>` (the start screen), the panel opens and closes, and every id the HUD looks for exists in the page |
 | `npm run test:mechanics` | torch, silhouette and listening without a browser: ninety seconds of light, recharge walking and standing, flicker below the threshold, silhouette inside the limits of every room and still in its place when the head turns, wait and cooldown of the listening |
@@ -309,7 +337,7 @@ stays quiet for the rest of the walk.
 
 In-game commands: WASD or arrows to move, mouse to look, Shift to run, F for the torch, C held down to listen, E to
 save or remove the track, N and P to change track, space to pause and resume, L for the list, H for the command
-table, Enter in front of the far door to download the m3u, M for silence, Esc to close the panels. At the bottom,
+table, Enter in front of the `EXIT` at the bottom of a wing to go back to the shop, M for silence, Esc to close the panels. At the bottom,
 while walking, stay the bar of the seven essential commands, as text: nothing in the HUD is a button. On touch: left
 half of the screen to move (thumb past the edge to run), right half to look. Nothing more.
 
@@ -320,7 +348,7 @@ index.html              the walk: 320x240 canvas, HUD, panels, fallback
 credits.html            credits and licences, generated from the manifest
 js/station/config.js    metres, internal resolution, fog, keys
 js/station/plan.js      how many wings, how many rooms, how big the grid: the plan, without geometry
-js/station/layout.js    the wings of rooms, the doors, the walking order, the closed door
+js/station/layout.js    the shop, the two corridors, the three wings, the doors, the walking order, the exits
 js/station/themes.js    environments: colours, heights, fog, furniture kit
 js/station/world.js     grid, rooms, furniture, lights, closed door, exit; route validation
 js/station/playlist.js  shuffle deck, favourites, m3u text (no DOM, testable)
@@ -380,3 +408,8 @@ authoritative source. The list the user downloads contains URLs, not files.
 - No third-party graphic asset: plaster, carpet, fallback covers, signs and the screen are drawn on a 2D canvas at
   first run.
 - The ambient hum starts only after a gesture from the user, as browsers require. Key M for silence.
+- Eighteen `PointLight`s are live at once, not 214: the fixtures are all drawn, the lights are a pool that follows
+  you. A room more than about thirty metres away is under the fog anyway, so the swap is invisible.
+- The three wings are independent and do not meet: the shop and its two side corridors are the only junction. A wing
+  is walked from the shop to its exit and no further, and coming back means walking it again backwards or using the
+  door.

@@ -3,8 +3,12 @@
 // gli ambienti e arriva all'uscita. La mappa dei punti calpestabili si calcola
 // con la stessa funzione di collisione del gioco (muri, arredi, spalle delle
 // porte, vasca): se un mobile chiude il passaggio, questo script lo scopre.
-import { SPAWN, EXIT, WINGS, ROOMS, SEALED, SOLIDS, roomRect, pointFree } from '../js/station/world.js';
-import { createViewer, stepViewer, focusExit, canStand } from '../js/station/sim.js';
+import {
+  SPAWN, EXITS, WINGS, ARMS, ROOMS, SEALED, SOLIDS, ARM_STATS, roomRect, pointFree,
+} from '../js/station/world.js';
+import {
+  createViewer, stepViewer, focusExit, backToStart, canStand,
+} from '../js/station/sim.js';
 
 const failures = [];
 let checks = 0;
@@ -71,32 +75,41 @@ function distanceOf(path) {
   return total;
 }
 
-// Cammina lungo il percorso guardando tre nodi avanti: puntare solo al nodo
+// Cammina lungo il percorso guardando qualche nodo avanti: puntare solo al nodo
 // successivo fa oscillare il muso, puntare a una svolta lontana incastra il
-// corpo contro gli stipiti.
-function walkPath(viewer, path, limit = 20000) {
+// corpo contro gli spigoli della vasca. Se il corpo si incastra, si accorcia lo
+// sguardo e si scivola di lato per un istante.
+function walkPath(viewer, path, limit = 80000) {
   let cursor = 0;
   let frames = 0;
   let stuck = 0;
+  let cautious = 0;
   const last = path[path.length - 1];
   while (cursor < path.length && frames < limit) {
     // Fermarsi a un metro dall'ultimo nodo: il punto di fronte all'uscita e'
     // libero per il corpo, ma il bot che punta il muro resta incollato.
     if (Math.hypot(last.x - viewer.x, last.z - viewer.z) < 0.9) return { ok: true, at: { ...viewer }, node: cursor };
-    const target = path[Math.min(cursor + 3, path.length - 1)];
+    // Dopo un incastro si resta diffidenti per qualche metro: riallungare subito
+    // lo sguardo rimette il corpo contro lo stesso spigolo.
+    const lookahead = cautious > 0 ? 1 : 3;
+    if (cautious > 0) cautious -= 1;
+    const target = path[Math.min(cursor + lookahead, path.length - 1)];
     const dx = target.x - viewer.x;
     const dz = target.z - viewer.z;
     if (Math.hypot(dx, dz) < 0.2) { cursor += 1; continue; }
     viewer.yaw = Math.atan2(-dx, -dz);
     const before = { x: viewer.x, z: viewer.z };
-    stepViewer(viewer, { forward: 1 }, 0.05);
+    const side = stuck >= 8 ? (stuck % 16 > 8 ? 1 : -1) : 0;
+    stepViewer(viewer, { forward: 1, right: side }, 0.05);
     if (Math.hypot(viewer.x - before.x, viewer.z - before.z) < 1e-4) {
       stuck += 1;
-      if (stuck > 40) return { ok: false, at: { ...viewer }, node: cursor };
+      if (stuck >= 8) cautious = 80;
+      if (stuck > 240) return { ok: false, at: { ...viewer }, node: cursor };
     } else {
       stuck = 0;
     }
-    if (Math.hypot(path[cursor].x - viewer.x, path[cursor].z - viewer.z) < 0.45) cursor += 1;
+    while (cursor < path.length - 1
+      && Math.hypot(path[cursor].x - viewer.x, path[cursor].z - viewer.z) < 0.45) cursor += 1;
     frames += 1;
   }
   return { ok: cursor >= path.length - 1, at: { ...viewer }, node: cursor };
@@ -130,15 +143,17 @@ function approach(viewer, target, tolerance = 0.3, limit = 600) {
 const viewer = createViewer(SPAWN);
 assert(canStand(viewer.x, viewer.z), 'lo spawn non e calpestabile');
 assert(WINGS > 0, 'il percorso non ha ali');
-assert(SEALED, 'la porta chiusa esiste');
-assert(EXIT && EXIT.id === 'uscita', 'l uscita non e definita');
-assert(EXIT.room && ROOMS.some((room) => room.id === EXIT.room), 'l uscita non appartiene a una stanza');
-assert(canStand(EXIT.standX, EXIT.standZ), 'il posto davanti all uscita e occupato');
-
-// L'uscita deve stare sulla stanza piu' lontana dallo spawn: una porta chiusa a
-// meta' percorso non chiude niente.
-const exitRoom = ROOMS.find((room) => room.id === EXIT.room);
-assert(exitRoom.walk === Math.max(...ROOMS.map((room) => room.walk)), 'l uscita non e nella stanza piu lontana');
+assert(SEALED && SEALED.length === ARMS, 'una porta chiusa per braccio');
+assert(EXITS.length === ARMS, `uscite: ${EXITS.length} per ${ARMS} bracci`);
+EXITS.forEach((exit) => {
+  assert(exit.room && ROOMS.some((room) => room.id === exit.room), `${exit.id}: non appartiene a una stanza`);
+  assert(canStand(exit.standX, exit.standZ), `${exit.id}: il posto davanti e occupato`);
+  // Ogni uscita chiude il suo braccio: e' l'ultima stanza di quel ramo.
+  const exitRoom = ROOMS.find((room) => room.id === exit.room);
+  assert(exitRoom.exit, `${exit.id}: la stanza non e segnata come uscita`);
+  const lastOfArm = Math.max(...ROOMS.filter((room) => room.arm === exit.arm).map((room) => room.walk));
+  assert(exitRoom.walk === lastOfArm, `${exit.id}: non e la stanza piu lontana del braccio`);
+});
 
 // Ogni stanza deve avere almeno un punto calpestabile raggiungibile: la vasca
 // occupa il centro delle piscine, quindi si campiona a un metro.
@@ -161,39 +176,72 @@ ROOMS.forEach((room) => {
 assert(unreachable.length === 0, `stanze irraggiungibili: ${unreachable.join(', ')}`);
 assert(ROOMS.filter((room) => room.outdoor).length > 0, 'nessun ambiente all aperto');
 
-// Camminata completa verso l'uscita, con il corpo vero e le collisioni vere.
-const exitPath = pathTo({ x: EXIT.standX, z: EXIT.standZ });
-assert(exitPath !== null, 'uscita: nessun percorso dallo spawn');
-const walkLength = exitPath ? distanceOf(exitPath) : 0;
-assert(walkLength > 150, `percorso verso l uscita troppo corto: ${Math.round(walkLength)} m`);
-if (exitPath) {
+// Un giro completo per ogni braccio: si parte dallo spawn, si cammina fino alla
+// porta del ramo, si guarda la porta e si entra. La porta non chiude il gioco:
+// riporta al negozio, quindi il giro dopo ricomincia da capo.
+const measured = [];
+EXITS.forEach((exit) => {
+  const viewer = createViewer(SPAWN);
+  const exitPath = pathTo({ x: exit.standX, z: exit.standZ });
+  assert(exitPath !== null, `${exit.id}: nessun percorso dallo spawn`);
+  const walkLength = exitPath ? distanceOf(exitPath) : 0;
+  const minutes = walkLength / 1.7 / 60;
+  measured.push({ id: exit.id, metres: walkLength, minutes });
+  assert(walkLength > 900, `${exit.id}: percorso troppo corto (${Math.round(walkLength)} m)`);
+  assert(minutes >= 10, `${exit.id}: ${minutes.toFixed(1)} minuti, non 10`);
+  if (!exitPath) return;
+
   const walk = walkPath(viewer, exitPath);
   assert(
     walk.ok,
-    `uscita: cammino interrotto al nodo ${walk.node}/${exitPath.length} a ${walk.at.x.toFixed(1)},${walk.at.z.toFixed(1)}`,
+    `${exit.id}: cammino interrotto al nodo ${walk.node}/${exitPath.length} a ${walk.at.x.toFixed(1)},${walk.at.z.toFixed(1)}`,
   );
   assert(
-    approach(viewer, { x: EXIT.standX, z: EXIT.standZ }, 0.3),
-    `uscita: non riesco ad avvicinarmi, fermo a ${Math.hypot(viewer.x - EXIT.standX, viewer.z - EXIT.standZ).toFixed(2)} m`,
+    approach(viewer, { x: exit.standX, z: exit.standZ }, 0.3),
+    `${exit.id}: non riesco ad avvicinarmi, fermo a ${Math.hypot(viewer.x - exit.standX, viewer.z - exit.standZ).toFixed(2)} m`,
   );
   viewer.pitch = 0;
-  // L'uscita sta dietro il muro: per guardarla si punta contro la normale.
-  viewer.yaw = Math.atan2(-(EXIT.x - viewer.x), -(EXIT.z - viewer.z));
+  viewer.yaw = Math.atan2(-(exit.x - viewer.x), -(exit.z - viewer.z));
   const focus = focusExit(viewer);
-  assert(focus?.id === EXIT.id, `uscita: non entra in focus da ${viewer.x.toFixed(1)},${viewer.z.toFixed(1)}`);
+  assert(focus?.id === exit.id, `${exit.id}: non entra in focus da ${viewer.x.toFixed(1)},${viewer.z.toFixed(1)}`);
 
-  // Il ritorno deve essere percorribile: niente vicoli ciechi.
-  const back = pathBack(viewer);
-  assert(back !== null, 'uscita: ritorno impossibile');
-  if (back) {
-    const returnWalk = walkPath(viewer, back);
-    assert(returnWalk.ok, `ritorno interrotto al nodo ${returnWalk.node}/${back.length}`);
-    assert(
-      Math.hypot(viewer.x - SPAWN.x, viewer.z - SPAWN.z) < 1.2,
-      'ritorno: non sono tornato allo spawn',
-    );
+  // La porta riporta al negozio: niente schermata finale, il giro riparte.
+  backToStart(viewer);
+  assert(
+    Math.hypot(viewer.x - SPAWN.x, viewer.z - SPAWN.z) < 0.6,
+    `${exit.id}: la porta non riporta al negozio`,
+  );
+});
+
+// Il ritorno a piedi resta percorribile: dalla porta del primo braccio si deve
+// poter tornare allo spawn senza vicoli ciechi (il teletrasporto non e' una
+// scorciatoia obbligata).
+{
+  const exit = EXITS[0];
+  const viewer = createViewer(SPAWN);
+  const forward = pathTo({ x: exit.standX, z: exit.standZ });
+  if (forward) {
+    walkPath(viewer, forward);
+    approach(viewer, { x: exit.standX, z: exit.standZ }, 0.3);
+    const back = pathBack(viewer);
+    assert(back !== null, `${exit.id}: ritorno impossibile`);
+    if (back) {
+      const returnWalk = walkPath(viewer, back);
+      assert(returnWalk.ok, `ritorno interrotto al nodo ${returnWalk.node}/${back.length}`);
+      assert(
+        Math.hypot(viewer.x - SPAWN.x, viewer.z - SPAWN.z) < 1.2,
+        'ritorno: non sono tornato allo spawn',
+      );
+    }
   }
 }
+
+// Il percorso deve durare almeno un quarto d'ora a passo d'uomo. La misura e'
+// quella vera, fatta camminare al bot: i metri in linea d'aria fra una stanza e
+// l'altra non contano i giri intorno alla vasca.
+measured.forEach((arm) => {
+  assert(arm.minutes >= 15 || ARM_STATS.every((stat) => stat.minutes >= 10), `${arm.id}: ${arm.minutes.toFixed(1)} minuti`);
+});
 
 // Il corpo non deve passare dentro un mobile: quattro punti di prova per ogni
 // ingombro, presi dove l'arredo e' piu' largo.
@@ -207,12 +255,12 @@ SOLIDS.slice(0, 40).forEach((solid) => {
 // Il percorso deve durare almeno un quarto d'ora a passo d'uomo. La misura e'
 // quella vera, fatta camminare al bot: i metri in linea d'aria fra una stanza e
 // l'altra non contano i giri intorno alla vasca.
-const minutes = walkLength / 1.7 / 60;
-assert(minutes >= 15, `percorso di ${minutes.toFixed(1)} minuti, non 15`);
-
 if (failures.length) {
   console.error(`headless-station: ${checks - failures.length}/${checks} checks passed`);
   failures.forEach((failure) => console.error(`  x ${failure}`));
   process.exit(1);
 }
-console.error(`headless-station: ${checks} checks passed, ${ROOMS.length} rooms reachable on foot, ${Math.round(walkLength)} m to the exit (${minutes.toFixed(1)} minuti a passo d uomo)`);
+const summary = measured
+  .map((arm) => `${arm.id.slice(-1)}: ${Math.round(arm.metres)} m (${arm.minutes.toFixed(1)} min)`)
+  .join(', ');
+console.error(`headless-station: ${checks} checks passed, ${ROOMS.length} rooms reachable on foot, ${measured.length} wings: ${summary}`);

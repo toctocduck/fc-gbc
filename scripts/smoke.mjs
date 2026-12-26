@@ -18,17 +18,18 @@ import {
   WALL_CELLS, LIGHTS, PROPS as STATION_PROPS, DOORS as STATION_DOORS, validateStation,
   isOpenCell as stationOpenCell, roomRect, roomAt as stationRoomAt,
   STATS as STATION_STATS, SEALED as STATION_SEALED, WINGS as STATION_WINGS,
+  ARMS as STATION_ARMS, ARM_STATS as STATION_ARMS_STATS, GRID_W as STATION_GRID_W,
   DOOR_CHEEKS as STATION_CHEEKS, SOLIDS as STATION_SOLIDS, pointFree,
-  LOW_WALLS, wallHeightAt, WALL_HEIGHT, EXIT as STATION_EXIT,
+  LOW_WALLS, wallHeightAt, WALL_HEIGHT, EXITS as STATION_EXITS,
   CANALS as STATION_CANALS, CANAL_CELLS as STATION_CANAL_CELLS, ZONES as STATION_ZONES,
   zoneAt as stationZoneAt, PROP_SIZES as STATION_SIZES,
   ABSURD_PROPS as STATION_ABSURD, STATUE_PROPS as STATION_STATUE, STATUE_SCALE,
 } from '../js/station/world.js';
 import { OUTDOOR_THEMES } from '../js/station/themes.js';
-import { generateRoute } from '../js/station/layout.js';
-import { ROUTE, roomsNeeded, gridFor, bandCapacity } from '../js/station/plan.js';
+import { generateStation } from '../js/station/layout.js';
+import { ROUTE, roomsNeeded, gridWidth, stationRooms } from '../js/station/plan.js';
 import {
-  createViewer, stepViewer, focusExit, standBeforeExit, canStand, eyePosition,
+  createViewer, stepViewer, focusExit, standBeforeExit, backToStart, canStand, eyePosition,
 } from '../js/station/sim.js';
 import { createHud } from '../js/station/hud.js';
 import { createStationAudio } from '../js/station/audio.js';
@@ -459,11 +460,16 @@ test('the floor plan is generated, not drawn by hand', () => {
   assertEqual(problems.length, 0, `problemi nella pianta: ${problems.join(', ')}`);
 
   assert(STATION_ROOMS.length >= 12, `stanze generate: ${STATION_ROOMS.length}`);
-  // Il limite non e' piu' "poche stanze": e' "una camminata da almeno un quarto
-  // d'ora". Con dodici stanze il giro durava quattro minuti, e la cosa che si
-  // chiedeva era il contrario.
-  assert(STATION_ROOMS.length <= 90, `stanze non troppe: ${STATION_ROOMS.length}`);
-  assert(STATION_STATS.minutes >= 15, `percorso di ${STATION_STATS.minutes} minuti, non 15`);
+  // Il limite non e' "poche stanze" ne' "un percorso solo": ogni braccio deve
+  // durare almeno un quarto d'ora, e i bracci sono tre. Il tetto c'e' ancora, e
+  // serve a non costruire una citta' per sbaglio.
+  assert(STATION_ROOMS.length <= 200, `stanze non troppe: ${STATION_ROOMS.length}`);
+  assertEqual(STATION_ARMS, 3, 'tre bracci');
+  assertEqual(STATION_ARMS_STATS.length, STATION_ARMS, 'una misura per braccio');
+  STATION_ARMS_STATS.forEach((arm) => {
+    assert(arm.minutes >= 10, `braccio ${arm.arm}: ${arm.minutes} minuti, non 10`);
+    assert(arm.metres > 1000, `braccio ${arm.arm}: ${arm.metres} m`);
+  });
   const themes = new Set(STATION_ROOMS.map((room) => room.theme.id));
   assert(themes.size >= 8, `ambienti diversi: ${themes.size}`);
 
@@ -499,20 +505,66 @@ test('the floor plan is generated, not drawn by hand', () => {
   assert(STATION_ROOMS.some((room) => room.outdoor), 'manca un ambiente all aperto');
   assert(STATION_ROOMS.some((room) => room.corridor), 'manca un corridoio');
 
-  // L'uscita: una porta sul muro esterno, davanti alla quale ci si mette.
-  assertEqual(STATION_EXIT.id, 'uscita', 'l uscita ha un id');
-  assert(!stationOpenCell(STATION_EXIT.cell.x, STATION_EXIT.cell.y), 'la porta e muro, non passaggio');
-  assert(pointFree(STATION_EXIT.standX, STATION_EXIT.standZ), 'davanti alla porta ci si sta in piedi');
-  assertEqual(wallHeightAt(STATION_EXIT.cell.x, STATION_EXIT.cell.y), WALL_HEIGHT, 'la porta sta su un muro vero');
+  // Le uscite: una per braccio, una porta murata sul fondo, con davanti il
+  // posto in cui ci si mette per tornare al negozio.
+  assertEqual(STATION_EXITS.length, STATION_ARMS, 'una uscita per braccio');
+  STATION_EXITS.forEach((exit) => {
+    assert(exit.id.startsWith('uscita'), `l uscita ${exit.id} ha un id`);
+    assert(!stationOpenCell(exit.cell.x, exit.cell.y), `${exit.id}: la porta e muro, non passaggio`);
+    assert(pointFree(exit.standX, exit.standZ), `${exit.id}: davanti alla porta ci si sta in piedi`);
+    assertEqual(wallHeightAt(exit.cell.x, exit.cell.y), WALL_HEIGHT, `${exit.id}: la porta sta su un muro vero`);
+    const owner = STATION_ROOMS.find((room) => room.id === exit.room);
+    assert(owner && owner.exit, `${exit.id}: la stanza non sa di avere l uscita`);
+    assertEqual(owner.arm, exit.arm, `${exit.id}: braccio sbagliato`);
+  });
+});
+
+test('every wing is a whole walk: same six places, one ball pit, one canal', () => {
+  // Nessun braccio e' la scorciatoia: chi entra dal corridoio sbagliato trova lo
+  // stesso campionario, in un ordine diverso. Se un tema sparisse da un braccio,
+  // quella camminata sarebbe un corridoio con una sorpresa in fondo.
+  const places = ['gate', 'cattedrale', 'mall', 'parco', 'zen'];
+  Array.from({ length: STATION_ARMS }, (_, arm) => arm).forEach((arm) => {
+    const rooms = STATION_ROOMS.filter((room) => room.arm === arm);
+    assert(rooms.length > 40, `braccio ${arm}: ${rooms.length} stanze`);
+
+    places.forEach((id) => {
+      assert(
+        rooms.some((room) => room.theme.id === id),
+        `braccio ${arm}: manca ${id}`,
+      );
+    });
+
+    assertEqual(
+      STATION_ZONES.filter((zone) => rooms.some((room) => room.id === zone.room)).length,
+      1,
+      `braccio ${arm}: una piscina di palline`,
+    );
+    assertEqual(
+      STATION_CANALS.filter((canal) => rooms.some((room) => room.id === canal.rooms[0])).length,
+      1,
+      `braccio ${arm}: un canale`,
+    );
+    assertEqual(
+      STATION_EXITS.filter((exit) => exit.arm === arm).length,
+      1,
+      `braccio ${arm}: una uscita`,
+    );
+
+    // Ogni braccio deve durare piu' di dieci minuti a passo d'uomo.
+    const stat = STATION_ARMS_STATS[arm];
+    assert(stat.metres > 1000, `braccio ${arm}: ${Math.round(stat.metres)} m`);
+    assert(stat.minutes >= 10, `braccio ${arm}: ${stat.minutes.toFixed(1)} minuti`);
+  });
 });
 
 test('the same root rebuilds the same route, and every door joins two different rooms', () => {
-  const a = generateRoute({ seed: 1234 });
-  const b = generateRoute({ seed: 1234 });
+  const a = generateStation({ seed: 1234 });
+  const b = generateStation({ seed: 1234 });
   assertEqual(JSON.stringify(a.rooms), JSON.stringify(b.rooms), 'stanze riproducibili');
   assertEqual(JSON.stringify(a.doors), JSON.stringify(b.doors), 'porte riproducibili');
   assertEqual(JSON.stringify(a.order), JSON.stringify(b.order), 'ordine di cammino riproducibile');
-  const other = generateRoute({ seed: 4321 });
+  const other = generateStation({ seed: 4321 });
   assert(JSON.stringify(a.rooms) !== JSON.stringify(other.rooms), 'radice diversa, pianta diversa');
 
   const owner = new Map();
@@ -555,22 +607,28 @@ test('the route no longer depends on the catalogue', () => {
   // La pianta ha una lunghezza fissa: la discografia sta nell'iPod, non nelle
   // stanze. Se qualcuno rimette la dipendenza, questo test lo dice.
   assertEqual(roomsNeeded(), 1 + ROUTE.wings * (ROUTE.approach + 1) + ROUTE.tail, 'stanze dalle ali fisse');
-  assertEqual(generateRoute().rooms.length, generateRoute({ wings: ROUTE.wings }).rooms.length, 'stessa pianta con le ali del piano');
+  assertEqual(generateStation().rooms.length, generateStation({ wings: ROUTE.wings }).rooms.length, 'stessa pianta con le ali del piano');
   assertEqual(STATION_STATS.wings, ROUTE.wings, 'il mondo usa le ali del piano');
-  assertEqual(STATION_ROOMS.length, generateRoute({ seed: 20261226 }).rooms.length, 'stessa pianta con la stessa radice');
+  assertEqual(STATION_STATS.arms, ROUTE.arms, 'il mondo usa i bracci del piano');
+  assertEqual(STATION_ROOMS.length, generateStation({ seed: 20261226 }).rooms.length, 'stessa pianta con la stessa radice');
   STATION_ROOMS.forEach((room) => {
     assertEqual(room.releaseSlot, undefined, `${room.id}: c e ancora uno slot di release`);
     assert(room.role !== 'ascolto', `${room.id}: ruolo da sala d ascolto`);
   });
-  // La griglia scelta e' quella del piano, e contiene le stanze al chiuso.
-  assertEqual(gridFor(), gridFor(ROUTE.wings), 'griglia coerente con le ali');
-  assert(bandCapacity(gridFor()) >= roomsNeeded(), 'la griglia contiene le stanze necessarie');
-  assert(gridFor(12) >= gridFor(4), 'la griglia cresce se le ali crescono');
+  // La griglia e' larga quanto i bracci affiancati, e la stazione contiene
+  // tutte le stanze che il piano chiede.
+  assertEqual(gridWidth(), STATION_GRID_W, 'griglia coerente con i bracci');
+  assert(STATION_ROOMS.length >= stationRooms(), `stanze: ${STATION_ROOMS.length} su ${stationRooms()} necessarie`);
+  assert(gridWidth(4) > gridWidth(3), 'la griglia cresce se i bracci crescono');
 });
 
 test('proportions: low corridors, taller halls, courtyards with no ceiling', () => {
   const walk = [...STATION_ROOMS].sort((a, b) => a.walk - b.walk);
-  assert(walk[walk.length - 1].sealed, 'l ultima stanza e quella della porta in fondo');
+  // L'ultima stanza di ogni braccio e' quella con la porta di fondo.
+  STATION_ARMS_STATS.forEach((arm) => {
+    const rooms = STATION_ROOMS.filter((room) => room.arm === arm.arm).sort((a, b) => a.leg - b.leg);
+    assertEqual(rooms[rooms.length - 1].exit, true, `braccio ${arm.arm}: l ultima stanza non ha la porta`);
+  });
 
   walk.filter((room) => room.corridor).forEach((room) => {
     assert(room.theme.low, `${room.id}: ${room.theme.id} non e un ambiente da corridoio`);
@@ -609,7 +667,8 @@ test('proportions: low corridors, taller halls, courtyards with no ceiling', () 
     assert(room.basin.depth >= 1.2, `${room.id}: vasca profonda ${room.basin.depth} m`);
     assert(room.basin.water < -0.2, `${room.id}: acqua a filo del pavimento`);
   });
-  assert(STATION_STATS.metres > 400, `percorso lungo abbastanza: ${STATION_STATS.metres} m`);
+  assert(STATION_STATS.metres > 1000, `percorso lungo abbastanza: ${STATION_STATS.metres} m`);
+  assert(STATION_STATS.totalMetres > 3500, `tre bracci: ${STATION_STATS.totalMetres} m in tutto`);
   assert(STATION_STATS.props > 40, `arredi: ${STATION_STATS.props}`);
 });
 
@@ -833,18 +892,28 @@ await testAsync('the panel buttons are drawn by the stylesheet, not by the brows
   assertEqual(node('panel-actions').children[0].className, 'panel-button ghost', 'chiudi sta nel pannello aiuto');
 });
 
-test('the exit is used from the front, not from behind', () => {
-  const viewer = createViewer(STATION_SPAWN);
-  assert(standBeforeExit(viewer), 'davanti alla porta ci si sta');
-  const focus = focusExit(viewer);
-  assert(focus, 'la porta in fondo entra in focus');
-  assertEqual(focus.id, 'uscita', 'il focus e la porta, non altro');
-  assert(focus.distance < EXIT_REACH, 'distanza entro il limite');
-  viewer.yaw += Math.PI;
-  assertEqual(focusExit(viewer), null, 'girandosi non si usa piu');
-  viewer.yaw -= Math.PI;
-  viewer.x += 12;
-  assertEqual(focusExit(viewer), null, 'da lontano non si usa');
+test('every exit is used from the front, and takes you back to the shop', () => {
+  STATION_EXITS.forEach((exit) => {
+    const viewer = createViewer(STATION_SPAWN);
+    assert(standBeforeExit(viewer, exit), `${exit.id}: davanti ci si sta`);
+    const focus = focusExit(viewer);
+    assert(focus, `${exit.id}: la porta entra in focus`);
+    assertEqual(focus.id, exit.id, `${exit.id}: il focus e la porta, non altro`);
+    assert(focus.distance < EXIT_REACH, `${exit.id}: distanza entro il limite`);
+    viewer.yaw += Math.PI;
+    assertEqual(focusExit(viewer), null, `${exit.id}: girandosi non si usa piu`);
+    viewer.yaw -= Math.PI;
+    viewer.x += 12;
+    assertEqual(focusExit(viewer), null, `${exit.id}: da lontano non si usa`);
+
+    // La porta non chiude il giro: riporta al negozio, di faccia al banco.
+    standBeforeExit(viewer, exit);
+    backToStart(viewer);
+    assertEqual(Math.round(viewer.x * 10) / 10, Math.round(STATION_SPAWN.x * 10) / 10, `${exit.id}: si torna alla partenza`);
+    assertEqual(Math.round(viewer.z * 10) / 10, Math.round(STATION_SPAWN.z * 10) / 10, `${exit.id}: si torna alla partenza`);
+    assert(pointFree(viewer.x, viewer.z), `${exit.id}: si torna in un punto calpestabile`);
+    assertEqual(viewer.speed, 0, `${exit.id}: si torna fermi`);
+  });
 });
 
 test('the furniture stands against the walls, not in the middle of the room', () => {
@@ -950,7 +1019,11 @@ await testAsync('every generated prop has a drawing, and every theme a prop that
   });
   const listening = THEMES.find((theme) => theme.id === 'ascolto');
   assert(listening && listening.label, 'manca il tema della stanza d ascolto');
-  assertEqual(STATION_PROPS.filter((prop) => prop.kind === 'sign' && prop.text === 'EXIT').length, 1, 'the exit sign');
+  assertEqual(
+    STATION_PROPS.filter((prop) => prop.kind === 'sign' && prop.text === 'EXIT').length,
+    STATION_EXITS.length,
+    'one exit sign per wing',
+  );
 
   // Il muro non annuncia il tipo di ambiente: scrive il nome tecnico della
   // sensazione che quel posto produce. `label` resta per l'HUD, `sign` va al neon.

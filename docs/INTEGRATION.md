@@ -62,17 +62,28 @@ make the check fail. As long as the playlist stays the source, there is no Fairc
 
 ## The floor plan does not depend on the catalogue
 
-The plan is not a file of coordinates: it is a function of `ROUTE.wings`, a fixed number (15). With 59 releases one
-room per release does not hold up: the route would grow to hundreds of metres and every release would move the
-map under the feet of whoever had learned it. The discography lives in the iPod, not in the number of rooms.
+The plan is not a file of coordinates: it is a function of `ROUTE.arms` (3) and `ROUTE.wings` (12 per arm). With 59
+releases one room per release does not hold up: the route would grow to hundreds of metres and every release would
+move the map under the feet of whoever had learned it. The discography lives in the iPod, not in the number of rooms.
 
-The route has 66 rooms in 10 wings, 2007 m as the crow flies and 1607 m on foot to the far door, which is 15.8 minutes at the walking pace of `WALK` (1.7 m/s) and more than that in practice, because the ball
-pit halves the step. Fifteen wings were not a guess: at 10 the route lasts eleven minutes, at 12 thirteen, at 14
-fifteen, and at 16 the plan produces 75 rooms but no longer validates (about fifty rooms lose their standing room,
-because the furniture starts to close the passages). Fifteen is the last number that comes out walkable with this
-band arithmetic; below it the walk is shorter than the quarter of an hour that was asked for. At the end there is a
-closed door with its plate: it no longer lists missing releases, because nothing is missing, it is only the exit.
-It is used from up close and by looking at it, and when you stand in front of it the download command is live.
+The route is a hand, not a line: the shop at the top, as wide as the middle arm, one corridor leaving each of its
+sides, and three independent arms below, side by side. `generateArm` builds one arm in its own local coordinates
+(1..width, 1..height) exactly as the old single route was built, and `generateStation` translates it into its slot
+and adds the door that joins the corridor to the first room. The grid is therefore `2 + arms * armWidth + (arms - 1)`
+cells wide: 103x58, not the 33x58 of a single arm.
+
+The numbers: 177 rooms, 176 doors, 42 bands. As the crow flies the arms are 1475, 1341 and 1378 m; on foot, measured
+by the bot with the real collisions, 1805, 1655 and 1685 m, which at `WALK` (1.7 m/s) is 17.7, 16.2 and 16.5
+minutes. Twelve wings per arm were not a guess either: the binding constraint with three arms is the height of the
+grid, not the standing room, and twelve is where each arm still clears sixteen minutes on foot while the whole plan
+stays inside 140 m per arm.
+
+At the bottom of every arm there is a closed door with its plate: it no longer lists missing releases, because
+nothing is missing, it is only the exit. There are three, one per arm (`EXITS` in `world.js`, `EXIT` is the first for
+backwards compatibility), and using one does not end the game: `sim.backToStart(viewer)` puts the body back at
+`SPAWN`, facing the counter, and `main.js` counts the lap and says so in a line at the bottom. The plates are read
+from up close and by looking at them, and the focus picks the exit with the best angle, so standing between two
+never picks the wrong one.
 
 Alternate wings are corridors one cell deep (3.2 m): low ceiling, corridor theme (hotel, offices, ward, car park,
 yellow rooms). Even wings are halls three or four cells deep, and their ceiling starts from the theme and rises
@@ -117,6 +128,8 @@ the sky above your head.
 Two places in `world.js` are not furniture but geometry of the room, and both are declared as data so the tests can
 walk them.
 
+There are three canals, one per arm, each in a contiguous pair or triple of rooms of that arm.
+
 A canal (`CANALS`) is a basin that continues through two or three rooms in a row: `room.basin` gets
 `canal: <id>`, `coping: 0`, spans the full width of the room and sits on one cell row, so the hole in the floor
 aligns with the cell grid and with the walls. `CANAL_CELLS` collects the wall cells the water crosses: the scene
@@ -139,12 +152,15 @@ furniture in those rooms, because everything else would be a bench floating in c
 
 ### The places that are placed, not drawn
 
-`assignThemes` draws environments from bags, and with twenty rooms behind the shop a draw shows six or seven
-themes: the cathedral or the play area can easily stay out. `SIGNATURE` therefore assigns the requested places to
-fixed fractions of the walk (cathedral at 0.10, shopping centre at 0.32, play area at 0.52, gate at 0.74, plus the
-zen garden on the last courtyard), on rooms that are neither the shop, nor the sealed room, nor a canal. The rest
-of the route is still drawn. `scripts/smoke.mjs` fails if one of the six is missing from the plan, because a theme
-that exists in `themes.js` and never appears on the floor is a line of data, not a place.
+`assignThemes` draws environments from bags, and even with 59 rooms per arm a draw can leave the cathedral or the
+play area out of that arm. `SIGNATURE` therefore assigns the four requested indoor places to fixed fractions of each
+arm (gate, shopping centre, play area, cathedral, in a different order in each of the three, so the second arm does
+not repeat the first), on rooms that are neither the shop, nor the exit, nor a canal, and it puts a zen garden in
+every arm: at the end of the last arm, where the statue stands, and at the first outdoor room of the other two. The
+rest of the route is still drawn. Every arm carries the canal on the same side, one ball pit (the first play area of
+that arm: `PIT_ARMS` keeps it to one per arm) and all six requested places, so no corridor is the short straw.
+`scripts/smoke.mjs` fails if one of the six is missing from an arm, because a theme that exists in `themes.js` and
+never appears on the floor is a line of data, not a place.
 
 When a new release comes out, only the catalogue is regenerated:
 
@@ -154,11 +170,10 @@ npm run check
 ```
 
 The map does not change, the playlist does: one more track in the deck, one more cover on the screen. If you want
-a longer walk instead, you turn `ROUTE.wings` in `plan.js` and the grid follows (`gridFor`): 33 cells up to five
-wings, 49 up to nine, 65 beyond. Past 15 wings `validateStation` starts reporting rooms with no standing room,
-because the props close the passages, so 15 is the practical ceiling of this arrangement: growing the walk further
-means changing the band arithmetic, not the number. The tests check that every room stays reachable on foot
-whatever the number, and that the walk lasts at least fifteen minutes.
+a longer walk instead, you turn `ROUTE.wings` (per arm) or `ROUTE.arms` in `plan.js` and the grid follows
+(`gridWidth`): `2 + arms * armWidth + (arms - 1)` cells wide, and `maxArmHeight` cells tall. A fourth arm widens the
+plan without lengthening the walk; more wings lengthen every arm at once. The tests check that every room stays
+reachable on foot, that every arm clears ten minutes, and that each exit takes the body back to the shop.
 
 ## The iPod and the playlist
 
@@ -287,9 +302,14 @@ the scene with `motion: false`, so the path without the bob is not code that nev
 One function, `pointFree(x, z, radius)` in `js/station/world.js`, decides whether a point can be walked on: wall
 cells, the footprints of solid furniture (`SOLIDS`), door jambs (`DOOR_CHEEKS`), the pool. It is used by movement
 (`sim.js`), by world validation and by the simulated run (`scripts/headless-station.mjs`), which does a flood fill
-on a half-metre grid with the same function, checks that all 26 rooms have at least one reachable point, and then
-actually walks to the far door and back. If a piece of furniture closes a passage, the walking test never arrives
-and the suite fails.
+on a half-metre grid with the same function, checks that all 177 rooms have at least one reachable point, and then
+walks one full lap per arm: to the exit of that arm, up close, looking at it, and back to the shop through
+`backToStart`, plus one return on foot so the arms are not one-way streets. If a piece of furniture closes a passage,
+the walking test never arrives and the suite fails. It also fails if an arm comes out shorter than ten minutes,
+which is what happened at 1.6 m of deck around the basins: the body passed, the step got caught in the corners, and
+the bot stopped forty metres short of the door. The deck is 2.5 m now, and the bot needed two fixes of its own
+(lookahead shortened after a jam, sideways slide instead of pushing against the rim) before the three laps ran
+clean.
 
 ## State of the streams
 
