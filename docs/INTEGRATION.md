@@ -303,10 +303,53 @@ times a second, click wheel, jack, a `TubeGeometry` cable leaving the frame from
 card with the initials stays. That is not an error to hide, it is a browser limit that depends on the site.
 
 `js/station/flashlight.js` builds the torch in the other hand, and it is the mirror of the iPod: a barrel and a
-head in `Lambert`, a grip, a fist, and a small additive plane with a radial gradient where the lens is, its opacity
-tied to the battery. It also exports `lensPoint()`, the point in camera space where the barrel ends: `scene.js`
-puts the `SpotLight` there, so the cone leaves from the lens you can see instead of from behind the iPod. The yaw
-of the group is negative on purpose, it is what brings the head towards the centre of the frame.
+head in `Lambert`, a grip, a small additive plane with a radial gradient where the lens is, its opacity tied to the
+battery. It also exports `lensPoint()`, the point in camera space where the barrel ends: `scene.js` puts the
+`SpotLight` there, so the cone leaves from the lens you can see instead of from behind the iPod. The yaw of the
+group is negative on purpose, it is what brings the head towards the centre of the frame.
+
+### The hand that comes up
+
+The hand was built from `BoxGeometry`: a palm 6.2 by 7.8 centimetres, three fingers 4.8 by 1.7, a thumb, all
+axis-aligned and all in the same plane. At thirty-four centimetres from the camera, with the frame 320 pixels wide,
+that is a brick with nails on it, and no amount of texture fixes a silhouette made of right angles.
+
+`js/station/hand.js` holds the parts that curve, and it imports three.js only through the object the caller passes,
+so it stays testable: `ellipsoid()` is a `SphereGeometry` with 16 by 12 segments scaled to three radii, `phalanx()`
+is a cylinder rotated onto a plane, `curledFinger()` lays three phalanges along an arc with a sphere at every joint
+(material of skin for the segments, a lighter one for the knuckles), and `handStats()` counts what came out. The
+torch is built the same way, at 14, 16 and 18 radial segments: six-sided cylinders are visible at this distance,
+where the eye finds the facets before it finds the shape.
+
+The hand is now three flattened ellipsoids (palm under the barrel, back of the hand, thenar muscle), four fingers
+curled around the barrel at radius 2.45 centimetres in three phalanges each, a thumb at radius 2.55 centimetres
+closing the ring, a wrist and a cuff leaving the frame from below. Thirty meshes, no boxes, eighteen spheres and
+twelve cylinders, and `npm run test:scene` refuses anything less.
+
+### Arriving and being put away
+
+The torch is not carried when it is off: it is a gesture. `setLevel(value, on)` receives both the brightness and the
+switch, because they are not the same thing: at two per cent of battery the beam stutters but the torch is still in
+the fist. The hand follows the switch, `on` or a brightness above fifteen per cent.
+
+Two numbers drive everything, in `HAND_ANIM`: 0.45 seconds to come up, 0.30 to go away, and the exit is faster
+than the entrance on purpose, the way a hand puts something down. `drawn` walks from 0 to 1 and back, `pose()` is a
+single function of it (height, twist of the wrist, pitch, scale from 92 to 100 per cent, visibility), and the
+constructor calls `pose(0, 0)` so there is no state that has never been drawn. The step is `dt / duration`, with
+`dt` measured from the `elapsed` argument and clamped to 120 milliseconds: a page that drops frames must not turn
+half a second into three.
+
+The first version of that step was `want > drawn ? dt / appear : -dt / stow`. Once the hand reached the top,
+`want` and `drawn` were both 1, the comparison was false, the step went negative, and the hand fell back a tenth of
+the way before climbing again: three and a half centimetres per frame, sixty times a second, which in a
+screenshot is one frame and in motion is a hand that cannot stay still. The comparison now has a third branch that does nothing when the two are equal. `npm run
+test:scene` measures it: presence 1 and the beam at full power after twenty frames with the torch on, presence 0,
+the group out of the frame and the light off after twenty with it off.
+
+A `PointLight` of 0.45 metres sits inside the torch group and lights the hand itself, its intensity between 0.21
+and 0.6 with the battery: without it a fist in a dark room is a black shape on grey metal, and the fingers are back
+to being decoration. `scene.js` multiplies the `SpotLight` by `hand.presence()`, so the room is not lit by a torch
+that has not arrived yet, in either direction.
 
 ## Torch, silhouette, listening
 

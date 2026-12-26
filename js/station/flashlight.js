@@ -1,20 +1,29 @@
-// La torcia nella mano sinistra: corpo metallico, lente avanti, una mano che la
-// stringe. Attaccata alla camera come l'iPod, quindi non si perde mai di vista.
+// La torcia nella mano sinistra: corpo metallico, lente avanti, e una mano che
+// la stringe davvero, con quattro dita arrotolate attorno alla canna, il pollice
+// di traverso e il polso che esce dal fondo dell'inquadratura.
 //
-// Prima la torcia era solo un cono di luce figlio della camera, messo alla
-// stessa altezza dell'iPod: la stanza si illuminava, ma il fascio sembrava
-// uscire da dietro il lettore, perche' il lettore gli stava davanti. Qui l'
-// oggetto c'e', sta a sinistra, e la luce parte dalla lente: `lens` e' quel
-// punto in coordinate camera, e scene.js lo usa per la SpotLight.
+// Attaccata alla camera come l'iPod, quindi non si perde mai di vista. Prima la
+// torcia era solo un cono di luce figlio della camera, messo alla stessa altezza
+// dell'iPod: la stanza si illuminava, ma il fascio sembrava uscire da dietro il
+// lettore, perche' il lettore gli stava davanti. Qui l'oggetto c'e', sta a
+// sinistra, e la luce parte dalla lente: `lens` e' quel punto in coordinate
+// camera, e scene.js lo usa per la SpotLight.
 //
-// A 320x240 non serve altro: geometrie piccole, materiali spenti, e una macchia
-// calda sulla lente che si accende con la batteria.
+// La mano compare e sparisce: la torcia non e' un oggetto che si tiene in mano
+// anche da spenta, e' un gesto. Accendendo sale dal bordo inferiore con un
+// mezzo giro di polso, spegnendo scende e sparisce. Il fascio cresce e cala con
+// lei, se no per mezzo secondo la stanza si illuminerebbe da una torcia che non
+// c'e' ancora.
+
+import { ellipsoid, curledFinger, handStats } from './hand.js';
 
 const COLORS = {
   barrel: 0x3b4048,
   head: 0x555c66,
   lip: 0x2b2f36,
-  skin: 0xb98a63,
+  skin: 0xc08f68,
+  knuckle: 0xc79b76,
+  sleeve: 0x2b323d,
 };
 
 // Il gruppo in coordinate camera: basso a sinistra, come l'iPod e' basso a
@@ -31,8 +40,21 @@ const HAND = {
 };
 
 // Il pugno e' un dato, non uno stato: se qualcuno lo sposta, la luce resta
-// indietro e la torcia si stacca dalla mano.
+// indietro e la torcia si stacca dalla mano. La posizione di riposo e' quella
+// che la torcia ha quando e' in mano, cioe' a mano alzata.
 Object.freeze(HAND);
+
+// L'entrata e l'uscita. `drop` e' di quanto scende per uscire dall'inquadratura:
+// a trentaquattro centimetri dalla camera il bordo inferiore e' a 23 cm sotto il
+// centro, quindi 32 cm la portano fuori del tutto anche contando la mano.
+export const HAND_ANIM = Object.freeze({
+  appear: 0.45,  // secondi per salire in mano
+  stow: 0.30,    // secondi per sparire: si ripone piu' in fretta di quanto la si tira fuori
+  drop: 0.32,    // metri sotto la posizione di riposo
+  twist: 0.55,   // radianti di polso ruotato, da riposta
+  pitch: -0.30,  // beccheggio da riposta: la torcia punta il pavimento
+  shrink: 0.92,  // quanto e' piccola da riposta, per darle distanza
+});
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -80,39 +102,26 @@ function makeGlowTexture(THREE, doc) {
   return texture;
 }
 
-export function createFlashlight(THREE, options = {}) {
-  const doc = options.document || globalThis.document;
-  // Con meno movimento richiesto la torcia resta ferma in mano: e' il dondolio
-  // che da' fastidio, non il fatto di vederla.
-  const still = options.motion === false;
-  const group = new THREE.Group();
-
-  // Canna. Il cilindro nasce lungo y, quindi si corica sull'asse z.
+// La torcia: canna, testa svasata e bordo scuro. I cilindri hanno quattordici
+// spicchi invece di otto: a questa distanza dalla camera sei spigoli si contano.
+function buildTorch(THREE, group) {
   const metal = new THREE.MeshLambertMaterial({ color: COLORS.barrel, emissive: 0x1c2027 });
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.115, 8), metal);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.115, 14), metal);
   barrel.rotation.x = Math.PI / 2;
   barrel.position.set(0, 0, -0.038);
   group.add(barrel);
-
-  // Due gole per l'impugnatura, dove stanno le dita.
-  [-0.004, -0.022].forEach((z) => {
-    const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.0184, 0.0184, 0.009, 8), metal);
-    rib.rotation.x = Math.PI / 2;
-    rib.position.set(0, 0, z);
-    group.add(rib);
-  });
 
   // Testa: si allarga verso la lente, e il bordo e' piu' scuro della canna.
   // Attenzione ai due raggi: il cilindro nasce col primo raggio verso +y, che
   // dopo la rotazione guarda la camera, quindi il largo va per secondo.
   const headMetal = new THREE.MeshLambertMaterial({ color: COLORS.head, emissive: 0x20242a });
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.0275, 0.048, 8), headMetal);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.0275, 0.048, 16), headMetal);
   head.rotation.x = Math.PI / 2;
   head.position.set(0, 0, -0.112);
   group.add(head);
 
   const lip = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0292, 0.0292, 0.010, 8),
+    new THREE.CylinderGeometry(0.0292, 0.0292, 0.010, 18),
     new THREE.MeshLambertMaterial({ color: COLORS.lip, emissive: 0x14161a }),
   );
   lip.rotation.x = Math.PI / 2;
@@ -120,10 +129,101 @@ export function createFlashlight(THREE, options = {}) {
   group.add(lip);
 
   // Tappo dietro, perche' la canna non finisca nel nulla.
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0172, 0.0172, 0.008, 8), metal);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0172, 0.0172, 0.008, 14), metal);
   cap.rotation.x = Math.PI / 2;
   cap.position.set(0, 0, 0.022);
   group.add(cap);
+}
+
+// La mano che stringe la canna. E' l'unica cosa che si guarda davvero in questa
+// scena, perche' sta a trenta centimetri dalla faccia: quattro dita arrotolate
+// sul lato lontano, il pollice che passa sopra, il dorso sotto la canna, il
+// polso che porta fuori quadro.
+function buildHand(THREE, group) {
+  const skin = new THREE.MeshLambertMaterial({ color: COLORS.skin, emissive: 0x2a1e15 });
+  const knuckle = new THREE.MeshLambertMaterial({ color: COLORS.knuckle, emissive: 0x2a1e15 });
+  const cloth = new THREE.MeshLambertMaterial({ color: COLORS.sleeve, emissive: 0x12161c });
+
+  const hand = new THREE.Group();
+
+  // Palmo e dorso: due ellissoidi schiacciati, uno sotto la canna e uno verso il
+  // polso. Il primo tocca la canna, se no la torcia resta appesa a mezz'aria.
+  // Il palmo tocca la canna con la sua faccia superiore e non la attraversa: la
+  // pelle che sbuca dal metallo, a questa distanza, si vede come un puntino
+  // chiaro sul grigio, ed e' peggio di uno spigolo.
+  hand.add(ellipsoid(THREE, skin, {
+    x: 0.003, y: -0.031, z: 0.004, sx: 0.034, sy: 0.015, sz: 0.030, rotation: [0, 0, 0.15],
+  }));
+  hand.add(ellipsoid(THREE, skin, {
+    x: 0.005, y: -0.030, z: 0.032, sx: 0.026, sy: 0.013, sz: 0.020,
+  }));
+  // Il muscolo del pollice: senza, il pollice esce dal nulla.
+  hand.add(ellipsoid(THREE, skin, {
+    x: 0.018, y: -0.028, z: 0.016, sx: 0.013, sy: 0.012, sz: 0.016,
+  }));
+
+  // Quattro dita. Partono da sotto, girano sul lato lontano dalla camera e
+  // arrivano in cima alla canna: si vedono le nocche e le punte, che e' come si
+  // vede un pugno chiuso da dietro.
+  const angles = [-1.920, -3.050, -4.190];
+  const radii = [0.0072, 0.0068, 0.0058];
+  for (let i = 0; i < 4; i += 1) {
+    hand.add(curledFinger(THREE, {
+      material: skin,
+      jointMaterial: knuckle,
+      plane: 'xy',
+      fixed: 0.015 - 0.0145 * i,
+      radius: 0.0245,
+      angles,
+      radii,
+      segments: 10,
+    }));
+  }
+
+  // Il pollice passa sopra la canna, sul lato della camera, e va a chiudere
+  // l'anello con le punte delle altre dita. Sta piu' indietro, alla base
+  // dell'indice: davanti sarebbe un dito solo, non un pollice.
+  hand.add(curledFinger(THREE, {
+    material: skin,
+    jointMaterial: knuckle,
+    plane: 'xy',
+    fixed: 0.028,
+    radius: 0.0255,
+    angles: [0.349, 1.152, 1.955],
+    radii: [0.0085, 0.0072, 0.0060],
+    segments: 10,
+  }));
+
+  // Il polso e la manica: un cilindro che scende fuori dal bordo inferiore, cosi'
+  // la mano non finisce nel vuoto a meta' avambraccio. Scende corto e inclinato
+  // invece di attraversare lo schermo: un avambraccio lungo quindici centimetri
+  // puntato verso la camera diventa un tubo in diagonale, e si vede piu' lui
+  // della torcia.
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.0190, 0.0165, 0.120, 14), skin);
+  wrist.position.set(0.004, -0.040, 0.046);
+  wrist.rotation.x = 2.30;
+  hand.add(wrist);
+
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.0245, 0.0230, 0.040, 14), cloth);
+  cuff.position.set(0.004, -0.031, 0.026);
+  cuff.rotation.x = 2.30;
+  hand.add(cuff);
+
+  hand.userData.part = 'hand';
+  group.add(hand);
+  return hand;
+}
+
+export function createFlashlight(THREE, options = {}) {
+  const doc = options.document || globalThis.document;
+  // Con meno movimento richiesto la torcia resta ferma in mano: e' il dondolio
+  // che da' fastidio, non il fatto di vederla. L'entrata e l'uscita restano:
+  // senza, accendere la torcia non direbbe niente.
+  const still = options.motion === false;
+  const group = new THREE.Group();
+
+  buildTorch(THREE, group);
+  const handPart = buildHand(THREE, group);
 
   const glowMaterial = new THREE.MeshBasicMaterial({
     map: makeGlowTexture(THREE, doc),
@@ -139,54 +239,92 @@ export function createFlashlight(THREE, options = {}) {
   glow.renderOrder = 4;
   group.add(glow);
 
-  // La mano: palmo dietro, dita davanti alla canna, pollice sotto. Poca roba, ma
-  // abbastanza perche' la torcia stia in mano e non a mezz'aria.
-  const skin = new THREE.MeshLambertMaterial({ color: COLORS.skin, emissive: 0x2a1e15 });
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.078, 0.036), skin);
-  palm.position.set(0.006, -0.040, 0.012);
-  palm.rotation.z = 0.14;
-  group.add(palm);
+  // La torcia illumina anche la mano che la tiene: senza questa luce addosso, in
+  // una stanza buia il pugno resta una macchia scura sopra il metallo, e tutto
+  // il lavoro sulle dita non si vede.
+  const spill = new THREE.PointLight(0xffe6b8, 0, 0.45, 2);
+  spill.position.set(0, 0.018, -0.055);
+  group.add(spill);
 
-  [0.014, -0.011, -0.036].forEach((y, index) => {
-    const finger = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.017, 0.032), skin);
-    finger.position.set(-0.001 - index * 0.002, y, 0.004);
-    finger.rotation.z = -0.10;
-    group.add(finger);
-  });
-
-  const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.019, 0.046, 0.020), skin);
-  thumb.position.set(-0.022, -0.030, 0.016);
-  thumb.rotation.z = -0.62;
-  thumb.rotation.x = 0.2;
-  group.add(thumb);
-
-  group.position.set(HAND.x, HAND.y, HAND.z);
-  group.rotation.set(HAND.pitch, HAND.yaw, HAND.roll);
   group.renderOrder = 3;
 
   let sway = 0;
   let level = 0;
+  // 0 = riposta, 1 = in mano. Si muove verso `want` a ogni frame, e tutto quello
+  // che si vede (quota, polso, beccheggio, scala) e' una funzione di questo
+  // numero: cosi' l'entrata e l'uscita non possono andare fuori sincrono.
+  let drawn = 0;
+  let want = 0;
+  let lastElapsed = 0;
 
-  function setLevel(value) {
+  function setLevel(value, on = false) {
     const next = clamp(Number(value) || 0, 0, 1);
     glowMaterial.opacity = 0.8 * Math.pow(next, 0.75);
     glow.visible = next > 0.004;
+    // La luce sulla mano cresce con la batteria: e' il riflesso della torcia
+    // sulle proprie dita, non un lampione acceso accanto.
+    spill.intensity = 0.6 * (0.35 + 0.65 * next);
     level = next;
+    // La mano segue l'interruttore, non la carica: con la batteria agli sgoccioli
+    // la luce manca a tratti, ma la torcia resta in pugno. Se il chiamante manda
+    // solo la luminosita', si usa quella.
+    want = on || next > 0.15 ? 1 : 0;
     return level;
   }
+
+  function presence() {
+    return drawn;
+  }
+
+  // La posa e' una funzione di quanto la mano e' fuori dalla tasca: quota,
+  // polso, beccheggio e misura. La usano il primo frame e tutti quelli dopo,
+  // cosi' non esiste uno stato "in mano" che nessuno ha ancora animato.
+  function pose(ease, bob) {
+    const away = 1 - ease;
+    group.position.set(HAND.x, HAND.y + bob - away * HAND_ANIM.drop, HAND.z);
+    group.rotation.set(
+      HAND.pitch + away * HAND_ANIM.pitch,
+      HAND.yaw,
+      HAND.roll + away * HAND_ANIM.twist,
+    );
+    const scale = HAND_ANIM.shrink + (1 - HAND_ANIM.shrink) * ease;
+    group.scale.setScalar(scale);
+    group.visible = ease > 0.002;
+  }
+
+  // Si parte con la torcia in tasca.
+  pose(0, 0);
 
   return {
     group,
     // Il punto da cui deve partire la luce: la lente, non la camera.
     lens: lensPoint(),
+    // La posizione di riposo, quella che serve ai test e a `info()`: la mano
+    // animata sta altrove, ma la torcia in mano sta sempre qui.
+    rest: { x: HAND.x, y: HAND.y, z: HAND.z },
     glowOpacity: () => glowMaterial.opacity,
+    // Quanto e' fuori dalla tasca, da 0 a 1.
+    presence,
+    shown: () => group.visible,
+    stats: () => handStats(handPart),
     setLevel,
     state: () => level,
     tick(elapsed, moving) {
-      sway += 0.016;
+      // Il passo vero, non un sedicesimo di secondo fisso: se la pagina perde
+      // frame, l'animazione non deve rallentare fino a sembrare bloccata.
+      const dt = clamp((Number(elapsed) || 0) - lastElapsed, 0, 0.12);
+      lastElapsed = Number(elapsed) || 0;
+      sway += dt;
+      // Ferma quando e' arrivata: con `want > drawn` e un confronto stretto, a
+      // destinazione raggiunta il passo diventa negativo e la mano oscilla di un
+      // decimo avanti e indietro per sempre.
+      const step = want === drawn ? 0 : (want > drawn ? dt / HAND_ANIM.appear : -dt / HAND_ANIM.stow);
+      drawn = clamp(drawn + step, 0, 1);
+      // Curva liscia in entrata e in uscita: parte piano, arriva piano. Con una
+      // rampa lineare la mano sembra un ascensore.
+      const ease = drawn * drawn * (3 - 2 * drawn);
       const bob = still ? 0 : Math.sin(sway * 1.7) * (moving ? 0.006 : 0.0022);
-      group.position.y = HAND.y + bob;
-      group.rotation.z = HAND.roll + (still ? 0 : Math.sin(sway * 1.1) * (moving ? 0.03 : 0.012));
+      pose(ease, bob);
     },
     dispose: () => {},
   };

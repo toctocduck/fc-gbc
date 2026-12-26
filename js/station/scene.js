@@ -1662,13 +1662,14 @@ export function createScene(canvas, options = {}) {
     setLevel(name) {
       return setLevel(name);
     },
-    // La torcia: main.js dice se e' accesa e quanto, la scena accende il cono e
-    // l'alone sulla lente. L'oggetto in mano non cambia: c'e' anche da spenta.
+    // La torcia: main.js dice se e' accesa e quanto, la scena accende l'alone
+    // sulla lente e alza la mano. L'interruttore (`on`) e la carica sono due cose
+    // diverse: con la batteria agli sgoccioli la luce manca a tratti e la mano
+    // resta in pugno. Il cono lo accende il frame, insieme alla presenza della
+    // mano: una torcia che illumina prima di essersi alzata non esiste.
     torch(state = {}) {
       torchLevel = Math.max(0, Math.min(1, Number(state.brightness) || 0));
-      torchLight.intensity = TORCH.intensity * torchLevel;
-      torchLight.visible = torchLevel > 0.001;
-      hand.setLevel(torchLevel);
+      hand.setLevel(torchLevel, state.on === true);
       return torchLevel;
     },
     // Le stanze gia' attraversate restano un po' piu' scure: il percorso davanti
@@ -1799,6 +1800,11 @@ export function createScene(canvas, options = {}) {
 
       ipod.tick(elapsed, (viewer.speed || 0) > 0.45);
       hand.tick(elapsed, (viewer.speed || 0) > 0.45);
+      // Il fascio cresce con la mano: la torcia illumina quando e' in pugno, e
+      // mentre scende si spegne. Senza questo, per mezzo secondo la stanza si
+      // illuminerebbe da una torcia ancora in tasca.
+      torchLight.intensity = TORCH.intensity * torchLevel * hand.presence();
+      torchLight.visible = torchLight.intensity > 0.001;
 
       renderer.render(scene, camera);
     },
@@ -1872,10 +1878,20 @@ export function createScene(canvas, options = {}) {
       // sembra uscire dalla mano o da dietro il lettore, e a occhio non si misurano.
       hands: {
         ipod: { x: ipod.group.position.x, y: ipod.group.position.y, z: ipod.group.position.z },
-        torch: { x: hand.group.position.x, y: hand.group.position.y, z: hand.group.position.z },
+        // La torcia in mano, cioe' la posizione di riposo: quella animata cambia
+        // a ogni frame, e un test che la misura deve misurare il pugno, non il
+        // fotogramma.
+        torch: { x: hand.rest.x, y: hand.rest.y, z: hand.rest.z },
+        // Dove sta adesso, cioe' dove sta mentre sale o scende.
+        torchNow: { x: hand.group.position.x, y: hand.group.position.y, z: hand.group.position.z },
+        presence: hand.presence(),
+        shown: hand.shown(),
       },
+      hand: hand.stats(),
       torchLight: {
         x: torchLight.position.x, y: torchLight.position.y, z: torchLight.position.z,
+        intensity: torchLight.intensity,
+        on: torchLight.visible === true,
       },
       torchGlow: hand.glowOpacity(),
       // La spiaggia: quanti oggetti, quante onde, dove sta (lontanissima), e se

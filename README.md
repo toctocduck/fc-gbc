@@ -16,10 +16,18 @@ headphone cable leaving the frame from below. Its screen is a 256x192 texture dr
 title, artist, elapsed time, progress bar, empty or full heart. It changes track as you walk and the world around
 it does not comment: music is the only thing that answers.
 
-In the left hand there is the torch: a dark metal barrel crossing the bottom left corner, head forward, a fist on
-the grip, and a warm patch where the lens is when the battery is on. The cone leaves from that lens, so the light
-comes from the hand you see. It used to be a light with no body, hung at the same height as the iPod: the beam
-seemed to come out from behind the player, which is exactly what it was doing.
+In the left hand there is the torch: a dark metal barrel crossing the bottom left corner, head forward, a hand
+closed on the grip, and a warm patch where the lens is when the battery is on. The cone leaves from that lens, so
+the light comes from the hand you see. It used to be a light with no body, hung at the same height as the iPod: the
+beam seemed to come out from behind the player, which is exactly what it was doing.
+
+The hand is not a box with fingers painted on it. A palm and a back that are flattened ellipsoids, four fingers
+curled around the barrel in three phalanges each with a knuckle at every joint, a thumb crossing over, a wrist and a
+cuff leaving the frame from below. It is the one object thirty centimetres from the face, so it is the one object
+that has to curve. It also arrives and leaves: it rises into the frame in four tenths of a second with half a turn
+of the wrist when you switch the torch on, and it is put away in three tenths when you switch it off, the torch
+tilting down as it goes. The beam waits for it in both directions, so there is never light coming from a torch that
+is not in the picture yet.
 
 The route is generated: a shop with three wings coming off it, 177 rooms, 176 doors. Each wing is a walk of its
 own, about 1700 metres on foot and sixteen minutes at walking pace, and it ends at a door that takes you back to the
@@ -247,7 +255,8 @@ empty and the iPod shows the album title: a hole is better than a wrong name.
 
 Three mechanics, none of which can make you lose: there is no way to end the walk badly.
 
-The torch turns on with F. The battery drops by 1.11 points per second with the light on, so a full one lasts ninety
+The torch turns on with F, and the hand carrying it comes up from the bottom of the frame; F again and the hand
+is put away. The battery drops by 1.11 points per second with the light on, so a full one lasts ninety
 seconds, and it recharges while off: 1.0 points per second walking, 0.3 standing still. Waiting around is the worst
 choice, so the rest is taken by walking in the dark, which is also the only way to see the next thing. Below 22 per
 cent the beam is no longer continuous: it pulses, and now and then it fails completely. At zero it switches itself
@@ -390,12 +399,12 @@ stays quiet for the rest of the walk.
 
 | command | what it does |
 | --- | --- |
-| `npm test` | 56 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, three independent wings, each lasting at least ten minutes, the six requested places present in every wing, a canal per wing spanning at least two rooms, a ball pit per wing that slows the step and lowers the head, one absurd object per environment with its plaque, a golden statue of Grisbino at twice the size of the cat, the three plates that say `EXIT?` from afar and lie when you get close except one, the beach as a world of its own with solid water and a door that brings you back, the JONSWAP spectrum behind its five waves, and every exit taking you back to the shop instead of ending the game, a plate that loses one letter when it lies, a start screen that warms up without ignoring a request for less motion, fog measured on each room so that the far wall never disappears, a skyline that stands outside the plan and always in the same place, no staircase that leads nowhere, every wall panel facing the room and hung on the wall, a canal that runs under the walls from one room to the next, and a cathedral with a nave: one axis, piers in pairs, pews facing the altar, windows on the long walls and under the ceiling |
+| `npm test` | 57 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, three independent wings, each lasting at least ten minutes, the six requested places present in every wing, a canal per wing spanning at least two rooms, a ball pit per wing that slows the step and lowers the head, one absurd object per environment with its plaque, a golden statue of Grisbino at twice the size of the cat, the three plates that say `EXIT?` from afar and lie when you get close except one, the beach as a world of its own with solid water and a door that brings you back, the JONSWAP spectrum behind its five waves, and every exit taking you back to the shop instead of ending the game, a plate that loses one letter when it lies, a start screen that warms up without ignoring a request for less motion, fog measured on each room so that the far wall never disappears, a skyline that stands outside the plan and always in the same place, no staircase that leads nowhere, every wall panel facing the room and hung on the wall, a canal that runs under the walls from one room to the next, and a cathedral with a nave: one axis, piers in pairs, pews facing the altar, windows on the long walls and under the ceiling, and a hand made of curves instead of boxes |
 | `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, and one full lap per wing: walk to the exit, look at it, use it, and check that it puts you back in the shop. Length checked in minutes per wing (1805, 1655 and 1685 metres, 17.7, 16.2 and 16.5). Then the beach: a second flood fill on the sand, a walk to the waterline that has to stop short of it, the way back to the door of the bathing establishment, and the return to the shop |
 | `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
 | `npm run test:help` | the command bar and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows and does not answer a click, no HUD element takes a tap, the page holds exactly one `<button>` (the start screen), the panel opens and closes, and every id the HUD looks for exists in the page |
 | `npm run test:mechanics` | torch, silhouette and listening without a browser: ninety seconds of light, recharge walking and standing, flicker below the threshold, silhouette inside the limits of every room and still in its place when the head turns, wait and cooldown of the listening |
-| `npm run test:scene` | builds the real scene with a fake three.js, draws it for twelve frames and measures the two hands: the iPod bottom right, the torch bottom left with the beam leaving from its lens, the lens glow following the battery. It catches code and geometry errors, not rendering ones. It also stands in front of each door plate for ten seconds and counts the stutters: the lying ones must lose a letter a few times, in different places, and the honest one never. It also counts the arches of every nave against its bays, checks each arch starts at the impost line and the band above it reaches the ceiling, and that the rose window is inside the wall |
+| `npm run test:scene` | builds the real scene with a fake three.js, draws it for twelve frames and measures the two hands: the iPod bottom right, the torch bottom left with the beam leaving from its lens, the lens glow following the battery. It catches code and geometry errors, not rendering ones. It also stands in front of each door plate for ten seconds and counts the stutters: the lying ones must lose a letter a few times, in different places, and the honest one never. It also counts the arches of every nave against its bays, checks each arch starts at the impost line and the band above it reaches the ceiling, and that the rose window is inside the wall. Finally it counts the segments of the hand, switches the torch on and off and measures the hand coming up and going away: no box in the hand, no finger made of fewer than eight sides, nothing of the torch on screen while the torch is off, the hand fully up and the beam at full power only once it is up |
 | `npm run licences` | validates `assets/manifest.json` and refuses licences that are not allowed or files that are not declared |
 | `npm run check` | all seven, in order |
 | `npm run catalog` | regenerates `data/catalog.json` from `data/playlist.m3u` |
@@ -421,7 +430,8 @@ js/station/beach.js     the beach: sand, props, gulls, horizon, the door back, i
 js/station/sea.js       the JONSWAP spectrum and the five waves summed on the CPU
 js/station/playlist.js  shuffle deck, favourites, m3u text (no DOM, testable)
 js/station/ipod.js      the iPod: body, canvas screen, cover, heart, cable, hand
-js/station/flashlight.js the torch in the left hand: barrel, head, glow, fingers, and the lens the beam starts from
+js/station/hand.js       curved parts: ellipsoids, phalanges, knuckles, a counter of what a hand is made of
+js/station/flashlight.js the torch in the left hand: barrel, head, glow, the hand that holds it, its arrival and its exit, and the lens the beam starts from
 js/station/torch.js     the torch battery: drain, recharge, flicker (no DOM)
 js/station/presence.js  where the silhouette stands, and when there is no room for it
 js/station/listen.js    wait and cooldown of the listening

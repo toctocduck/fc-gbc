@@ -1178,12 +1178,15 @@ await testAsync('the torch is an object in the left hand, not a light behind the
   assert(scene.includes('createFlashlight(THREE'), 'la scena non costruisce la torcia');
   assert(scene.includes('camera.add(hand.group)'), 'la torcia non e attaccata alla camera');
   assert(scene.includes('torchLight.position.set(hand.lens.x'), 'la luce non parte dalla lente');
-  assert(scene.includes('hand.setLevel(torchLevel)'), 'la lente non segue la batteria');
+  assert(scene.includes('hand.setLevel(torchLevel, state.on === true)'),
+    'la mano non sa se la torcia e accesa: segue la carica, e con la batteria agli sgoccioli va e viene');
+  assert(scene.includes('torchLight.intensity = TORCH.intensity * torchLevel * hand.presence()'),
+    'il fascio non aspetta la mano: la stanza si illumina prima che la torcia sia in pugno');
   assert(scene.includes('hand.tick('), 'la torcia non viene aggiornata a ogni frame');
 
   const source = await readFile('js/station/flashlight.js', 'utf8');
   assert(!/from\s+'three'/.test(source), 'la torcia si importa three da sola invece di riceverlo');
-  const { lensPoint, TORCH_HAND } = await import('../js/station/flashlight.js');
+  const { lensPoint, TORCH_HAND, HAND_ANIM } = await import('../js/station/flashlight.js');
   // Il pugno sta a sinistra, in basso, davanti alla camera: se cambia segno la
   // torcia finisce a destra, addosso all'iPod.
   assert(TORCH_HAND.x < 0, 'la torcia non sta a sinistra');
@@ -1197,6 +1200,29 @@ await testAsync('the torch is an object in the left hand, not a light behind the
   assert(lens.z < TORCH_HAND.z, 'la lente non e davanti al pugno');
   const reach = Math.hypot(lens.x - TORCH_HAND.x, lens.y - TORCH_HAND.y, lens.z - TORCH_HAND.z);
   assert(Math.abs(reach - TORCH_HAND.barrel) < 1e-9, `la lente non sta in fondo alla canna (${reach.toFixed(3)} contro ${TORCH_HAND.barrel})`);
+  // L'entrata e l'uscita: la torcia non e' un soprammobile, e' un gesto. Se
+  // l'animazione sparisce la mano resta appesa anche da spenta; se la discesa
+  // supera l'entrata, riporla sembra un incidente.
+  assert(HAND_ANIM.appear >= 0.25 && HAND_ANIM.appear <= 0.8, `entrata di ${HAND_ANIM.appear} s`);
+  assert(HAND_ANIM.stow > 0.1 && HAND_ANIM.stow <= HAND_ANIM.appear, `uscita di ${HAND_ANIM.stow} s contro ${HAND_ANIM.appear} di entrata`);
+  // A trentaquattro centimetri dalla camera il bordo inferiore e' ventitre
+  // centimetri sotto il centro dell'inquadratura: con meno di venticinque la
+  // mano riposta resta a meta' schermo.
+  assert(HAND_ANIM.drop >= 0.25, `scende solo ${HAND_ANIM.drop} m: non esce dall'inquadratura`);
+  assert(HAND_ANIM.shrink > 0.8 && HAND_ANIM.shrink < 1, `da riposta la mano e' al ${HAND_ANIM.shrink} della sua misura`);
+});
+
+await testAsync('the hand is curves, not boxes', async () => {
+  const source = await readFile('js/station/flashlight.js', 'utf8');
+  const hand = await readFile('js/station/hand.js', 'utf8');
+  assert(source.includes("from './hand.js'"), 'la torcia non usa i pezzi comuni della mano');
+  assert(!source.includes('BoxGeometry'), 'la mano della torcia e ancora fatta di scatole');
+  assert(hand.includes('SphereGeometry'), 'manca l ellissoide del palmo');
+  assert(hand.includes('CylinderGeometry'), 'mancano le falangi');
+  // Le dita si arrotolano attorno alla canna su un arco, non sono tre assi
+  // paralleli: e' la differenza fra un pugno e un divano.
+  assert(hand.includes('curledFinger'), 'le dita non si arcuano');
+  assert(source.includes('sphere') || hand.includes('ellipsoid'), 'palmo e nocche non sono ellissoidi');
 });
 
 await testAsync('the sound: play passes volume and onEnded, mute stops it', async () => {

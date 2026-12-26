@@ -7,7 +7,7 @@ const problems0 = [];
 const THREE = installFakeThree();
 const { createScene } = await import('../js/station/scene.js');
 const world = await import('../js/station/world.js');
-const { CELL } = await import('../js/station/config.js');
+const { CELL, TORCH } = await import('../js/station/config.js');
 
 const canvas = globalThis.document.createElement('canvas');
 const scene = createScene(canvas, { three: THREE });
@@ -60,6 +60,60 @@ try {
 } catch (error) {
   problems.push(`torcia: ${error.message}`);
 }
+// La mano della torcia: e' un gesto, non un soprammobile. Spenta non c'e', accesa
+// sale dal bordo inferiore in mezzo secondo, e il fascio cresce con lei. Sono
+// numeri che nessuno guarda a occhio: si vedono solo se il fascio parte prima
+// della mano o se la mano resta appesa dopo lo spegnimento.
+try {
+  const frame = (count, ms = 33) => {
+    for (let i = 0; i < count; i += 1) {
+      scene.render({ x: world.SPAWN.x, z: world.SPAWN.z, yaw: 0, pitch: 0, speed: 0, bob: 0, eyeY: 1.62 }, ms);
+    }
+  };
+  const rest = scene.info().hands.torch.y;
+  const drop = 0.32;
+  const stowed = scene.info();
+  if (stowed.hands.shown !== false) problems.push('la mano e gia in pugno a torcia spenta');
+  if (stowed.hands.presence !== 0) problems.push(`presenza ${stowed.hands.presence} a torcia spenta`);
+  if (!(stowed.hands.torchNow.y <= rest - drop * 0.95)) problems.push('la mano riposta non e uscita dall inquadratura');
+  const hand = stowed.hand || {};
+  if (hand.boxes) problems.push(`la mano ha ancora ${hand.boxes} scatole`);
+  if (!(hand.meshes >= 25)) problems.push(`la mano ha ${hand.meshes} pezzi: e ancora povera`);
+  if (!(hand.cylinders >= 10)) problems.push(`la mano ha ${hand.cylinders} cilindri: mancano le falangi`);
+  if (!(hand.spheres >= 3)) problems.push(`la mano ha ${hand.spheres} ellissoidi: mancano palmo e nocche`);
+  if (!(hand.minSegments >= 8)) problems.push(`un pezzo tondo ha ${hand.minSegments} spicchi: si contano`);
+
+  // Accesa: dopo un frame la mano e' appena partita e il fascio e' quasi niente.
+  scene.torch({ on: true, brightness: 1 });
+  frame(1);
+  const early = scene.info();
+  if (!(early.hands.presence > 0 && early.hands.presence < 0.45)) problems.push(`la mano salta su invece di salire (${early.hands.presence})`);
+  if (!(early.torchLight.intensity < TORCH.intensity * 0.5)) problems.push('il fascio e gia a piena potenza con la mano ancora in tasca');
+  if (early.hands.shown !== true) problems.push('la mano non compare accendendo');
+  // Dopo mezzo secondo e' in pugno, alla quota di riposo, e il fascio e' pieno.
+  frame(20);
+  const up = scene.info();
+  if (up.hands.presence !== 1) problems.push(`dopo venti frame la presenza e ${up.hands.presence}`);
+  if (Math.abs(up.hands.torchNow.y - rest) > 0.012) problems.push(`la mano si ferma a ${up.hands.torchNow.y.toFixed(3)} invece che a ${rest.toFixed(3)}`);
+  if (!(up.torchLight.intensity > TORCH.intensity * 0.95)) problems.push('a mano alzata il fascio non e pieno');
+  if (up.torchLight.on !== true) problems.push('la luce resta spenta con la torcia in pugno');
+
+  // Spenta: scende e sparisce, e il fascio si chiude con lei.
+  scene.torch({ on: false, brightness: 0 });
+  frame(1);
+  const going = scene.info();
+  if (!(going.hands.presence < 0.9)) problems.push('spegnendo, la mano resta dov e');
+  if (going.hands.shown !== true) problems.push('la mano sparisce di colpo invece di scendere');
+  frame(20);
+  const down = scene.info();
+  if (down.hands.presence !== 0) problems.push(`dopo lo spegnimento la presenza e ${down.hands.presence}`);
+  if (down.hands.shown !== false) problems.push('la mano resta in scena a torcia spenta');
+  if (!(down.hands.torchNow.y <= rest - drop * 0.95)) problems.push('la mano non e scesa fuori dall inquadratura');
+  if (down.torchLight.intensity > 0.001) problems.push('il fascio resta acceso a torcia spenta');
+} catch (error) {
+  problems.push(`mano: ${error.message}`);
+}
+
 for (let frame = 0; frame < 12; frame += 1) {
   try {
     scene.render({
