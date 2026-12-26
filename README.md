@@ -123,14 +123,20 @@ a note where needed and the names of the `KEYS` commands it documents. Seven of 
 up in the bottom bar, always visible while walking, at half opacity: WASD, Shift, F, C, E, L and H. The others
 (Enter, N P, space, M, Esc) are read with H, because they do not fit in the bar without covering the walk.
 
-Under the bar sit the three transport buttons of the iPod: PREV, PAUSE (which becomes PLAY when the track is stopped)
-and NEXT. They are real `<button>` elements and not hidden shortcuts: on a phone there is no keyboard, so without
-those three you could neither change nor stop the track, and a screen reader finds them with the name of the action
-and the key that does the same from the keyboard (P, space, N). They appear after the first gesture, like the bar.
+The HUD carries no buttons. It did, for a while: three transport buttons (PREV, PAUSE, NEXT) under the bar, the
+battery tappable to switch the torch, the bar tappable to open the help and the door prompt tappable to take the
+exit. Six targets that repeated keys written one line above them, and the only reason they existed was the phone.
+They are gone: on screen the HUD only reads, and everything you can do is a key. Pause and resume are space, the
+tracks are N and P, the torch is F, the help is H, the list is L. The paused state is still visible, in the top line,
+which writes `PAUSED / artist - title` instead of `PLAYING / ...`.
 
-H opens the command panel, the same panel as the list, so it closes with H, with Esc or with the button, and while it
-is open the body does not walk and the torch clock stops. Inside there is the full table and the notes for whoever
-plays with fingers: left half of the screen to move, right half to look, the battery at the top to tap.
+The cost is on a phone. Walking and looking still work with fingers, and the help says so, but nothing else: no
+pause, no track change, no torch, no list, no way out at the door. That is the price of a HUD that does not ask to be
+touched, and it was paid on purpose.
+
+H opens the command panel, the same panel as the list, so it closes with H, with Esc or with its button, and while it
+is open the body does not walk and the torch clock stops. Inside there is the full table and the two notes for
+whoever plays with fingers: left half of the screen to move, right half to look.
 
 The constraint is that the table does not age: `npm run test:help` compares `KEYS` with the documented rows and fails
 if a key exists and is written nowhere, or if a row names a command that does not exist. It also checks that every id
@@ -227,7 +233,7 @@ stays quiet for the rest of the walk.
 | `npm test` | 39 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins |
 | `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, walk to the far door and back |
 | `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
-| `npm run test:help` | the command bar, the three transport buttons and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows, PREV and NEXT call the tracks, PAUSE becomes PLAY, the panel opens and closes, and every id the HUD looks for exists in the page |
+| `npm run test:help` | the command bar and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows and does not answer a click, no HUD element takes a tap, the page holds exactly one `<button>` (the start screen), the panel opens and closes, and every id the HUD looks for exists in the page |
 | `npm run test:mechanics` | torch, silhouette and listening without a browser: ninety seconds of light, recharge walking and standing, flicker below the threshold, silhouette inside the limits of every room and still in its place when the head turns, wait and cooldown of the listening |
 | `npm run test:scene` | builds the real scene with a fake three.js, draws it for twelve frames and measures the two hands: the iPod bottom right, the torch bottom left with the beam leaving from its lens, the lens glow following the battery. It catches code and geometry errors, not rendering ones |
 | `npm run licences` | validates `assets/manifest.json` and refuses licences that are not allowed or files that are not declared |
@@ -238,9 +244,8 @@ stays quiet for the rest of the walk.
 In-game commands: WASD or arrows to move, mouse to look, Shift to run, F for the torch, C held down to listen, E to
 save or remove the track, N and P to change track, space to pause and resume, L for the list, H for the command
 table, Enter in front of the far door to download the m3u, M for silence, Esc to close the panels. At the bottom,
-while walking, stay the bar of the seven essential commands and the three buttons PREV, PAUSE and NEXT; the bar
-itself can be tapped to open the help on a phone. On touch: left half of the screen to move (thumb past the edge to
-run), right half to look, PREV and NEXT for the tracks, PAUSE to stop the music.
+while walking, stay the bar of the seven essential commands, as text: nothing in the HUD is a button. On touch: left
+half of the screen to move (thumb past the edge to run), right half to look. Nothing more.
 
 ## Layout
 

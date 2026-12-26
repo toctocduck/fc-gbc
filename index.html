@@ -26,17 +26,16 @@
       <div class="hud-top">
         <p class="hud-row"><span id="station-status">starting</span><span id="station-room"></span><span id="station-progress"></span></p>
         <p id="station-now" class="now" hidden></p>
-        <button id="station-torch" class="hud-row hud-torch" type="button" hidden aria-label="Torch: battery percentage, tap to turn it on or off">
+        <p id="station-torch" class="hud-row hud-torch" hidden>
           <span class="torch-name">TORCH</span>
           <span class="torch-bar" aria-hidden="true"><i id="station-torch-bar"></i></span>
           <span id="station-torch-value" class="torch-value">100%</span>
-        </button>
+        </p>
       </div>
       <div class="hud-bottom">
         <p id="station-listen" class="listen" hidden></p>
-        <div id="station-transport" class="transport" role="group" aria-label="previous track, pause, next track"></div>
-        <p id="station-keys" class="keys" aria-label="main commands"></p>
-        <button id="station-prompt" class="prompt" type="button" hidden></button>
+        <p id="station-keys" class="keys"></p>
+        <p id="station-prompt" class="prompt" hidden></p>
       </div>
     </div>
 

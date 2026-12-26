@@ -1057,7 +1057,9 @@ await testAsync('main.js: iPod keys and playlist download', async () => {
   assert(!main.includes('focusTerminal'), 'main.js punta ancora i terminali');
   assert(main.includes('KEYS.pause'), 'main.js non risponde allo spazio');
   assert(main.includes('togglePause'), 'main.js non ha la pausa');
-  assert(main.includes('setTransport'), 'i tasti del trasporto non sono collegati all HUD');
+  assert(!main.includes('setTransport'), 'main.js rimanda ancora i tasti del trasporto all HUD');
+  assert(!main.includes('onTorch'), 'la batteria si accende ancora con un clic');
+  assert(!main.includes('onPrompt'), 'il prompt della porta si apre ancora con un clic');
   assert(main.includes('scene.paused'), 'l iPod non sa quando e in pausa');
   const config = await readFile('js/station/config.js', 'utf8');
   assert(!config.includes('OPENING_TRACK'), 'config.js ha ancora il brano di apertura');

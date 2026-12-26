@@ -165,8 +165,6 @@ button { font: inherit; color: inherit; }
   gap: 0.5rem;
   font-size: 0.62rem;
   opacity: 0.75;
-  cursor: pointer;
-  pointer-events: auto;
 }
 
 .hud-torch .torch-bar {
@@ -217,13 +215,7 @@ button { font: inherit; color: inherit; }
   text-transform: uppercase;
   color: var(--screen);
   opacity: 0.5;
-  pointer-events: auto;
-  cursor: pointer;
-  transition: opacity 0.2s linear;
 }
-
-.keys:hover,
-.keys:focus-within { opacity: 0.9; }
 
 /* Prima del primo gesto c'e' il riquadro con le istruzioni: la barra arriva
    dopo, quando si comincia a camminare, e non si sovrappone a quel testo. */
@@ -244,46 +236,6 @@ body[data-started="1"] .keys { display: flex; }
 }
 
 .keys .key-label { color: var(--dim); letter-spacing: 0.08em; }
-
-/* Il trasporto dell'iPod: prima, pausa, dopo. Sta sotto la barra dei comandi,
-   quindi non ruba spazio al gioco, e c'e' solo dopo il primo gesto. Su un
-   telefono e' l'unico modo per cambiare brano e per fermarlo. */
-.transport {
-  display: none;
-  flex-wrap: wrap;
-  align-self: flex-start;
-  gap: 0.35rem;
-  pointer-events: auto;
-}
-
-body[data-started="1"] .transport { display: flex; }
-
-.transport-button {
-  font-family: var(--mono);
-  font-size: 0.58rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--screen);
-  background: rgba(16, 10, 23, 0.55);
-  border: 1px solid rgba(83, 232, 255, 0.32);
-  padding: 0.12rem 0.5rem;
-  cursor: pointer;
-  transition: border-color 0.2s linear, opacity 0.2s linear;
-  opacity: 0.62;
-}
-
-.transport-button:hover,
-.transport-button:focus-visible {
-  opacity: 1;
-  border-color: var(--neon);
-  outline: none;
-}
-
-.transport-button[aria-pressed="true"] {
-  opacity: 1;
-  border-color: var(--neon);
-  color: var(--neon);
-}
 
 /* L'aiuto: la stessa tabella, con la riga che spiega. */
 .key-list {
@@ -333,21 +285,21 @@ body[data-started="1"] .transport { display: flex; }
   50% { opacity: 0.85; }
 }
 
+/* Il prompt della porta: una riga in maiuscolo al centro, senza riquadro.
+   Era un bottone per il telefono; ora e' solo quello che il tasto fa. */
 .prompt {
   align-self: center;
   margin-bottom: 0.2rem;
-  padding: 0.42rem 0.8rem;
-  background: rgba(16, 10, 23, 0.72);
-  border: 1px solid rgba(83, 232, 255, 0.4);
+  padding: 0;
+  background: none;
+  border: 0;
   color: var(--screen);
-  font-size: 0.74rem;
-  letter-spacing: 0.16em;
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  pointer-events: auto;
-  cursor: pointer;
+  text-shadow: 0 0 0.6rem rgba(83, 232, 255, 0.45);
+  opacity: 0.8;
 }
-
-.prompt:hover { background: var(--screen); color: #100a17; }
 
 /* La schermata d'avvio: prende tutto il riquadro del gioco, un titolo, una riga
    e un bottone. Prima era una card appoggiata in basso, sopra la scena gia'

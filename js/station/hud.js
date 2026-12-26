@@ -19,7 +19,7 @@ function makeEl(doc) {
 const IDS = [
   'station-status', 'station-progress', 'station-prompt', 'station-now',
   'station-torch', 'station-torch-bar', 'station-torch-value', 'station-listen',
-  'station-keys', 'station-transport',
+  'station-keys',
   'panel', 'panel-kicker', 'panel-title', 'panel-meta', 'panel-body', 'panel-actions',
   'station-room', 'toast', 'station-fallback', 'station-fallback-body',
 ];
@@ -30,12 +30,6 @@ export function createHud(options = {}) {
   const onClose = options.onClose || (() => {});
   const onDownload = options.onDownload || (() => {});
   const onRemove = options.onRemove || (() => {});
-  const onPrompt = options.onPrompt || (() => {});
-  const onTorch = options.onTorch || (() => {});
-  const onHelp = options.onHelp || (() => {});
-  const onPrev = options.onPrev || (() => {});
-  const onPause = options.onPause || (() => {});
-  const onNext = options.onNext || (() => {});
 
   const nodes = {};
   IDS.forEach((id) => {
@@ -43,8 +37,6 @@ export function createHud(options = {}) {
   });
 
   const state = { open: null, prompt: '' };
-  let transport = null;
-  let transportPaused = null;
 
   function show(node, visible) {
     if (node) node.hidden = !visible;
@@ -107,7 +99,7 @@ export function createHud(options = {}) {
 
   // The command bar: the seven essential rows, always at the bottom while you
   // walk. A key and a word, no sentences: whoever does not want to read it does
-  // not read it, and whoever taps it opens the help.
+  // not read it, and nothing here is a button. The full table is H.
   function setCommands(rows = COMMANDS) {
     const strip = nodes['station-keys'];
     if (!strip) return [];
@@ -118,37 +110,6 @@ export function createHud(options = {}) {
     });
     strip.replaceChildren(...chips);
     return chips;
-  }
-
-  // The three transport buttons, under the command bar: previous track, pause,
-  // next track. They are real buttons and not hidden shortcuts, because on a
-  // phone there is no keyboard and someone on a screen reader finds them by
-  // their name and by the key that does the same thing.
-  function setTransport(info = {}) {
-    const node = nodes['station-transport'];
-    if (!node) return null;
-    const paused = Boolean(info.paused);
-    // The buttons are built once: rebuilding them at every track would take the
-    // focus away from whoever got there with Tab.
-    if (!transport) {
-      transport = {
-        prev: button('PREV', 'transport-button', () => onPrev()),
-        toggle: button('PAUSE', 'transport-button', () => onPause()),
-        next: button('NEXT', 'transport-button', () => onNext()),
-      };
-      transport.prev.title = 'previous track (P)';
-      transport.prev.setAttribute?.('aria-label', 'Previous track (P key)');
-      transport.next.title = 'next track (N)';
-      transport.next.setAttribute?.('aria-label', 'Next track (N key)');
-      node.replaceChildren(transport.prev, transport.toggle, transport.next);
-    }
-    if (transportPaused === paused) return transport;
-    transportPaused = paused;
-    transport.toggle.textContent = paused ? 'PLAY' : 'PAUSE';
-    transport.toggle.title = paused ? 'resume (space)' : 'pause (space)';
-    transport.toggle.setAttribute?.('aria-label', paused ? 'Resume the track (space)' : 'Pause the track (space)');
-    transport.toggle.setAttribute?.('aria-pressed', paused ? 'true' : 'false');
-    return transport;
   }
 
   // The help on H: the same table, with the row that explains it. The panel is
@@ -319,19 +280,11 @@ export function createHud(options = {}) {
     );
   }
 
-  // The prompt is also the button for touch users: one tap equals E.
-  nodes['station-prompt']?.addEventListener('click', () => onPrompt());
-  // Without a keyboard, the torch is turned on by tapping the battery.
-  nodes['station-torch']?.addEventListener('click', () => onTorch());
-  // The command bar is tapped to open the help, or to close what is already
-  // open: on a phone neither H nor Esc exist.
-  nodes['station-keys']?.addEventListener('click', () => {
-    if (state.open && state.open.kind === 'help') close();
-    else onHelp();
-  });
-
+  // L'HUD non ha niente da premere: e' una lettura, e i comandi sono i tasti.
+  // Prima c'erano tre bottoni del trasporto, la batteria da toccare, la barra
+  // da toccare e il prompt da toccare, tutti per il telefono; su un desktop
+  // erano quattro bersagli in piu' che ripetevano scorciatoie gia' scritte.
   setCommands();
-  setTransport({ paused: false });
 
   return {
     setStatus,
@@ -341,7 +294,6 @@ export function createHud(options = {}) {
     setTorch,
     setListen,
     setCommands,
-    setTransport,
     helpPanel,
     setNowPlaying,
     toast,

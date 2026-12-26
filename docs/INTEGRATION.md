@@ -179,21 +179,29 @@ bottom bar the rows with `strip` (seven: WASD, Shift, F, C, E, L, H) as `kbd` pl
 whole table in the same panel as the playlist, with `kind: 'help'`, so it closes with H, with Esc or with the
 button, and while it is open the body does not walk and the torch does not drain.
 
-N, P and the space bar stay out of the bar on purpose: in their place there are the three transport buttons `hud.js`
-draws in `setTransport`, that is PREV, PAUSE/PLAY and NEXT inside `#station-transport`, under the bar. They are
-real `<button>` elements with `aria-label` and `aria-pressed`, because on a phone there is no keyboard and the
-three shortcuts alone would leave the walk with no way to change or stop the track.
+N, P and the space bar stay out of the bar on purpose: seven rows are as many as the bar can hold without covering
+the walk, and the rest is one key away.
+
+There used to be three transport buttons under the bar, drawn by `setTransport` into `#station-transport`:
+PREV, PAUSE/PLAY and NEXT, real `<button>` elements with `aria-label` and `aria-pressed`, put there for the phone.
+They are gone, with the tappable battery, the tappable command bar and the tappable door prompt. The HUD is a
+readout: the keys are the controls, and the markup of the game holds no button at all (the only `<button>` in
+`index.html` is the start screen). `scripts/smoke-help.mjs` now checks the absence: no click listener on the bar,
+on the torch row or on the prompt, no `.transport` in the stylesheet, and exactly one `<button>` in the page. The
+price is paid on a phone, where walking and looking still work and nothing else does; `TOUCH_NOTES` says only
+that, instead of promising fingers where there are none.
 
 The pause belongs to the audio element, not to the scene: `js/station/audio.js` exposes `pause`, `resume` and
 `togglePause`, which work on the same `<audio>` already playing, so the track resumes from where it was and does
 not start over. `togglePause` returns `'paused'`, `'playing'` or `null` when there is nothing to stop (no track,
-or muted); `main.js` uses that value to update the buttons, the `PAUSED` line of the HUD and the iPod screen, where
-`PAUSED` appears at the top and the time bar stops being yellow.
+or muted); `main.js` uses that value to update the `PAUSED` line of the HUD and the iPod screen, where `PAUSED`
+appears at the top and the time bar stops being yellow. That line is now the only sign of the pause on screen, so
+it carries the state alone.
 
 The panel has a `help-body` class with a `dl.key-list`: keys on the left, the explanation on the right, the note
-below. The touch notes live in `TOUCH_NOTES` in the same file, because on a phone the bar is also the button that
-opens the help: `hud.js` puts a listener on it that calls `onHelp`, and in `main.js` `openHelp` closes whatever is
-already open, plays a blip and releases the pointer lock.
+below. The touch notes live in `TOUCH_NOTES` in the same file and are two lines long, because on a phone that is
+what works: move and look. `openHelp`, in `main.js`, is reached by H only: it closes whatever is already open,
+plays a blip and releases the pointer lock.
 
 The action row at the bottom of the panel is `.panel-actions` with four `.panel-button` elements: the download
 (`primary`, filled, and `:disabled` while the list is empty), two links (`.ghost`) and CLOSE. The stylesheet had no
@@ -202,13 +210,13 @@ the page rule `button { font: inherit; color: inherit }` turning the labels near
 last button read as an empty box. `.panel-button` now brings back the palette of the HUD, and `scripts/smoke.mjs`
 checks that every class `hud.js` puts on an action has a rule in `css/station.css`.
 
-The table cannot go stale: `scripts/smoke-help.mjs` (`npm run test:help`, 71 checks) verifies that every key of
+The table cannot go stale: `scripts/smoke-help.mjs` (`npm run test:help`, 63 checks) verifies that every key of
 `KEYS` is documented (`undocumentedCommands`), that no row names a command that does not exist
 (`unknownCommands`), that the bar rows are a proper subset, and builds the real HUD on a fake DOM to check that
-the bar has one entry per row, that the three transport buttons call `onPrev`, `onPause` and `onNext` and that
-PAUSE becomes PLAY, and that the panel holds `2 * rows` elements. On top of that it compares the ids `hud.js`
-looks for with the ones present in `index.html`: a typo there throws no console error, it gives a panel that does
-not open.
+the bar has one entry per row, that it does not answer a click, that the object it returns has no `setTransport`
+any more, and that the panel holds `2 * rows` elements. On top of that it compares the ids `hud.js` looks for with
+the ones present in `index.html`: a typo there throws no console error, it gives a panel that does not open. It
+also counts the `<button>` elements of the page and wants exactly one, the start screen.
 
 ## Words and reduced motion
 

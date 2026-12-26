@@ -32,7 +32,7 @@ ok(COMMANDS.every((row) => row.keys && row.keys.trim()), 'ogni riga ha i tasti')
 ok(COMMANDS.every((row) => row.label && row.label.trim()), 'ogni riga dice cosa fa');
 ok(COMMANDS.every((row) => Array.isArray(row.commands) && row.commands.length), 'ogni riga nomina i suoi comandi');
 ok(COMMANDS.some((row) => row.commands.includes('help')), 'il tasto dell aiuto e scritto da qualche parte');
-ok(TOUCH_NOTES.length >= 3, 'le note per il touch ci sono');
+ok(TOUCH_NOTES.length >= 2, 'le note per il touch ci sono');
 
 const strip = stripRows();
 ok(strip.length >= 5 && strip.length < COMMANDS.length, `la barra in basso tiene poche righe (${strip.length})`);
@@ -41,7 +41,7 @@ ok(strip.some((row) => row.commands.includes('torch')), 'la torcia sta nella bar
 ok(!strip.some((row) => row.commands.includes('close')), 'chiudere i pannelli si legge solo nell aiuto');
 ok(COMMANDS.some((row) => row.commands.includes('pause')), 'la pausa e scritta da qualche parte');
 ok(COMMANDS.some((row) => row.commands.includes('next') && row.commands.includes('prev')), 'avanti e indietro sono documentati');
-ok(!strip.some((row) => row.commands.includes('pause')), 'la pausa non allunga la barra: sta nei tasti sotto');
+ok(!strip.some((row) => row.commands.includes('pause')), 'la pausa non allunga la barra: sta nell aiuto');
 
 // La copia non deve poter modificare la tabella originale.
 const copy = commandRows();
@@ -80,12 +80,10 @@ function makeDoc() {
 }
 
 let closed = 0;
-let helped = 0;
 const doc = makeDoc();
 const hud = createHud({
   document: doc,
   onClose: () => { closed += 1; },
-  onHelp: () => { helped += 1; },
 });
 
 const stripNode = doc.getElementById('station-keys');
@@ -96,46 +94,11 @@ equal(first.children[0].tag, 'kbd', 'i tasti stanno in un kbd');
 equal(first.children[0].textContent, strip[0].keys, 'il kbd mostra i tasti della prima riga');
 equal(first.children[1].textContent, strip[0].label, 'la voce mostra cosa fa');
 
-// Toccando la barra si apre l'aiuto.
-stripNode.click();
-equal(helped, 1, 'un tocco sulla barra chiede l aiuto');
-
-// ------------------------------------------------------ i tasti del trasporto
-// Tre pulsanti veri sotto la barra: su un telefono la tastiera non c'e', e chi
-// non vede lo schermo deve trovare il nome del tasto e quello che fa.
-let paused = 0;
-let back = 0;
-let forward = 0;
-const docTransport = makeDoc();
-const hudTransport = createHud({
-  document: docTransport,
-  onPause: () => { paused += 1; },
-  onPrev: () => { back += 1; },
-  onNext: () => { forward += 1; },
-});
-const transport = docTransport.getElementById('station-transport');
-equal(transport.children.length, 3, 'il trasporto ha tre tasti');
-equal(transport.children[0].textContent, 'PREV', 'the first button goes back');
-equal(transport.children[1].textContent, 'PAUSE', 'the middle one pauses');
-equal(transport.children[2].textContent, 'NEXT', 'the last button goes forward');
-ok(String(transport.children[0].attrs['aria-label']).includes('P'), 'il tasto indietro dice il tasto della tastiera');
-ok(String(transport.children[2].attrs['aria-label']).includes('N'), 'il tasto avanti dice il tasto della tastiera');
-ok(String(transport.children[1].attrs['aria-label']).toLowerCase().includes('pause'), 'the middle button says what it does');
-equal(transport.children[1].attrs['aria-pressed'], 'false', 'da fermo dichiara di non essere premuto');
-
-transport.children[0].click();
-transport.children[2].click();
-transport.children[1].click();
-equal(back, 1, 'PRIMA torna indietro');
-equal(forward, 1, 'DOPO va avanti');
-equal(paused, 1, 'PAUSA chiama la pausa');
-
-hudTransport.setTransport({ paused: true });
-equal(transport.children[1].textContent, 'PLAY', 'in pausa il tasto diventa PLAY');
-ok(String(transport.children[1].attrs['aria-label']).toLowerCase().includes('resume'), 'paused, the name changes');
-equal(transport.children[1].attrs['aria-pressed'], 'true', 'in pausa lo dichiara');
-hudTransport.setTransport({ paused: false });
-equal(transport.children[1].textContent, 'PAUSE', 'resuming it goes back to PAUSE');
+// L'HUD e' una lettura: la barra non e' un bottone e non apre niente. Aprire
+// l'aiuto e' il tasto H, e questa e' la regola che il test difende.
+ok(!stripNode.listeners.click, 'la barra dei comandi risponde al clic: non deve');
+equal(hud.isOpen(), false, 'la barra ha aperto un pannello da sola');
+ok(!('setTransport' in hud), 'l HUD sa ancora disegnare i tasti del trasporto');
 
 // --------------------------------------------------------------- l'aiuto
 const panel = hud.helpPanel();
@@ -155,9 +118,9 @@ ok(withNote >= 0 && list.children[withNote * 2 + 1].children.length === 2, 'la r
 ok(body.children.some((node) => String(node.textContent || '').includes('With your fingers')), 'the touch notes are in the panel');
 ok(doc.getElementById('panel-actions').children.length >= 1, 'il pannello ha il pulsante per chiudere');
 
-// La barra chiude l'aiuto, non lo riapre.
-stripNode.click();
-equal(hud.isOpen(), false, 'la barra chiude l aiuto gia aperto');
+// Il pannello si chiude da se', e chiudendolo si torna al gioco.
+hud.close();
+equal(hud.isOpen(), false, 'il pannello si chiude');
 ok(closed >= 1, 'chiudendo si torna al gioco');
 
 // Chiuso, il pannello torna a essere apribile.
@@ -174,22 +137,35 @@ const main = await readFile('js/station/main.js', 'utf8');
 ok(main.includes('KEYS.help'), 'main.js risponde a H');
 ok(main.includes('KEYS.pause'), 'main.js risponde allo spazio');
 ok(main.includes('togglePause'), 'main.js ha la pausa');
-ok(main.includes('setTransport'), 'main.js aggiorna i tasti del trasporto');
+ok(!main.includes('setTransport'), 'main.js rimanda i tasti del trasporto all HUD');
 ok(main.includes('helpPanel'), 'main.js apre il pannello dei comandi');
 
 const html = await readFile('index.html', 'utf8');
 ok(html.includes('id="station-keys"'), 'la pagina ha il posto per la barra dei comandi');
-ok(html.includes('id="station-transport"'), 'la pagina ha il posto per i tasti del trasporto');
 ok(/H shows every command/i.test(html), 'the page says H shows the commands');
+
+// Nella pagina c'e' un bottone solo, quello della schermata d'avvio: dentro il
+// gioco non si preme niente, si usano i tasti. I pannelli hanno i loro bottoni,
+// ma li costruisce hud.js quando si aprono, non stanno nel markup.
+const buttons = [...html.matchAll(/<button\b[^>]*>/g)].map((match) => match[0]);
+ok(buttons.length === 1 && buttons[0].includes('start-go'), `la pagina ha ${buttons.length} bottoni: ${buttons.join(' | ')}`);
+ok(!html.includes('id="station-transport"'), 'il trasporto a bottoni e ancora nel markup');
+ok(!html.includes('<button id="station-prompt"'), 'il prompt della porta e ancora un bottone');
+ok(!html.includes('<button id="station-torch"'), 'la batteria e ancora un bottone');
 
 const css = await readFile('css/station.css', 'utf8');
 ok(css.includes('.keys'), 'la barra ha uno stile suo');
-ok(css.includes('.transport-button'), 'i tasti del trasporto hanno uno stile loro');
+ok(!css.includes('.transport'), 'il trasporto a bottoni ha ancora uno stile');
 ok(css.includes('.key-list'), 'la tabella dell aiuto ha uno stile suo');
 
 const hudSource = await readFile('js/station/hud.js', 'utf8');
 ok(hudSource.includes('setCommands'), 'l HUD sa disegnare la barra');
 ok(hudSource.includes('helpPanel'), 'l HUD sa disegnare l aiuto');
+
+// Nessun elemento dell'HUD si preme: i comandi sono i tasti.
+const hudClick = /nodes\['station-(prompt|torch|keys)'\]\?\.addEventListener/.test(hudSource);
+ok(!hudClick, 'un elemento dell HUD risponde ancora al clic');
+ok(!hudSource.includes('transport-button'), 'hud.js disegna ancora i bottoni del trasporto');
 
 // Ogni id che hud.js cerca deve esistere nella pagina: un refuso qui e' un
 // pannello che non si apre, senza nessun errore in console.

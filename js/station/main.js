@@ -83,12 +83,6 @@ const hud = createHud({
     persistSaved();
     hud.toast('removed from the list');
   },
-  onPrompt: () => useExit(),
-  onTorch: () => toggleTorch(),
-  onHelp: () => openHelp(),
-  onPrev: () => prevTrack(),
-  onNext: () => nextTrack(),
-  onPause: () => togglePause(),
 });
 
 function describe(error) {
@@ -155,7 +149,6 @@ function playTrack(track) {
 // tasto sotto i comandi passa da PAUSA a PLAY. Lo schermo dell'iPod lo scrive
 // in alto, perche' un brano fermo e uno che suona non devono sembrare uguali.
 function setPaused(paused) {
-  hud.setTransport({ paused });
   if (scene) scene.paused(paused);
   const track = playlist.current();
   if (track) hud.setNowPlaying(`${paused ? 'PAUSED' : 'PLAYING'} / ${track.artist} - ${track.title}`);
