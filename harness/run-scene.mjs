@@ -462,10 +462,90 @@ world.DOORS.forEach((door) => {
 });
 if (thinDoors.length) problems.push(...thinDoors);
 
+
+// ------------------------------------------------------------- la navata
+// Una cattedrale e' una navata costruita, non due colonne pescate a caso: due
+// file di pilastri, un arco per campata, la fascia che arriva al soffitto, il
+// rosone sul fondo. Qui si controlla la geometria vera, cioe' le mesh.
+{
+  const info = scene.info();
+  const naves = world.NAVES;
+  if (info.naves !== naves.length) problems.push(`navate: disegnate ${info.naves} su ${naves.length}`);
+  if (!(naves.length >= 5)) problems.push(`${naves.length} navate`);
+  const withRose = naves.filter((nave) => nave.rose).length;
+  if (info.roseWindows !== withRose) problems.push(`rosoni: ${info.roseWindows} su ${withRose}`);
+  let archesSeen = 0;
+  naves.forEach((nave) => {
+    const room = world.ROOMS.find((entry) => entry.id === nave.room);
+    const pieces = scene.scene.children.filter((node) => node.userData && node.userData.nave
+      && node.userData.nave.room === nave.room);
+    const arches = pieces.filter((node) => node.userData.nave.arch);
+    // Le aperture sono i numeri distinti: un arco sono sei listelli piu' la
+    // fascia sopra il colmo, e contarli come archi vorrebbe dire contare i
+    // mattoni.
+    const openings = new Set(arches.map((node) => node.userData.nave.opening));
+    archesSeen += openings.size;
+    // Un arco per campata interna su ogni fila, piu' l'arco traverso del
+    // presbiterio: se ne manca uno la parete ha un buco sopra la navata.
+    const wanted = (nave.baysD.length - 1) * 2 + 1;
+    if (openings.size !== wanted) problems.push(`${nave.room}: ${openings.size} archi invece di ${wanted}`);
+    if (arches.some((node) => node.userData.nave.opening === undefined)) {
+      problems.push(`${nave.room}: listelli senza il numero dell'arco`);
+    }
+    const rect = room.rect;
+    pieces.forEach((node) => {
+      const data = node.userData.nave;
+      const args = node.geometry.args || [];
+      // La lunghezza sta nell'asse della trave: la scatola cambia ordine a
+      // seconda di `along`, quindi la si legge dal verso giusto.
+      const length = data.along === 'x' ? args[0] : args[2];
+      if (!(length > 0)) {
+        problems.push(`${nave.room}: pezzo di navata senza geometria`);
+        return;
+      }
+      const along0 = data.centre - length / 2;
+      const along1 = data.centre + length / 2;
+      const low = data.along === 'x' ? rect.x0 : rect.z0;
+      const high = data.along === 'x' ? rect.x1 : rect.z1;
+      if (along0 < low - 0.7 || along1 > high + 0.7) {
+        problems.push(`${nave.room}: un pezzo di navata esce dalla stanza (${along0.toFixed(2)}..${along1.toFixed(2)})`);
+      }
+      if (data.y0 < -0.01 || data.y1 > room.height + 0.05) {
+        problems.push(`${nave.room}: un pezzo di navata va da ${data.y0.toFixed(2)} a ${data.y1.toFixed(2)}, soffitto a ${room.height}`);
+      }
+    });
+    // Gli archi partono dalla quota d'imposta, cioe' dalla testa dei pilastri:
+    // un arco che parte a meta' pilastro lo taglia in due.
+    arches.forEach((node) => {
+      const data = node.userData.nave;
+      if (data.y0 < nave.spring - 0.03) {
+        problems.push(`${nave.room}: un arco parte a ${data.y0.toFixed(2)} invece che a ${nave.spring}`);
+      }
+    });
+    // La fascia sopra il colmo arriva al soffitto, altrimenti sopra l'arco si
+    // vede il cielo attraverso la parete.
+    const reaches = arches.filter((node) => node.userData.nave.y1 >= room.height - 0.06);
+    if (!reaches.length) problems.push(`${nave.room}: nessuna fascia arriva al soffitto`);
+    // La luce fra i pilastri: sotto i due metri l'arco e' uno stipite.
+    const clear = nave.baysD[1] - nave.baysD[0] - world.NAVE_PIER;
+    if (!(clear >= 2)) problems.push(`${nave.room}: campata libera di ${clear.toFixed(2)} m`);
+    // Il rosone: uno, e dentro il muro.
+    const roses = scene.scene.children.filter((node) => node.userData && node.userData.rose
+      && node.userData.rose.room === nave.room);
+    if (nave.rose && roses.length !== 1) problems.push(`${nave.room}: ${roses.length} rosoni`);
+    roses.forEach((node) => {
+      const data = node.userData.rose;
+      if (data.y + data.radius > room.height - 0.04) problems.push(`${nave.room}: il rosone esce dal soffitto`);
+      if (data.y - data.radius < 2.6) problems.push(`${nave.room}: il rosone scende sopra l'altare`);
+    });
+  });
+  if (info.naveArches !== archesSeen) problems.push(`archi: ${info.naveArches} contati, ${archesSeen} disegnati`);
+}
+
 const stats = world.STATS;
 if (problems.length) {
   console.error(`harness: ${problems.length} errors`);
   problems.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${beach.props} beach props with ${beach.waves} waves at ${beach.x} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the beach, less motion ok`);
+console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${beach.props} beach props with ${beach.waves} waves at ${beach.x} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the beach, less motion ok, ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows`);
