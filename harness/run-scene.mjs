@@ -193,6 +193,39 @@ if (floaters.length) {
   problems.push(...floaters.map((line) => `arredo per aria: ${line}`));
 }
 
+// Il canale: sotto l'acqua non c'e' muro, sopra si'. Se resta il muro pieno
+// l'acqua e' una vasca; se non c'e' l'architrave e' un buco nel muro.
+if ((info.canals || 0) !== world.CANALS.length) problems.push(`canali: ${info.canals} su ${world.CANALS.length}`);
+world.CANALS.forEach((canal) => {
+  canal.cells.forEach((cell) => {
+    const x = (cell.x + 0.5) * CELL;
+    const z = (cell.y + 0.5) * CELL;
+    const blocks = scene.scene.children.filter((node) => {
+      if (!node.geometry || node.geometry.shape !== 'BoxGeometry') return false;
+      const args = node.geometry.args;
+      if (!args) return false;
+      return Math.abs(args[0] - CELL) < 0.001 && Math.abs(args[2] - CELL) < 0.001
+        && Math.abs(node.position.x - x) < 0.01 && Math.abs(node.position.z - z) < 0.01;
+    });
+    if (blocks.length !== 1) {
+      problems.push(`canale in ${cell.x},${cell.y}: ${blocks.length} blocchi al posto dell architrave`);
+      return;
+    }
+    const lintel = blocks[0];
+    const bottom = lintel.position.y - lintel.geometry.args[1] / 2;
+    if (Math.abs(bottom - 2.6) > 0.02) problems.push(`canale in ${cell.x},${cell.y}: architrave a ${bottom.toFixed(2)} invece di 2.6`);
+  });
+});
+
+// Le palline: una mesh sola, e abbastanza da riempire la stanza.
+// La geometria della sfera unitaria con sei spicchi: quella delle palline.
+const ballMesh = scene.scene.children.find((node) => node.geometry
+  && node.geometry.shape === 'SphereGeometry'
+  && node.geometry.args && node.geometry.args[0] === 1
+  && (node.count || 0) > 100);
+if (world.ZONES.length && !ballMesh) problems.push('la piscina di palline non ha palline');
+if (ballMesh && ballMesh.count < 800) problems.push(`palline troppo poche: ${ballMesh.count}`);
+
 // Le porte: sopra il passaggio il muro deve essere pieno. Prima l'architrave
 // copriva solo il vano e sopra le spalle restavano due fessure; sopra le porte
 // che danno sul cortile c'era una lastra appesa a mezz'aria. Adesso ogni porta

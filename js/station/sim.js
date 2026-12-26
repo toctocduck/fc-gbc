@@ -2,12 +2,16 @@
 // Il passo e' separato sugli assi: contro un muro si scivola invece di
 // incastrarsi, che e' il difetto classico di questi movimenti a griglia.
 import { WALK, ACCEL, FRICTION, RADIUS, EYE, EXIT_REACH, EXIT_DOT } from './config.js';
-import { pointFree, SPAWN, EXIT } from './world.js';
+import { pointFree, zoneAt, SPAWN, EXIT } from './world.js';
 
 const clamp = (value) => Math.max(-1, Math.min(1, value));
 
 export function createViewer(spawn = SPAWN) {
-  return { x: spawn.x, z: spawn.z, yaw: spawn.yaw || 0, pitch: 0, vx: 0, vz: 0, speed: 0, bob: 0, eyeY: EYE };
+  return {
+    x: spawn.x, z: spawn.z, yaw: spawn.yaw || 0, pitch: 0, vx: 0, vz: 0, speed: 0, bob: 0, eyeY: EYE,
+    // Di quanto la testa e' sotto il livello normale: nelle palline si affonda.
+    sink: 0,
+  };
 }
 
 // Il corpo e' un cerchio. Muri e ingombri stanno in world.pointFree, una
@@ -36,7 +40,11 @@ export function stepViewer(viewer, intent = {}, dt = 0.016) {
   }
 
   const multiplier = Math.max(0.4, Math.min(3, intent.speedMul || 1));
-  const speed = WALK * multiplier;
+  // Nelle palline si cammina piano e si affonda: la zona e' il pavimento, non un
+  // ostacolo, e il rallentamento e' quello che la fa sentire.
+  const zone = zoneAt(viewer.x, viewer.z);
+  const speed = WALK * multiplier * (zone ? zone.speed : 1);
+  viewer.sink += ((zone ? zone.sink : 0) - (viewer.sink || 0)) * Math.min(1, step * 6);
   // Chi corre accelera anche piu' in fretta, altrimenti i primi passi sembrano frenati.
   const rate = length > 0 ? ACCEL * (0.6 + 0.4 * multiplier) : FRICTION;
   const blend = Math.min(1, rate * step);
@@ -63,7 +71,8 @@ export function stepViewer(viewer, intent = {}, dt = 0.016) {
 export function eyePosition(viewer, bounce = 1) {
   const speed = viewer.speed || 0;
   const amplitude = (0.018 + Math.min(0.026, speed * 0.007)) * Math.max(0, Math.min(1, bounce));
-  return { x: viewer.x, y: viewer.eyeY + Math.sin(viewer.bob) * amplitude, z: viewer.z };
+  const sink = Math.max(0, Math.min(0.6, viewer.sink || 0));
+  return { x: viewer.x, y: viewer.eyeY - sink + Math.sin(viewer.bob) * amplitude, z: viewer.z };
 }
 
 // La porta in fondo si usa da vicino e guardandola: distanza e cono, non un

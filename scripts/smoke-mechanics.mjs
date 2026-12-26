@@ -7,7 +7,10 @@ import { createTorch, TORCH_DEFAULTS } from '../js/station/torch.js';
 import { placePresence } from '../js/station/presence.js';
 import { createListener } from '../js/station/listen.js';
 import { KEYS, TORCH } from '../js/station/config.js';
-import { ROOMS, roomRect, roomAt, pointFree } from '../js/station/world.js';
+import {
+  ROOMS, roomRect, roomAt, pointFree, ZONES, zoneAt,
+} from '../js/station/world.js';
+import { createViewer, stepViewer, eyePosition } from '../js/station/sim.js';
 
 const failures = [];
 let checks = 0;
@@ -93,10 +96,21 @@ idle.update(30, { moving: false });
 near(idle.level(), 100, 0.001, 'da spenta la carica non scende');
 
 // ---------------------------------------------------------------- la sagoma
-const room = ROOMS.find((entry) => entry.role !== 'esterno' && !entry.outdoor) || ROOMS[0];
+// Una stanza profonda abbastanza per la sagoma: da quando le sale sono piu'
+// basse di un tempo, la prima stanza del percorso puo' essere larga dodici
+// metri e profonda nove, e la sagoma a nove metri e mezzo non ci sta. Il test
+// non deve dipendere da quale tema capita per primo.
+const room = ROOMS.find((entry) => {
+  if (entry.outdoor) return false;
+  const box = roomRect(entry);
+  return box.x1 - box.x0 >= 12.5;
+}) || ROOMS[0];
 const rect = roomRect(room);
 const centre = { x: (rect.x0 + rect.x1) / 2, z: (rect.z0 + rect.z1) / 2 };
-const ahead = placePresence({ x: centre.x, z: centre.z, yaw: 0 }, room, rect);
+// Si guarda lungo il lato lungo: le sale sono larghe sedici o venti metri e
+// profonde nove e mezzo, e la sagoma compare a nove metri e mezzo davanti.
+const FACING = Math.PI / 2;
+const ahead = placePresence({ x: centre.x, z: centre.z, yaw: FACING }, room, rect);
 ok(ahead.forward > 4, 'la sagoma sta davanti, non addosso');
 ok(ahead.lateral <= 3.2, 'la sagoma resta nel cono');
 ok(ahead.x >= rect.x0 && ahead.x <= rect.x1 && ahead.z >= rect.z0 && ahead.z <= rect.z1, 'la sagoma sta dentro la stanza');
@@ -104,28 +118,61 @@ ok(ahead.x >= rect.x0 && ahead.x <= rect.x1 && ahead.z >= rect.z0 && ahead.z <= 
 // Girarsi non deve spostarla: il posto si sceglie quando compare e poi resta.
 // Era il difetto segnalato: una silhouette sempre davanti a dove si guarda,
 // che sembrava un'ombra proiettata addosso invece di una cosa ferma in stanza.
-const stillThere = placePresence({ x: centre.x, z: centre.z, yaw: Math.PI }, room, rect, { anchor: ahead.anchor });
+const stillThere = placePresence({ x: centre.x, z: centre.z, yaw: FACING + Math.PI }, room, rect, { anchor: ahead.anchor });
 equal(stillThere.visible, true, 'girandosi la sagoma resta al suo posto');
 near(stillThere.x, ahead.x, 0.001, 'girandosi la sagoma non si sposta in x');
 near(stillThere.z, ahead.z, 0.001, 'girandosi la sagoma non si sposta in z');
 equal(stillThere.kept, true, 'la sagoma tiene il posto scelto prima');
 // E girandosi indietro e' ancora la', non una nuova.
-const back = placePresence({ x: centre.x, z: centre.z, yaw: 0 }, room, rect, { anchor: stillThere.anchor });
+const back = placePresence({ x: centre.x, z: centre.z, yaw: FACING }, room, rect, { anchor: stillThere.anchor });
 near(back.x, ahead.x, 0.001, 'tornando a guardare la sagoma e la stessa');
 // Avvicinandosi troppo si ritira, e il posto si sceglie di nuovo.
-const tooClose = placePresence({ x: ahead.x - 1.2, z: ahead.z, yaw: 0 }, room, rect, { anchor: ahead.anchor });
+const tooClose = placePresence({ x: ahead.x - 1.2, z: ahead.z, yaw: FACING }, room, rect, { anchor: ahead.anchor });
 equal(tooClose.visible, false, 'da vicino la sagoma si ritira');
 equal(tooClose.anchor, null, 'ritirandosi la sagoma dimentica il posto');
 // Dentro un mobile non ci sta: il posto si scarta e se ne sceglie un altro.
 const blockedSpot = placePresence(
-  { x: centre.x, z: centre.z, yaw: 0 },
+  { x: centre.x, z: centre.z, yaw: FACING },
   room,
   rect,
   { anchor: { x: ahead.x, z: ahead.z }, free: () => false },
 );
 equal(blockedSpot.visible, false, 'un posto occupato da un mobile non tiene');
 
-const blind = placePresence({ x: centre.x, z: centre.z, yaw: 0 }, null, null);
+// ------------------------------------------------------------- le palline
+// Nella piscina di palline si cammina piano e la testa scende. Sono le due cose
+// che fanno sentire la stanza: senza, attraversarla dura come attraversare una
+// sala vuota e le palline restano un disegno sul pavimento.
+if (ZONES.length) {
+  const zone = ZONES[0];
+  // Un punto dentro le palline dove ci si sta davvero: in mezzo c'e' lo scivolo.
+  let middle = null;
+  for (let x = zone.x0 + 0.8; x < zone.x1 - 0.8 && !middle; x += 0.4) {
+    for (let z = zone.z0 + 0.8; z < zone.z1 - 0.8 && !middle; z += 0.4) {
+      if (pointFree(x, z, 0.34)) middle = { x, z };
+    }
+  }
+  while (middle && !pointFree(middle.x, middle.z + 1.2, 0.34)) middle.z += 0.4;
+  ok(!!middle, 'nella piscina di palline non c e un punto libero');
+  equal(zoneAt(middle.x, middle.z)?.room, zone.room, 'dentro la zona si e nella zona');
+  const inside = createViewer({ x: middle.x, z: middle.z, yaw: 0 });
+  // Il confronto e' con la partenza, che e' pavimento libero: un punto qualunque
+  // fuori dalla zona puo' cadere dentro un arredo e fermare il passo comunque.
+  const outside = createViewer();
+  const slow = stepViewer(inside, { forward: 1 }, 0.05).speed;
+  const fast = stepViewer(outside, { forward: 1 }, 0.05).speed;
+  ok(slow > 0.1, `nelle palline non si cammina affatto (${slow.toFixed(2)})`);
+  ok(slow < fast * 0.7, `nelle palline il passo non rallenta (${slow.toFixed(2)} contro ${fast.toFixed(2)})`);
+  ok(slow < 0.9, `nelle palline si va troppo spediti (${slow.toFixed(2)})`);
+  for (let i = 0; i < 40; i += 1) stepViewer(inside, { forward: 0 }, 0.033);
+  ok(eyePosition(inside).y < 1.62 - 0.2, `nelle palline la testa non scende (${eyePosition(inside).y.toFixed(2)})`);
+  ok(Math.abs(eyePosition(createViewer({ x: 0, z: 0 })).y - 1.62) < 0.06, 'fuori dalle palline la testa resta alta');
+  equal(zoneAt(-5, -5), null, 'fuori da ogni zona non c e zona');
+} else {
+  ok(false, 'nessuna piscina di palline da provare');
+}
+
+const blind = placePresence({ x: centre.x, z: centre.z, yaw: FACING }, null, null);
 equal(blind.visible, false, 'senza stanza non c e nessuna sagoma');
 
 const tinyRect = { x0: 0, z0: 0, x1: 3.2, z1: 3.2 };

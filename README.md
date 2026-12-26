@@ -21,8 +21,9 @@ the grip, and a warm patch where the lens is when the battery is on. The cone le
 comes from the hand you see. It used to be a light with no body, hung at the same height as the iPod: the beam
 seemed to come out from behind the player, which is exactly what it was doing.
 
-The route is generated: twenty-six rooms, twenty-five doors, 756 metres as the crow flies from the entrance to the
-closed door at the end, which become 647 on foot. The rooms are not drawn by hand, they are counted and then built.
+The route is generated: sixty-six rooms, sixty-five doors, 2007 metres as the crow flies from the entrance to the
+closed door at the end, which become 1601 on foot, a little over fifteen minutes at walking pace before you stop to
+look at anything. The rooms are not drawn by hand, they are counted and then built.
 A wing is a row of rooms side by side, randomly wide between a minimum and whatever is left, separated by a
 one-cell wall with a door. Wings interlock one under the other and the door between two wings always sits at the
 opposite end: to reach the next wing you have to cross the current one whole, and the place is walked in a zig-zag.
@@ -30,8 +31,15 @@ opposite end: to reach the next wing you have to cross the current one whole, an
 Alternate wings are corridors one cell deep, 3.2 metres: low ceiling, narrow passage, and then a hall opens up. The
 ceiling comes from the shape of the room: a large space rises, a corridor stays low. Every room takes an
 environment from the lore of liminal spaces: the shop itself, a listening room, indoor pool, yellow rooms, closed
-gallery, offices, car park, hotel corridor, ward, departure hall, empty supermarket, warehouse, and four whose names
-stay in their own language (駐車場, 창고, САД, الميدان). Floor, ceiling, wall colour, light and furniture change room by room.
+gallery, offices, car park, hotel corridor, ward, departure hall, gate B7, cathedral, indoor play area, empty
+supermarket, warehouse, zen garden, and four whose names stay in their own language (駐車場, 창고, САД, الميدان).
+Floor, ceiling, wall colour, light and furniture change room by room.
+
+Four of those places are placed by hand instead of drawn: a cathedral soon after the entrance, a closed shopping
+centre at a third of the walk, a play area in the middle, a gate two thirds in, and the zen garden in the late
+courtyard. With twenty rooms behind the shop a shuffle of themes shows six or seven of them, and the ones you were
+looking for can easily stay out; a walk that promises a cathedral and hands you four offices has not kept its
+promise. The rest of the route is still drawn.
 
 The neon on the walls never names the room. A sign that says "HOTEL CORRIDOR" tells you nothing you cannot see; the
 sign says JAMAIS VU, the word for the way a corridor you have never walked feels familiar. The yellow rooms carry
@@ -45,6 +53,28 @@ it is the outside of the same plan. The outdoor wing is a single space, as long 
 your head a dome of sky with stars, beyond the parapet the shape of the city, and the walls that only touch the
 courtyard are parapets as tall as it instead of the usual 7.6 metres. Walls that also touch an indoor room stay
 tall: they are the facade of the building you walked out of.
+
+## The pool that goes through the walls
+
+The indoor pool is not one basin any more. In three places along the route two or three rooms in a row share the
+same water: a strip one cell wide (3.2 metres), drawn once for the whole group, that passes under the walls. The
+water is one plane from one room to the next, the bottom has no joints at the walls, and where it crosses a wall the
+wall stops at 2.6 metres and starts again above as a lintel: from the next room you see the water arrive. At the two
+ends of the strip there is no coping stone, only a dark slot at the waterline, so the water looks like it goes on
+under the wall instead of stopping in front of it.
+
+The constraint is not decorative. Water is solid, so a room with the canal across it has two sides and no way
+between them: the canal only goes where every door of those rooms falls on the same side. The plan looks for a
+contiguous pair or triple of rooms whose doors all sit north of a free row, or all south, and only then turns them
+into pool. Where it does not find one, the wing stays an ordinary hall: a single basin is better than a dead end.
+
+## The ball pit you have to walk through
+
+The indoor play area is the opposite idea: nothing is solid there, everything is slow. The whole room, less a
+quarter of a metre at the walls, is a ball pit (`ZONES` in `world.js`): a zone, not a piece of furniture. Walking
+into it multiplies the step by 0.45 and lowers the eye by 34 centimetres, so the balls reach your chest and the room
+takes four times as long to cross as it looks. The slide, the climbing frame and the soft blocks stand inside it,
+huge, and they are solid: you go round them, in the balls, because there is no other way through the room.
 
 The fog is not a fixed filter: it belongs to the room you are in and changes as you cross a threshold, in a second
 and a half. Inside it is thick (density 0.032) and violet: at twenty metres you still see, at fifty there is
@@ -230,8 +260,8 @@ stays quiet for the rest of the walk.
 
 | command | what it does |
 | --- | --- |
-| `npm test` | 39 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins |
-| `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, walk to the far door and back |
+| `npm test` | 39 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, the walk lasting at least fifteen minutes, the six requested places present in the plan, a canal spanning at least two rooms, and a ball pit that slows the step and lowers the head |
+| `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, walk to the far door and back, and the length checked in minutes (1601 metres, 15.7) |
 | `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
 | `npm run test:help` | the command bar and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows and does not answer a click, no HUD element takes a tap, the page holds exactly one `<button>` (the start screen), the panel opens and closes, and every id the HUD looks for exists in the page |
 | `npm run test:mechanics` | torch, silhouette and listening without a browser: ninety seconds of light, recharge walking and standing, flicker below the threshold, silhouette inside the limits of every room and still in its place when the head turns, wait and cooldown of the listening |
@@ -287,9 +317,11 @@ script `scripts/catalog-from-m3u.mjs` reads it, works out the permalink from the
 durations, and reports as problems only the real ones: duplicate streams, missing covers, inconsistent counts.
 
 The plan no longer depends on the catalogue. With 59 releases one room per release does not hold up, and a route that
-grows by 150 rooms on every release is not explorable: `ROUTE.wings` in `plan.js` is a fixed number (5), the grid
-stays 33 cells, and the discography lives inside the iPod. If the catalogue changes, the list changes, not the number
-of rooms.
+grows by 150 rooms on every release is not explorable: `ROUTE.wings` in `plan.js` is a fixed number (15), the grid
+comes out at 49 cells, and the discography lives inside the iPod. If the catalogue changes, the list changes, not the
+number of rooms. Fifteen wings were chosen by measuring, not by taste: at 10 the walk lasts eleven minutes, at 14
+fifteen, at 15 fifteen and seven tenths, and at 16 the route stops validating, because with that many props the
+furniture begins to close the passages.
 
 ## Licences
 

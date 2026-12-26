@@ -204,9 +204,15 @@ SOLIDS.slice(0, 40).forEach((solid) => {
   assert(!pointFree(cx, cz, 0.34), `ingombro ${solid.kind} attraversabile al centro`);
 });
 
+// Il percorso deve durare almeno un quarto d'ora a passo d'uomo. La misura e'
+// quella vera, fatta camminare al bot: i metri in linea d'aria fra una stanza e
+// l'altra non contano i giri intorno alla vasca.
+const minutes = walkLength / 1.7 / 60;
+assert(minutes >= 15, `percorso di ${minutes.toFixed(1)} minuti, non 15`);
+
 if (failures.length) {
   console.error(`headless-station: ${checks - failures.length}/${checks} checks passed`);
   failures.forEach((failure) => console.error(`  x ${failure}`));
   process.exit(1);
 }
-console.error(`headless-station: ${checks} checks passed, ${ROOMS.length} rooms reachable on foot, ${Math.round(walkLength)} m to the exit`);
+console.error(`headless-station: ${checks} checks passed, ${ROOMS.length} rooms reachable on foot, ${Math.round(walkLength)} m to the exit (${minutes.toFixed(1)} minuti a passo d uomo)`);

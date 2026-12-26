@@ -153,6 +153,128 @@ function assignThemes() {
 
 const THEMES_BY_ROOM = assignThemes();
 
+// Il canale non si aspetta dal sorteggio: due stanze di fila con la stessa
+// acqua capitano una volta su cinquanta, e la piscina che passa sotto il muro e'
+// la cosa che si deve vedere. Qui si decide, e si decide guardando le porte.
+//
+// Il vincolo non e' estetico, e' di percorso: l'acqua e' solida, quindi una
+// stanza con il canale in mezzo ha due lati e non si passa da uno all'altro.
+// Perche' il canale sia attraversabile, tutte le porte della stanza devono
+// stare dallo stesso lato dell'acqua: si prova la riga centrale e si guarda
+// dove cadono le porte. Le combinazioni che non lo rispettano si scartano, e la
+// fascia resta una sala normale: meglio una piscina sola che un vicolo cieco.
+const CANAL_PLAN = (() => {
+  const groups = [];
+  const candidates = [];
+  LAYOUT.bands.forEach((band) => {
+    if (band.corridor || band.outdoor || band.rooms.length < 2) return;
+    // La riga del canale puo' anche essere quella a ridosso del muro: allora
+    // l'acqua costeggia la parete e il lato di servizio sparisce, e le porte
+    // stanno tutte dall'altra parte. Sono le combinazioni che permettono al
+    // canale di esistere in una fascia da tre righe, dove il centro e' uno solo.
+    const rows = [];
+    for (let k = band.y0; k <= band.y1; k += 1) rows.push(k);
+    if (!rows.length) return;
+    for (let start = 0; start < band.rooms.length; start += 1) {
+      for (let length = 3; length >= 2; length -= 1) {
+        const picked = band.rooms.slice(start, start + length);
+        if (picked.length < length) continue;
+        const rooms = picked.map((index) => LAYOUT.rooms[index]);
+        if (rooms.some((room) => THEMES_BY_ROOM.get(room.id).id === 'shop')) continue;
+        // Le porte che danno su queste stanze, per riga di cella.
+        const ids = new Set(rooms.map((room) => room.id));
+        const doorRows = [];
+        DOORS.forEach((door) => {
+          if (door.axis !== 'x') return;
+          if (door.x < rooms[0].cells.x0 * CELL - CELL || door.x > (rooms[rooms.length - 1].cells.x1 + 2) * CELL) return;
+          const west = CELL_ROOM.get(`${Math.floor((door.x - CELL) / CELL)},${Math.floor(door.z / CELL)}`);
+          const east = CELL_ROOM.get(`${Math.floor((door.x + CELL) / CELL)},${Math.floor(door.z / CELL)}`);
+          if (!ids.has(west) && !ids.has(east)) return;
+          doorRows.push(Math.floor(door.z / CELL));
+        });
+        if (!doorRows.length) continue;
+        rows.forEach((k) => {
+          const northFree = doorRows.every((row) => row < k);
+          const southFree = doorRows.every((row) => row > k);
+          if (!northFree && !southFree) return;
+          // Il lato delle porte deve essere calpestabile per almeno una riga
+          // intera: e' la larghezza della fascia di bordo, e sotto i 3,2 m il
+          // corpo non passa fra l'acqua e il muro.
+          const deck = (northFree ? k - band.y0 : band.y1 - k) * CELL;
+          if (deck < CELL) return;
+          candidates.push({ band, k, rooms: picked, length, deck });
+        });
+      }
+    }
+  });
+  if (!candidates.length) return groups;
+
+  // Tre canali, in tre punti diversi del percorso: uno presto, uno a meta', uno
+  // verso il fondo. Fra i candidati di quella zona si preferisce il gruppo piu'
+  // lungo, cioe' l'acqua che attraversa tre stanze invece di due.
+  const byWalk = (band) => LAYOUT.order.indexOf(band.rooms[0]);
+  const ordered = [...candidates].sort((a, b) => byWalk(a.band) - byWalk(b.band));
+  const used = new Set();
+  [0.2, 0.5, 0.8].forEach((fraction) => {
+    const target = ordered[Math.min(ordered.length - 1, Math.floor(ordered.length * fraction))];
+    if (!target) return;
+    const zone = ordered
+      .filter((item) => Math.abs(byWalk(item.band) - byWalk(target.band)) < 8)
+      .filter((item) => !used.has(item.band) && item.length >= 2)
+      .sort((a, b) => b.length - a.length || a.k - b.k)[0];
+    if (!zone) return;
+    used.add(zone.band);
+    groups.push(zone);
+  });
+  // Il tema si cambia qui, prima che le stanze esistano: dopo sarebbe tardi,
+  // la stanza ha gia' il suo tema addosso.
+  groups.forEach((group) => group.rooms
+    .forEach((index) => THEMES_BY_ROOM.set(LAYOUT.rooms[index].id, THEME_BY_ID.pool)));
+  return groups;
+})();
+
+// Gli ambienti che si devono trovare, non che possono capitare. Con una
+// ventina di stanze dietro il negozio il sorteggio ne mostra sei o sette: una
+// cattedrale, un centro commerciale, un parco giochi e un gate possono benissimo
+// restare fuori, e allora la richiesta di "aggiungi questi posti" diventa una
+// richiesta non esaudita. Si assegnano a frazioni fisse del cammino, in ordine,
+// su stanze che non sono ne' il negozio, ne' la porta in fondo, ne' un canale.
+const SIGNATURE = (() => {
+  const plan = [
+    ['cattedrale', 0.1],
+    ['mall', 0.32],
+    ['parco', 0.52],
+    ['gate', 0.74],
+  ];
+  const halls = LAYOUT.order.filter((index) => {
+    const room = LAYOUT.rooms[index];
+    if (room.corridor || room.outdoor) return false;
+    if (index === LAYOUT.rooms[0].index || index === LAYOUT.sealed.room) return false;
+    const theme = THEMES_BY_ROOM.get(room.id);
+    return !!theme && theme.id !== 'pool';
+  });
+  const chosen = [];
+  plan.forEach(([id, fraction]) => {
+    const theme = THEME_BY_ID[id];
+    if (!theme) return;
+    const target = Math.min(halls.length - 1, Math.round(halls.length * fraction));
+    let best = null;
+    halls.forEach((index) => {
+      if (chosen.includes(index)) return;
+      const distance = Math.abs(halls.indexOf(index) - target);
+      if (!best || distance < best.distance) best = { index, distance };
+    });
+    if (!best) return;
+    chosen.push(best.index);
+    THEMES_BY_ROOM.set(LAYOUT.rooms[best.index].id, theme);
+  });
+  // Il giardino zen e' l'unico esterno che non e' una strada: va messo, e va
+  // messo tardi, quando il percorso ha gia' dato tutto quello che doveva dare.
+  const outdoor = LAYOUT.order.filter((index) => LAYOUT.rooms[index].outdoor);
+  if (outdoor.length) THEMES_BY_ROOM.set(LAYOUT.rooms[outdoor[outdoor.length - 1]].id, THEME_BY_ID.zen);
+  return chosen;
+})();
+
 // L'ordine di cammino di ogni stanza: 0 e' l'ingresso. Non coincide con
 // l'indice, perche' le fasce dispari si percorrono al contrario.
 const ORDER_OF = new Map(LAYOUT.order.map((index, position) => [index, position]));
@@ -214,9 +336,85 @@ ROOMS.forEach((room) => {
   };
 });
 
+// Il canale: la stessa vasca in due o tre stanze di fila, larga una cella, che
+// passa sotto i muri. Non e' una vasca piu' grande: e' una striscia d'acqua che
+// entra da un muro ed esce dall'altro, e ai due estremi non ha bordo. Per
+// attraversarla si cammina sui due lati, e sopra l'acqua il muro e' tagliato
+// fino all'architrave: da una stanza si vede l'acqua dell'altra.
+//
+// La riga del canale e' una riga di celle, quindi combacia con i muri e con le
+// buche nel pavimento senza mezze misure. Le porte hanno la precedenza: una
+// porta che dà dentro l'acqua e' un passaggio chiuso, e queste sono le uniche
+// stanze del percorso in cui si deve poter entrare da tutti i lati.
+export const CANALS = CANAL_PLAN.map((plan, order) => {
+  const rooms = plan.rooms.map((index) => ROOM_BY_ID.get(LAYOUT.rooms[index].id)).filter(Boolean);
+  if (rooms.length < 2) return null;
+  const z0 = plan.k * CELL;
+  const z1 = (plan.k + 1) * CELL;
+  const x0 = Math.min(...rooms.map((room) => room.rect.x0));
+  const x1 = Math.max(...rooms.map((room) => room.rect.x1));
+  rooms.forEach((room) => {
+    room.basin = {
+      x0: room.rect.x0,
+      x1: room.rect.x1,
+      z0,
+      z1,
+      depth: 1.65,
+      water: -0.32,
+      coping: 0,
+      canal: order,
+      room: room.id,
+    };
+  });
+  const cells = rooms.slice(0, -1).map((room) => ({ x: room.cells.x1 + 1, y: plan.k }));
+  return {
+    id: order,
+    rooms: rooms.map((room) => room.id),
+    x0, x1, z0, z1,
+    depth: 1.65,
+    water: -0.32,
+    width: z1 - z0,
+    cells,
+  };
+}).filter(Boolean);
+
+// Le celle di muro che il canale attraversa: non si disegnano come muri pieni.
+export const CANAL_CELLS = new Set(CANALS.flatMap((canal) => canal.cells.map((cell) => `${cell.x},${cell.y}`)));
+
+// La piscina di palline non e' un arredo: e' il pavimento che manca. Non e'
+// solida, ci si cammina dentro, piano, e la testa scende di un terzo di metro.
+// La zona prende la stanza intera meno il bordo: chi attraversa il parco giochi
+// deve passarci per forza, e' il punto della stanza.
+ROOMS.forEach((room) => {
+  if (!room.theme.ballPit || room.corridor || room.outdoor) return;
+  const { x0, x1, z0, z1 } = room.rect;
+  room.ballPit = {
+    x0: x0 + 0.3, x1: x1 - 0.3, z0: z0 + 0.3, z1: z1 - 0.3, depth: 0.95, ball: 0.14,
+  };
+});
+
+// Dove si cammina dentro qualcosa: palline. `speed` e' il moltiplicatore del
+// passo, `sink` di quanto scende la testa. Nessun altro effetto: non si annega.
+export const ZONES = ROOMS.filter((room) => room.ballPit).map((room) => ({
+  room: room.id,
+  x0: room.ballPit.x0,
+  x1: room.ballPit.x1,
+  z0: room.ballPit.z0,
+  z1: room.ballPit.z1,
+  speed: 0.45,
+  sink: 0.34,
+}));
+
+export function zoneAt(x, z) {
+  for (let i = 0; i < ZONES.length; i += 1) {
+    const zone = ZONES[i];
+    if (x >= zone.x0 && x <= zone.x1 && z >= zone.z0 && z <= zone.z1) return zone;
+  }
+  return null;
+}
+
 // Stanza sotto un punto, in metri.
-export function roomAt(x, z) {
-  const id = CELL_ROOM.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
+export function roomAt(x, z) {  const id = CELL_ROOM.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
   return id ? ROOM_BY_ID.get(id) : null;
 }
 
@@ -352,6 +550,38 @@ const SIZES = {
   lamp: { width: 0.45, depth: 0.45, height: 3.6, place: 'floor', solid: true },
   hedge: { width: 3.6, depth: 0.8, height: 1.05, place: 'floor', solid: true },
   planter: { width: 1.0, depth: 1.0, height: 0.7, place: 'floor', solid: true },
+
+  // Il gate: tre sedute affiancate verso la vetrata, il tabellone appeso sopra,
+  // la porta a soffietto dove si imbarca. La seduta e' larga sei metri perche'
+  // in aeroporto non si sta seduti da soli.
+  gateSeats: { width: 6.0, depth: 1.1, height: 0.85, place: 'floor', solid: true },
+  board: { width: 3.4, depth: 0.12, height: 1.5, place: 'wall', y: 3.1, solid: false },
+  gateDoor: { width: 3.2, depth: 0.18, height: 2.7, place: 'wall', y: 1.35, solid: false },
+
+  // La cattedrale: colonne che arrivano al soffitto, banchi, la vetrata, l'altare
+  // e un cero. Le colonne sono l'unico arredo `full`: prendono l'altezza della
+  // stanza, e sono quello che fa leggere una navata invece di una sala vuota.
+  column: { width: 1.1, depth: 1.1, height: 1, place: 'floor', full: true, solid: true },
+  pew: { width: 4.0, depth: 1.0, height: 0.95, place: 'floor', solid: true },
+  stainedGlass: { width: 2.6, depth: 0.12, height: 4.2, place: 'wall', y: 3.4, solid: false },
+  altar: { width: 2.8, depth: 1.3, height: 1.1, place: 'floor', solid: true },
+  candle: { width: 0.6, depth: 0.6, height: 1.4, place: 'floor', solid: true },
+
+  // Il parco giochi: tutto sovradimensionato, e tutto dentro le palline.
+  slide: { width: 4.2, depth: 6.0, height: 5.2, place: 'floor', solid: true, inPit: true, big: true },
+  climbingFrame: { width: 3.6, depth: 3.6, height: 2.8, place: 'floor', solid: true, inPit: true },
+  softBlock: { width: 2.2, depth: 2.2, height: 0.9, place: 'floor', solid: true, inPit: true },
+
+  // Il centro commerciale abbandonato: la scala mobile, che e' lunga quanto la
+  // galleria ed e' il primo oggetto che si vede, e il chiosco in mezzo.
+  escalator: { width: 4.8, depth: 9.0, height: 4.6, place: 'floor', solid: true, big: true },
+  kiosk: { width: 4.0, depth: 3.0, height: 2.6, place: 'floor', solid: true, big: true },
+
+  // Il giardino zen: il letto di sabbia rastrellata non e' solido (e' il
+  // pavimento), le pietre e la lanterna si'.
+  rakedBed: { width: 6.5, depth: 4.5, height: 0.06, place: 'floor', solid: false, big: true },
+  stone: { width: 1.8, depth: 1.5, height: 0.95, place: 'floor', solid: true },
+  lantern: { width: 0.7, depth: 0.7, height: 1.9, place: 'floor', solid: true },
 };
 
 export const PROP_SIZES = SIZES;
@@ -440,7 +670,10 @@ function buildProps(room) {
     if (far) return;
     if (Math.floor(door.x / CELL) < room.cells.x0 - 1 || Math.floor(door.x / CELL) > room.cells.x1 + 1) return;
     if (Math.floor(door.z / CELL) < room.cells.y0 - 1 || Math.floor(door.z / CELL) > room.cells.y1 + 1) return;
-    reserved.push(boxAround(door.x, door.z, 1.5));
+    // Nella piscina di palline il posto davanti alla porta vale il doppio: uno
+    // scivolo a un metro dal vano chiude l'ingresso, e con le palline alle
+    // ginocchia non si scavalca niente.
+    reserved.push(boxAround(door.x, door.z, room.ballPit ? 3.6 : 1.5));
   });
   reserved.push(boxAround(SPAWN.x, SPAWN.z, 1.3));
   // La parete della porta chiusa resta libera: il battente e la targa arrivano
@@ -451,9 +684,22 @@ function buildProps(room) {
     reserved.push({ x0: wallX - 1.7, x1: wallX + 1.7, z0: wallZ - 1.8, z1: wallZ + 1.8 });
   }
   if (room.basin) reserved.push({ x0: room.basin.x0, x1: room.basin.x1, z0: room.basin.z0, z1: room.basin.z1 });
+  // Nella piscina di palline ci vanno solo gli arredi che ci devono stare: lo
+  // scivolo, la struttura, i cubi morbidi. Una panca in mezzo alle palline e'
+  // un errore, e si vede.
+  const pit = room.ballPit
+    ? { ...room.ballPit, pit: true }
+    : null;
+  const blocked = pit ? [...reserved, pit] : reserved;
 
-  const fits = (box) => !reserved.some((area) => overlap(box, area, 0.1))
+  const fits = (box, inPit = false) => !blocked.some((area) => (!inPit || !area.pit)
+    && overlap(box, area, area.pit ? 0.25 : 0.1))
     && !taken.some((area) => overlap(box, area, 0.25));
+
+  // Un arredo a terra deve stare dentro la stanza: prima un divano da sei metri
+  // poteva sporgere di mezzo metro nel muro e la validazione lo lasciava passare.
+  const insideRoom = (box) => box.x0 >= rect.x0 + 0.2 && box.x1 <= rect.x1 - 0.2
+    && box.z0 >= rect.z0 + 0.2 && box.z1 <= rect.z1 - 0.2;
 
   const runs = wallRuns(room).filter((run) => runSpan(run).to - runSpan(run).from > 2.2);
   const points = [];
@@ -479,7 +725,9 @@ function buildProps(room) {
       kind,
       width: size.width,
       depth: size.depth,
-      height: size.full ? room.height : size.height,
+      // Un arredo puo' essere piu' alto del soffitto: si taglia. Prima uno
+      // scivolo da 5,2 m in una stanza da 5,4 passava la chioma nel solaio.
+      height: size.full ? room.height : Math.min(size.height, room.height - 0.3),
       color: room.theme.light,
       text: kind === 'sign' ? room.theme.sign : null,
       y: 0,
@@ -503,6 +751,8 @@ function buildProps(room) {
           if (!slot) continue;
           const y = size.y ?? 0;
           const candidate = { ...base, x: slot.x, z: slot.z, yaw: slot.yaw, side: slot.side, y };
+          // Un cartello appeso non deve passare per il soffitto.
+          if (y + base.height > room.height - 0.1) continue;
           if (!fits(footprint(candidate))) continue;
           props.push(candidate);
           taken.push(footprint(candidate));
@@ -518,14 +768,49 @@ function buildProps(room) {
       return true;
     }
 
+    // A terra, arredo grande: la scala mobile, il chiosco, lo scivolo, il letto
+    // di sabbia. Non si pesca un punto a caso: si prova il centro della stanza e
+    // qualche scarto sull'asse corto, nei due versi di rotazione, finche' entra.
+    if (size.big) {
+      // Il verso lungo dell'arredo va sul verso lungo della stanza: una scala
+      // mobile da nove metri messa di traverso in una sala da 9,6 e' un muro, e
+      // infatti la prima volta tagliava la stanza in due.
+      const along = rect.x1 - rect.x0 >= rect.z1 - rect.z0;
+      const yaws = along ? [Math.PI / 2, 0] : [0, Math.PI / 2];
+      const offsets = [0, 1.6, -1.6, 3.2, -3.2, 4.8, -4.8];
+      for (const yaw of yaws) {
+        for (const offset of offsets) {
+          const candidate = {
+            ...base,
+            x: room.center.x + (yaw === 0 ? offset : 0),
+            z: room.center.z + (yaw === 0 ? 0 : offset),
+            yaw,
+          };
+          const box = footprint(candidate);
+          if (!insideRoom(box)) continue;
+          // Un arredo puo' occupare una stanza, non tutta: da qualche parte si
+          // deve pur passare, e con le spalle larghe 34 cm non basta un filo.
+          if ((box.x1 - box.x0) > (rect.x1 - rect.x0) * 0.72) continue;
+          if ((box.z1 - box.z0) > (rect.z1 - rect.z0) * 0.72) continue;
+          if (!fits(box, !!size.inPit)) continue;
+          props.push(candidate);
+          taken.push(box);
+          return true;
+        }
+      }
+      return false;
+    }
+
     // A terra: si prova una griglia di punti interni, in ordine sparso. Il
     // margine di 2.6 m dal muro tiene l'arredo lontano dalle pareti e lascia
     // il giro attorno alla stanza.
     for (const point of shuffle(points)) {
       const candidate = { ...base, x: point.x, z: point.z, yaw: 0 };
-      if (!fits(footprint(candidate))) continue;
+      const box = footprint(candidate);
+      if (!insideRoom(box)) continue;
+      if (!fits(box, !!size.inPit)) continue;
       props.push(candidate);
-      taken.push(footprint(candidate));
+      taken.push(box);
       return true;
     }
     return false;
@@ -662,7 +947,11 @@ export const SOLIDS = [
 // sette metri e' solo un muro grigio.
 export const SKIRTS = ROOMS.filter((room) => !room.outdoor).flatMap((room) => {
   const spots = sideSpots(room);
-  return ['n', 's', 'w', 'e'].flatMap((side) => (spots[side] || []).map((spot) => {
+  return ['n', 's', 'w', 'e'].flatMap((side) => (spots[side] || [])
+    // Dove il canale passa sotto il muro non c'e' parete, quindi nemmeno il
+    // battiscopa: restava un filo di 18 cm appeso sopra l'acqua.
+    .filter((spot) => !CANAL_CELLS.has(`${spot.cx},${spot.cy}`))
+    .map((spot) => {
     const n = NORMALS[side];
     const center = cellCenter(spot.cx, spot.cy);
     return {
@@ -813,7 +1102,54 @@ export function validateStation() {
     if (room.corridor && !room.theme.low) problems.push(`${room.id}: ${room.theme.id} in un corridoio`);
     if (room.corridor && room.height > 3.7) problems.push(`${room.id}: corridoio alto ${room.height.toFixed(1)} m`);
     if (room.theme.basin && !room.basin) problems.push(`${room.id}: ${room.theme.id} senza vasca`);
-    if (room.basin && (room.basin.x1 - room.basin.x0 < 4 || room.basin.z1 - room.basin.z0 < 3)) problems.push(`${room.id}: vasca troppo piccola`);
+    if (room.basin && !room.basin.canal
+      && (room.basin.x1 - room.basin.x0 < 4 || room.basin.z1 - room.basin.z0 < 3)) problems.push(`${room.id}: vasca troppo piccola`);
+  });
+
+  // Il canale: almeno due stanze, i due lati calpestabili, nessuna porta che
+  // dà dentro l'acqua. Sono le tre cose che rendono una piscina attraversabile
+  // invece di un muro liquido.
+  if (!CANALS.length) problems.push('nessun canale');
+  CANALS.forEach((canal) => {
+    if (canal.rooms.length < 2) problems.push(`canale ${canal.id}: una stanza sola`);
+    const depth = canal.z1 - canal.z0;
+    if (depth < 2.8) problems.push(`canale ${canal.id}: largo ${depth.toFixed(1)} m`);
+    canal.rooms.forEach((id) => {
+      const room = ROOM_BY_ID.get(id);
+      const north = canal.z0 - room.rect.z0;
+      const south = room.rect.z1 - canal.z1;
+      // Un lato puo' essere zero: l'acqua puo' costeggiare il muro. Quello che
+      // non puo' mancare e' il lato su cui stanno le porte, altrimenti la stanza
+      // diventa un vicolo cieco.
+      if (Math.max(north, south) < 1.5) problems.push(`${room.id}: canale a filo del muro`);
+    });
+    DOORS.forEach((door) => {
+      if (door.axis !== 'x') return;
+      const west = roomAt(door.x - CELL, door.z);
+      const east = roomAt(door.x + CELL, door.z);
+      const near = [west, east].filter(Boolean).some((room) => canal.rooms.includes(room.id));
+      if (!near) return;
+      if (door.z > canal.z0 - 0.6 && door.z < canal.z1 + 0.6) problems.push(`canale ${canal.id}: una porta dà dentro l'acqua`);
+    });
+  });
+
+  // La piscina di palline: c'e', e' una zona, e chi ci sta dentro e' un arredo
+  // che deve starci. Una panca in mezzo alle palline sarebbe il primo segno che
+  // la zona e' solo un numero.
+  if (!ZONES.length) problems.push('nessuna piscina di palline');
+  ZONES.forEach((zone) => {
+    const room = ROOM_BY_ID.get(zone.room);
+    if (!room || !room.ballPit) problems.push(`zona ${zone.room}: stanza senza piscina di palline`);
+    if (!(zone.speed > 0.1 && zone.speed < 1)) problems.push(`zona ${zone.room}: velocita' ${zone.speed}`);
+    const inside = PROPS.filter((prop) => prop.room === zone.room);
+    inside.forEach((prop) => {
+      const size = SIZES[prop.kind];
+      if (!size || size.place !== 'floor') return;
+      const box = footprint(prop);
+      const overlaps = overlap(box, zone, 0.1);
+      if (overlaps && !size.inPit) problems.push(`arredo ${prop.kind} dentro la piscina di palline`);
+      if (!overlaps && size.inPit) problems.push(`arredo ${prop.kind} fuori dalla piscina di palline`);
+    });
   });
 
   // All'aperto: nessun soffitto, parapetto basso, nessuna vasca, nessuna sala
@@ -957,4 +1293,10 @@ export const STATS = {
   outdoor: ROOMS.filter((room) => room.outdoor).length,
   lowWalls: LOW_WALLS.length,
   themes: new Set(ROOMS.map((room) => room.theme.id)).size,
+  canals: CANALS.length,
+  canalRooms: ROOMS.filter((room) => room.basin && room.basin.canal !== undefined).length,
+  ballPits: ZONES.length,
+  // A passo d'uomo, senza contare il rallentamento nelle palline: e' il numero
+  // che dice se il percorso dura abbastanza.
+  minutes: +(metreWalk() / 1.7 / 60).toFixed(1),
 };

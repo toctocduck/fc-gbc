@@ -65,6 +65,10 @@ export const THEMES = [
     distance: 22,
     height: 6.4,
     basin: true,
+    // `canal` vuole di piu' della vasca: due o tre stanze di fila con la stessa
+    // acqua, che passa sotto i muri. Dove non c'e' spazio per il canale (una
+    // porta nel mezzo) resta la vasca singola: il tema non si perde.
+    canal: true,
     props: ['pillar', 'skylight', 'bench', 'puddle'],
   },
   {
@@ -94,7 +98,7 @@ export const THEMES = [
     intensity: 24,
     distance: 26,
     height: 5.6,
-    props: ['shutter', 'plant', 'bench', 'skylight'],
+    props: ['shutter', 'plant', 'bench', 'skylight', 'escalator', 'kiosk'],
   },
   {
     id: 'office',
@@ -198,6 +202,57 @@ export const THEMES = [
     height: 4.4,
     props: ['shelfRow', 'locker', 'cart'],
   },
+  {
+    // Il gate: sedute in fila verso la vetrata, il tabellone, la porta a
+    // soffietto del fingersi in partenza. Non e' la sala partenze (quella e'
+    // 'airport', larga come una piazza): qui si aspetta, seduti, guardando fuori.
+    id: 'gate',
+    sign: 'LONGING',
+    label: 'GATE B7',
+    pattern: 'terrazzo',
+    wall: 0xcfd4cf,
+    floor: 0xb9c0bb,
+    ceil: 0xdde3de,
+    light: 0xeaf2ff,
+    intensity: 24,
+    distance: 24,
+    height: 5.6,
+    props: ['gateSeats', 'gateSeats', 'gateSeats', 'board', 'gateDoor', 'window', 'plant'],
+  },
+  {
+    // La cattedrale: navata alta, colonne, banchi, vetrate. Il soffitto e' il
+    // massimo che il muro permette, e le colonne sono l'unico arredo che arriva
+    // in cima: e' quello che fa leggere una navata e non una sala.
+    id: 'cattedrale',
+    sign: 'TREMENDUM',
+    label: 'CATHEDRAL',
+    pattern: 'white',
+    wall: 0x6a6257,
+    floor: 0x4a443c,
+    ceil: 0x2b2620,
+    light: 0xffd9a0,
+    intensity: 18,
+    distance: 20,
+    height: 7.2,
+    props: ['column', 'column', 'pew', 'pew', 'stainedGlass', 'altar', 'candle'],
+  },
+  {
+    // Il parco giochi al chiuso: tutto troppo grande, e in mezzo la piscina di
+    // palline. Non e' un arredo, e' il pavimento: si attraversa, rallentando.
+    id: 'parco',
+    sign: 'REGRESSION',
+    label: 'PLAY AREA',
+    pattern: 'carpet',
+    wall: 0x59467a,
+    floor: 0x3b2c52,
+    ceil: 0x241a34,
+    light: 0xffd0f0,
+    intensity: 20,
+    distance: 18,
+    height: 6.0,
+    ballPit: true,
+    props: ['slide', 'climbingFrame', 'softBlock', 'bench'],
+  },
   // ------------------------------------------------------------- all'aperto
   // Quattro esterni, non quattro giapponesi: un cortile interno, una strada,
   // un giardino, un piazzale. Sono lo stesso negozio visto da fuori, la notte
@@ -250,6 +305,25 @@ export const THEMES = [
     outdoor: true,
     fog: { density: 0.012, color: 0x0a1418 },
     props: ['tree', 'hedge', 'bench', 'planter', 'window'],
+  },
+  {
+    // Il giardino zen: sabbia rastrellata, pietre, una lanterna. E' l'unico
+    // esterno senza strada: non ci si passa, ci si sta. Le righe del rastrello
+    // sono geometria, non texture, cosi' si vedono da vicino.
+    id: 'zen',
+    sign: 'MONO NO AWARE',
+    label: 'ZEN GARDEN',
+    pattern: 'gravel',
+    wall: 0x39403a,
+    floor: 0x2a2e28,
+    ceil: 0x08101a,
+    light: 0xbcd0ff,
+    intensity: 12,
+    distance: 36,
+    height: 2.8,
+    outdoor: true,
+    fog: { density: 0.011, color: 0x0a1214 },
+    props: ['rakedBed', 'stone', 'lantern', 'hedge', 'tree'],
   },
   {
     id: 'piazzale',

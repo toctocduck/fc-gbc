@@ -18,7 +18,7 @@
 // layout.js (per la pianta), quindi non puo' dipendere da nessuno dei due.
 
 export const ROUTE = {
-  wings: 5,           // ali di stanze: fisse, non legate al numero di release
+  wings: 15,           // ali di stanze: fisse, non legate al numero di release
   minWidth: 4,        // celle minime di larghezza di una stanza
   entranceWidth: 6,   // il negozio all'ingresso e' piu' largo: ci sta il banco
   approach: 3,        // stanze fra una fascia e la successiva, prima di un'altra sala

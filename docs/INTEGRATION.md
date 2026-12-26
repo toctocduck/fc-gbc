@@ -62,11 +62,16 @@ make the check fail. As long as the playlist stays the source, there is no Fairc
 
 ## The floor plan does not depend on the catalogue
 
-The plan is not a file of coordinates: it is a function of `ROUTE.wings`, a fixed number (5). With 59 releases one
+The plan is not a file of coordinates: it is a function of `ROUTE.wings`, a fixed number (15). With 59 releases one
 room per release does not hold up: the route would grow to hundreds of metres and every release would move the
 map under the feet of whoever had learned it. The discography lives in the iPod, not in the number of rooms.
 
-The route has 26 rooms in 6 wings, 756 m as the crow flies and 647 m on foot to the far door. At the end there is a
+The route has 66 rooms in 10 wings, 2007 m as the crow flies and 1601 m on foot to the far door, which is fifteen
+and seven tenths minutes at the walking pace of `WALK` (1.7 m/s) and more than that in practice, because the ball
+pit halves the step. Fifteen wings were not a guess: at 10 the route lasts eleven minutes, at 12 thirteen, at 14
+fifteen, and at 16 the plan produces 75 rooms but no longer validates (about fifty rooms lose their standing room,
+because the furniture starts to close the passages). Fifteen is the last number that comes out walkable with this
+band arithmetic; below it the walk is shorter than the quarter of an hour that was asked for. At the end there is a
 closed door with its plate: it no longer lists missing releases, because nothing is missing, it is only the exit.
 It is used from up close and by looking at it, and when you stand in front of it the download command is live.
 
@@ -108,6 +113,40 @@ The sky (a dome with a gradient, stars, the skyline) is excluded from the fog: o
 inside you do not see it because the ceiling covers it, and that is exactly the point: the exit is recognised by
 the sky above your head.
 
+### The pool that crosses the walls, and the ball pit
+
+Two places in `world.js` are not furniture but geometry of the room, and both are declared as data so the tests can
+walk them.
+
+A canal (`CANALS`) is a basin that continues through two or three rooms in a row: `room.basin` gets
+`canal: <id>`, `coping: 0`, spans the full width of the room and sits on one cell row, so the hole in the floor
+aligns with the cell grid and with the walls. `CANAL_CELLS` collects the wall cells the water crosses: the scene
+draws no wall there below 2.6 m, only the lintel above, so from one room you see the water of the next. At the two
+ends of the strip there is no coping: a dark slot at the waterline, and the water looks like it goes on under the
+wall. The cells where the water passes are still closed (`isOpenCell` false), so the water stays solid without a
+special case in the collisions.
+
+Where the canal goes is decided by the doors, not by taste. Water is solid, so a row of water cuts a room in two
+halves: the canal only appears in a wing where every door of the chosen rooms falls on the same side of the free
+row, and the side with the doors keeps at least one full cell (3.2 m) of walkable deck. If no candidate satisfies
+it, the wing stays an ordinary hall. `validateStation` fails if a door ends up over water, or if the deck is
+missing.
+
+The ball pit is the opposite: `room.ballPit` marks the whole room, less a quarter of a metre at the walls, and
+`ZONES` exports it with `speed: 0.45` and `sink: 0.34`. It is not solid, so `pointFree` ignores it; `sim.stepViewer`
+asks `zoneAt(x, z)` for the step multiplier, and `eyePosition` subtracts the sink from the eye height. The slide, the
+climbing frame and the soft blocks are `inPit` props: the only furniture allowed inside the zone, and the only
+furniture in those rooms, because everything else would be a bench floating in coloured plastic.
+
+### The places that are placed, not drawn
+
+`assignThemes` draws environments from bags, and with twenty rooms behind the shop a draw shows six or seven
+themes: the cathedral or the play area can easily stay out. `SIGNATURE` therefore assigns the requested places to
+fixed fractions of the walk (cathedral at 0.10, shopping centre at 0.32, play area at 0.52, gate at 0.74, plus the
+zen garden on the last courtyard), on rooms that are neither the shop, nor the sealed room, nor a canal. The rest
+of the route is still drawn. `scripts/smoke.mjs` fails if one of the six is missing from the plan, because a theme
+that exists in `themes.js` and never appears on the floor is a line of data, not a place.
+
 When a new release comes out, only the catalogue is regenerated:
 
 ```
@@ -117,7 +156,10 @@ npm run check
 
 The map does not change, the playlist does: one more track in the deck, one more cover on the screen. If you want
 a longer walk instead, you turn `ROUTE.wings` in `plan.js` and the grid follows (`gridFor`): 33 cells up to five
-wings, 49 up to nine, 65 beyond. The tests check that every room stays reachable on foot whatever the number.
+wings, 49 up to nine, 65 beyond. Past 15 wings `validateStation` starts reporting rooms with no standing room,
+because the props close the passages, so 15 is the practical ceiling of this arrangement: growing the walk further
+means changing the band arithmetic, not the number. The tests check that every room stays reachable on foot
+whatever the number, and that the walk lasts at least fifteen minutes.
 
 ## The iPod and the playlist
 

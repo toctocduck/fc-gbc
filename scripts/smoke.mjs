@@ -20,6 +20,8 @@ import {
   STATS as STATION_STATS, SEALED as STATION_SEALED, WINGS as STATION_WINGS,
   DOOR_CHEEKS as STATION_CHEEKS, SOLIDS as STATION_SOLIDS, pointFree,
   LOW_WALLS, wallHeightAt, WALL_HEIGHT, EXIT as STATION_EXIT,
+  CANALS as STATION_CANALS, CANAL_CELLS as STATION_CANAL_CELLS, ZONES as STATION_ZONES,
+  zoneAt as stationZoneAt, PROP_SIZES as STATION_SIZES,
 } from '../js/station/world.js';
 import { OUTDOOR_THEMES } from '../js/station/themes.js';
 import { generateRoute } from '../js/station/layout.js';
@@ -456,9 +458,34 @@ test('the floor plan is generated, not drawn by hand', () => {
   assertEqual(problems.length, 0, `problemi nella pianta: ${problems.join(', ')}`);
 
   assert(STATION_ROOMS.length >= 12, `stanze generate: ${STATION_ROOMS.length}`);
-  assert(STATION_ROOMS.length <= 40, `stanze non troppe: ${STATION_ROOMS.length}`);
+  // Il limite non e' piu' "poche stanze": e' "una camminata da almeno un quarto
+  // d'ora". Con dodici stanze il giro durava quattro minuti, e la cosa che si
+  // chiedeva era il contrario.
+  assert(STATION_ROOMS.length <= 90, `stanze non troppe: ${STATION_ROOMS.length}`);
+  assert(STATION_STATS.minutes >= 15, `percorso di ${STATION_STATS.minutes} minuti, non 15`);
   const themes = new Set(STATION_ROOMS.map((room) => room.theme.id));
   assert(themes.size >= 8, `ambienti diversi: ${themes.size}`);
+
+  // Gli ambienti chiesti uno per uno. Non basta che esistano nei temi: devono
+  // stare nella pianta, altrimenti restano una riga di dati che non si visita.
+  ['cattedrale', 'gate', 'mall', 'parco', 'zen', 'pool'].forEach((id) => {
+    assert(themes.has(id), `ambiente ${id} assente dal percorso`);
+  });
+
+  // Le piscine infinity: l'acqua passa sotto i muri, e per attraversarle si
+  // cammina sui due lati, quindi le porte stanno da una parte sola.
+  assert(STATION_CANALS.length >= 1, 'nessun canale');
+  STATION_CANALS.forEach((canal) => {
+    assert(canal.rooms.length >= 2, `canale ${canal.id}: ${canal.rooms.length} stanze`);
+    assert(canal.x1 - canal.x0 > STATION_CELL * 4, `canale ${canal.id}: ${(canal.x1 - canal.x0).toFixed(1)} m`);
+  });
+
+  // La piscina di palline e' il pavimento, non un arredo: c'e', e rallenta.
+  assert(STATION_ZONES.length >= 1, 'nessuna piscina di palline');
+  STATION_ZONES.forEach((zone) => {
+    assert(zone.speed < 0.6, `zona ${zone.room}: passo ${zone.speed}`);
+    assert(zone.sink > 0.2, `zona ${zone.room}: non si affonda (${zone.sink})`);
+  });
 
   const shop = STATION_ROOMS.find((room) => room.theme.id === 'shop');
   assert(shop, 'il negozio e una delle stanze');
