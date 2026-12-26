@@ -6,7 +6,7 @@
 // alla porta in fondo, si scarica la scaletta come .m3u. Il file si costruisce
 // qui nel browser: nessun server, nessun account.
 import { KEYS, RUN, TURN } from './config.js';
-import { SPAWN, validateStation, roomAt, inShore } from './world.js';
+import { SPAWN, validateStation, roomAt, inShore, ROOMS } from './world.js';
 import { createViewer, stepViewer, focusExit, backToStart } from './sim.js';
 import { createHud } from './hud.js';
 import { createStationAudio } from './audio.js';
@@ -65,6 +65,8 @@ let playlist = null;
 let scene = null;
 let started = false;
 let lastRoomLabel = null;
+// Quante stanze erano state viste l'ultima volta che l'HUD lo ha saputo.
+let lastRoomCount = -1;
 let lastRoomId = null;
 let lastExitPrompt = '';
 // Quando il lock e' stato chiesto l'ultima volta: serve a non far comparire la
@@ -450,6 +452,19 @@ function updateRoom() {
   }
 }
 
+// Le stanze viste: quelle lasciate piu' quella in cui si sta, perche' una stanza
+// si segna quando la si lascia. Il conto arriva all'HUD solo quando cambia.
+function roomsSeen() {
+  return visited.size + (lastRoomId ? 1 : 0);
+}
+
+function syncRooms() {
+  const count = roomsSeen();
+  if (count === lastRoomCount) return;
+  lastRoomCount = count;
+  hud.setRooms(count, ROOMS.length);
+}
+
 // Due prompt soli, e la porta viene prima: il riquadro in fondo e il modo di
 // guardarsi intorno. L'iPod non si punta. Con una porta a fuoco il "clicca per
 // guardare" sarebbe un consiglio sopra un'istruzione che serve subito, e non
@@ -505,6 +520,7 @@ function frame(now) {
   }
 
   updateRoom();
+  syncRooms();
   updatePrompt(now);
   // Se il disegno si rompe al primo frame non si resta davanti a un canvas nero:
   // si passa al catalogo in elenco, che e' sempre leggibile.

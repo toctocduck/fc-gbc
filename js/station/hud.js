@@ -21,7 +21,7 @@ const IDS = [
   'station-torch', 'station-torch-bar', 'station-torch-value', 'station-listen',
   'station-keys',
   'panel', 'panel-kicker', 'panel-title', 'panel-meta', 'panel-body', 'panel-actions',
-  'station-room', 'toast', 'station-fallback', 'station-fallback-kicker', 'station-fallback-body',
+  'station-room', 'station-rooms', 'toast', 'station-fallback', 'station-fallback-kicker', 'station-fallback-body',
 ];
 
 export function createHud(options = {}) {
@@ -79,6 +79,16 @@ export function createHud(options = {}) {
   function setRoom(label) {
     if (!nodes['station-room']) return;
     nodes['station-room'].textContent = label || '';
+  }
+
+  // Quante stanze si sono viste sul totale della pianta: non e' un punteggio, e'
+  // il modo di sapere che il giro sta girando. Vuoto finche' non si e' entrati
+  // da nessuna parte, cosi' la riga in alto non nasce con uno zero.
+  function setRooms(count, total) {
+    const node = nodes['station-rooms'];
+    if (!node) return;
+    const seen = Number(count) || 0;
+    node.textContent = seen && total ? `ROOMS ${seen}/${total}` : '';
   }
 
   // The torch: a percentage and a bar, not a number to read. The state (on, off,
@@ -294,6 +304,7 @@ export function createHud(options = {}) {
     setStatus,
     setSaved,
     setRoom,
+    setRooms,
     setPrompt,
     setTorch,
     setListen,

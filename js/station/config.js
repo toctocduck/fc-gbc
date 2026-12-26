@@ -62,7 +62,7 @@ export const TORCH = {
   beam: 26,        // metri di getto
   halfAngle: 0.34, // ampiezza del cono in radianti
   intensity: 2.8,  // a batteria piena
-  dimVisited: 0.84, // quanto resta accesa una stanza gia attraversata
+  dimVisited: 0.6, // quanto resta accesa una stanza gia attraversata
 };
 
 export const KEYS = {
