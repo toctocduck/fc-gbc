@@ -1,5 +1,5 @@
-// Server statico per lo sviluppo locale. Nessuna dipendenza: solo node.
-// Uso: node scripts/serve.mjs [porta]
+// Static server for local development. No dependencies: node only.
+// Use: node scripts/serve.mjs [port]
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -43,5 +43,5 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`fc-gbc su http://localhost:${PORT}/`);
+  console.log(`Night Records on http://localhost:${PORT}/`);
 });

@@ -205,8 +205,8 @@ SOLIDS.slice(0, 40).forEach((solid) => {
 });
 
 if (failures.length) {
-  console.error(`headless-station: ${checks - failures.length}/${checks} controlli passati`);
+  console.error(`headless-station: ${checks - failures.length}/${checks} checks passed`);
   failures.forEach((failure) => console.error(`  x ${failure}`));
   process.exit(1);
 }
-console.error(`headless-station: ${checks} controlli passati, ${ROOMS.length} stanze raggiungibili a piedi, ${Math.round(walkLength)} m fino all uscita`);
+console.error(`headless-station: ${checks} checks passed, ${ROOMS.length} rooms reachable on foot, ${Math.round(walkLength)} m to the exit`);

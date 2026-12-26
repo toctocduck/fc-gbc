@@ -140,8 +140,8 @@ export function createPlaylist(catalog, options = {}) {
   };
 }
 
-// Un file .m3u leggibile da qualunque lettore: intestazione, una riga #EXTINF per
-// brano con durata e artista, poi l'URL dello stream.
+// An .m3u file any player can read: a header, one #EXTINF line per track with
+// duration and artist, then the stream URL.
 export function toM3U(tracks) {
   const rows = ['#EXTM3U', '#PLAYLIST:Night Walk - Tommaso Croce'];
   tracks.forEach((track) => {
@@ -157,5 +157,5 @@ export function m3uFileName(date = new Date()) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
-  return `tommaso-croce-scaletta-${year}-${month}-${day}.m3u`;
+  return `tommaso-croce-night-walk-${year}-${month}-${day}.m3u`;
 }

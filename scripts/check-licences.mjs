@@ -27,34 +27,34 @@ async function main() {
   const files = (await walk(ASSET_DIR)).filter((file) => BINARY_EXT.test(file));
   const declared = new Set(manifest.assets.map((asset) => asset.file).filter(Boolean));
   const undeclared = files.filter((file) => !declared.has(file));
-  undeclared.forEach((file) => problems.push(`${file}: file presente in assets/ ma non dichiarato nel manifest`));
+  undeclared.forEach((file) => problems.push(`${file}: file present in assets/ but not declared in the manifest`));
 
   const groups = creditsByKind(manifest);
-  console.log(`manifest: ${manifest.assets.length} componenti`);
+  console.log(`manifest: ${manifest.assets.length} components`);
   Object.entries(groups).forEach(([kind, assets]) => {
     console.log(`  ${kind}: ${assets.length}`);
     assets.forEach((asset) => console.log(`    - ${creditLine(asset)}`));
   });
 
   const attributions = attributionLines(manifest);
-  console.log(`attribuzioni obbligatorie: ${attributions.length}`);
+  console.log(`required attributions: ${attributions.length}`);
   attributions.forEach((entry) => console.log(`  - ${entry.text} (${entry.license})`));
 
   const banned = manifest.assets
     .map((asset) => ({ asset, license: describeLicense(asset.license) }))
     .filter((entry) => !entry.license.allowed);
-  banned.forEach((entry) => console.log(`  rifiutata: ${entry.asset.name} - ${entry.asset.license}`));
+  banned.forEach((entry) => console.log(`  refused: ${entry.asset.name} - ${entry.asset.license}`));
 
   if (problems.length) {
-    console.error(`\nlicenze: ${problems.length} problemi`);
+    console.error(`\nlicences: ${problems.length} problems`);
     problems.forEach((problem) => console.error(`  - ${problem}`));
     process.exit(1);
   }
 
-  console.log('\nlicenze: ok, tutti i componenti dichiarati e ammessi');
+  console.log('\nlicences: ok, every component declared and allowed');
 }
 
 main().catch((error) => {
-  console.error(`licenze: ${error.message}`);
+  console.error(`licences: ${error.message}`);
   process.exit(1);
 });

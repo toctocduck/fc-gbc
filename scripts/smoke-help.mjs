@@ -201,8 +201,8 @@ const missing = ids.filter((id) => !html.includes(`id="${id}"`));
 equal(missing.length, 0, `id cercati dall HUD e assenti dalla pagina: ${missing.join(', ')}`);
 
 if (failures.length) {
-  console.error(`smoke-help: ${checks - failures.length}/${checks} controlli passati`);
+  console.error(`smoke-help: ${checks - failures.length}/${checks} checks passed`);
   failures.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.error(`smoke-help: ${checks} controlli passati`);
+console.error(`smoke-help: ${checks} checks passed`);

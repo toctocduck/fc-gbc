@@ -2,7 +2,7 @@
 // Serve a riempire data/catalog.json leggendo l'output di build del sito, non
 // a indovinare gli URL. E' tollerante perche' il markup di Faircamp cambia tra
 // versioni: cerca testo e durate, non selettori CSS.
-// Vedi docs/INTEGRAZIONE.md per il flusso completo.
+// See docs/INTEGRATION.md for the whole flow.
 
 const AUDIO_EXT = /\.(mp3|flac|opus|wav|m4a|ogg)$/i;
 

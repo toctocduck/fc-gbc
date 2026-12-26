@@ -1,5 +1,5 @@
-// Costruisce e disegna la scena vera con un three.js finto, per accorgersi di un
-// errore di codice (non di resa) senza aprire un browser.
+// Builds and draws the real scene with a fake three.js, to catch a code error
+// (not a rendering one) without opening a browser.
 import { installFakeThree } from './fake-three.mjs';
 
 const problems0 = [];
@@ -11,13 +11,13 @@ const world = await import('../js/station/world.js');
 const canvas = globalThis.document.createElement('canvas');
 const scene = createScene(canvas, { three: THREE });
 
-// L'iPod in mano: deve esistere, essere agganciato alla camera e reggere un
-// cambio di brano senza errori. Non ci sono piu' console ne' jukebox.
+// The iPod in hand: it has to exist, be attached to the camera and survive a
+// track change with no error.
 const info0 = scene.info();
-if (info0.ipod !== true) problems0.push('iPod non agganciato alla camera');
-if (info0.consoles) problems0.push('la scena disegna ancora console o jukebox');
-if (info0.torch !== true) problems0.push('la scena non ha la torcia');
-if (info0.presence !== true) problems0.push('la scena non ha la sagoma');
+if (info0.ipod !== true) problems0.push('iPod not attached to the camera');
+if (info0.consoles) problems0.push('the scene still draws gadgets it should not');
+if (info0.torch !== true) problems0.push('the scene has no torch');
+if (info0.presence !== true) problems0.push('the scene has no silhouette');
 try {
   scene.nowPlaying({ title: 'Prova', artist: 'Tommaso Croce', release: 'Novo Dia', cover: '/covers/x.jpg' });
   scene.elapsed(42);
@@ -101,8 +101,8 @@ for (let frame = 0; frame < 30; frame += 1) {
 
 const stats = world.STATS;
 if (problems.length) {
-  console.error(`harness: ${problems.length} errori`);
+  console.error(`harness: ${problems.length} errors`);
   problems.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.log(`harness: scena costruita e disegnata su ${stats.rooms} stanze (${stats.outdoor} all aperto, ${info.parapets} parapetti, ${info.ceilings} soffitti), ${stats.props} arredi, ${stats.lights} luci, nebbia ${inside.toFixed(3)} dentro, ${outside.toFixed(3)} fuori, ${back.toFixed(3)} rientrando, meno movimento ok`);
+console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, fog ${inside.toFixed(3)} inside, ${outside.toFixed(3)} outside, ${back.toFixed(3)} walking back in, less motion ok`);

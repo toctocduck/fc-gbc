@@ -193,8 +193,8 @@ equal(seen.size, ROOMS.length, 'ogni stanza ha un nome suo');
 ok(roomAt(centre.x, centre.z) === room, 'la stanza al centro del locale e quella giusta');
 
 if (failures.length) {
-  console.error(`smoke-mechanics: ${checks - failures.length}/${checks} controlli passati`);
+  console.error(`smoke-mechanics: ${checks - failures.length}/${checks} checks passed`);
   failures.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.error(`smoke-mechanics: ${checks} controlli passati`);
+console.error(`smoke-mechanics: ${checks} checks passed`);
