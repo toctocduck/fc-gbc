@@ -321,6 +321,32 @@ await testAsync('every local link in the pages points at a file that exists', as
   assertEqual(problems.length, 0, `dead local links: ${problems.join(', ')}`);
 });
 
+await testAsync('a hidden element stays hidden, whatever its class says about display', async () => {
+  // Il difetto da cui nasce: in station.css la virgola dopo .fallback[hidden]
+  // tirava dentro anche .toast, quindi la regola che doveva spegnere i pannelli
+  // non spegneva niente, e il riquadro "the 3D did not start" restava a schermo
+  // sopra il gioco, con l'attributo hidden addosso. Un test di DOM non lo vede:
+  // il DOM non applica il CSS. Qui si legge il foglio, e si pretende che la
+  // garanzia ci sia e che nessuna regola con [hidden] resti senza display none.
+  const sheet = (await readFile('css/station.css', 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const blocks = [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => [match[1].trim(), match[2]]);
+  const guarantee = blocks.some(([selector, body]) => selector === '[hidden]' && /display:\s*none/.test(body));
+  assert(guarantee, 'station.css non ha una regola [hidden] { display: none }: un pannello con display:grid resta a schermo');
+  const problems = [];
+  let checked = 0;
+  blocks.forEach(([selector, body]) => {
+    if (!selector.includes('[hidden]')) return;
+    checked += 1;
+    if (!/display:\s*none/.test(body)) problems.push(`${selector} non spegne niente`);
+    const parts = selector.split(',').map((part) => part.trim()).filter(Boolean);
+    if (parts.some((part) => !part.includes('[hidden]'))) {
+      problems.push(`${selector} mescola selettori con e senza [hidden]`);
+    }
+  });
+  assert(checked >= 1, 'nessuna regola con [hidden] da controllare');
+  assertEqual(problems.length, 0, `regole [hidden] sbagliate: ${problems.join('; ')}`);
+});
+
 // ------------------------------------------------------- playlist M3U del sito
 test('the m3u playlist gives the streams in tracklist order', () => {
   const text = '\uFEFF#EXTM3U\r\n#EXTINF:318,Nature Design\r\nhttps://tommasocroce.it/voyages/nature-design.mp3\r\n#EXTINF:326,Blip\r\n/nope/blip.mp3\r\n\r\n';

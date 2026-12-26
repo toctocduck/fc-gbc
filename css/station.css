@@ -328,8 +328,6 @@ body[data-started="1"] .transport { display: flex; }
   animation: listen-pulse 2.4s ease-in-out infinite;
 }
 
-.listen[hidden] { display: none; }
-
 @keyframes listen-pulse {
   0%, 100% { opacity: 0.35; }
   50% { opacity: 0.85; }
@@ -399,8 +397,14 @@ body[data-started="1"] .start-hint { display: none; }
   overflow-y: auto;
 }
 
-.panel[hidden],
-.fallback[hidden],
+/* Chi ha l'attributo hidden non si vede, qualunque display gli dia la sua
+   classe. Non basta la regola del browser: una regola d'autore vince su quella
+   del browser, quindi un pannello con display:grid restava a schermo con
+   l'attributo hidden addosso. Era esattamente quello che succedeva: il riquadro
+   "the 3D did not start" e il pannello della scaletta si vedevano sopra il
+   gioco, e lo stesso valeva per la riga della torcia che ha display:flex. */
+[hidden] { display: none !important; }
+
 /* I messaggi brevi: in basso, sopra la barra dei comandi, in minuscolo. Restano
    tre secondi e mezzo e poi si spengono, perche' non c'e' niente da confermare. */
 .toast {
@@ -425,8 +429,6 @@ body[data-started="1"] .start-hint { display: none; }
 }
 
 .toast.is-out { opacity: 0; }
-
-.toast[hidden] { display: none; }
 
 .panel-card {
   width: min(42rem, 100%);
