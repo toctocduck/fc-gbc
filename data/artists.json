@@ -1,0 +1,14 @@
+{
+  "note": "Autore delle release in cui la playlist del sito non nomina l'artista su ogni brano. Sono tutti moniker di Tommaso Croce. La playlist resta la fonte dei brani; questo file dice solo a chi appartiene una release quando il tag #EXTINF e' incompleto.",
+  "checked": "2026-12-26",
+  "sources": {
+    "A Found Box": "https://tommasocroce.it/dilating-times/",
+    "Time Cracks": "https://tommasocroce.it/jangwa/",
+    "Novo Dia": "https://tommasocroce.it/jangwa/"
+  },
+  "releases": {
+    "A Found Box": "Dilating Times",
+    "Time Cracks": "Jangwa",
+    "Novo Dia": "Jangwa"
+  }
+}

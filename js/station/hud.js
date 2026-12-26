@@ -117,7 +117,8 @@ export function createHud(options = {}) {
       const text = el('span', 'saved-text');
       text.append(
         el('span', 'saved-title', `${String(index + 1).padStart(2, '0')} ${track.title}`),
-        el('span', 'saved-meta', `${track.artist} / ${track.releaseTitle} / ${formatTime(track.duration)}`),
+        el('span', 'saved-meta', [track.artist, track.releaseTitle, formatTime(track.duration)]
+          .filter(Boolean).join(' / ')),
       );
       row.append(text);
       const remove = el('button', 'saved-remove', 'TOGLI');

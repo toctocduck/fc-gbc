@@ -20,7 +20,9 @@ export function playableTracks(catalog) {
       rows.push({
         id: track.stream,
         title: track.title || 'SENZA TITOLO',
-        artist: track.artist || release.artist || 'Tommaso Croce',
+        // Se la playlist non nomina nessuno, il brano resta senza autore: chi lo
+        // mostra usa il titolo del disco invece di attribuirlo a una persona.
+        artist: track.artist || release.artist || '',
         duration: Number.isFinite(track.duration) ? track.duration : null,
         stream: track.stream,
         release: release.permalink || '',
@@ -144,7 +146,8 @@ export function toM3U(tracks) {
   const rows = ['#EXTM3U', '#PLAYLIST:Scaletta - Tommaso Croce'];
   tracks.forEach((track) => {
     const seconds = Number.isFinite(track.duration) ? Math.round(track.duration) : -1;
-    rows.push(`#EXTINF:${seconds},${track.artist} - ${track.title}`);
+    const who = track.artist ? `${track.artist} - ` : '';
+    rows.push(`#EXTINF:${seconds},${who}${track.title}`);
     rows.push(track.stream);
   });
   return `${rows.join('\n')}\n`;

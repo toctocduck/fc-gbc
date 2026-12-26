@@ -55,14 +55,21 @@ rimandare niente a casa: intestazione `#EXTM3U`, `#PLAYLIST:Scaletta - Tommaso C
 durata e autore per brano, poi l'URL assoluto dello stream. Il nome del file e' `tommaso-croce-scaletta-AAAA-MM-GG.m3u`.
 Se la lista e' vuota il pulsante e' spento e dice che non c'e' niente da scaricare.
 
-Il catalogo viene dalla playlist completa del sito, non da una build: `data/playlist.m3u` e' la fonte,
+Il catalogo viene dalla playlist completa del sito, non da una build, e le release sono di sette nomi diversi
+(TOMMASO CROCE, Jangwa, Dilating Times, PCxTC, Pannelli Solari, Roland Furious e una collaborazione a doppio
+nome): sono tutti moniker della stessa persona. `data/playlist.m3u` e' la fonte,
 `npm run catalog` la legge e riscrive `data/catalog.json`. Cinquantanove copertine, 289 brani, 86192 secondi.
 Le copertine restano sul sito (URL assoluti presi dal campo `#EXTIMG` della playlist) e si chiedono con
 `crossOrigin='anonymous'`: se il sito non manda l'intestazione CORS la copertina non compare sullo schermo
 dell'iPod e resta la tessera con le iniziali. E' un limite del browser, non un errore da nascondere.
 
-Trentuno brani non hanno l'autore nel tag `#EXTINF` (le release Time Cracks, Novo Dia e A Found Box): lo script
-li attribuisce all'autore dell'album, Tommaso Croce, e lo dichiara come assunto invece di inventare un nome.
+Le release del sito non sono di un autore solo: sono moniker diversi dello stesso musicista, e i nomi veri
+stanno nei tag. La playlist pero' li omette su 31 brani: quattro di Time Cracks, tre di Novo Dia, tutti e
+ventiquattro di A Found Box. Per i primi due dischi il moniker si legge negli altri brani dello stesso album
+(Jangwa); per A Found Box la playlist non nomina nessuno, e il disco e' di Dilating Times secondo la sua pagina
+artista ([tommasocroce.it/dilating-times](https://tommasocroce.it/dilating-times/)). Quella tabella sta in
+`data/artists.json` con la sua fonte, e se un domani un album non nomina nessuno e nessuno lo dichiara, il campo
+resta vuoto e l'iPod mostra il titolo del disco: meglio un buco che un nome sbagliato.
 
 ## Perche' in prima persona, e perche' cosi'
 
@@ -127,7 +134,7 @@ catalogo, grafica a tile.
 
 | comando | cosa fa |
 | --- | --- |
-| `npm test` | 56 test senza browser: percorso generato, corridoi bassi, proporzioni, cortili senza soffitto con parapetti e nebbia piu' rada, catalogo completo 59/289, shuffle senza ripetizioni immediate, preferiti, formato della m3u, pannello della scaletta, focus della porta, arredi solidi, iPod agganciato alla camera |
+| `npm test` | 57 test senza browser: percorso generato, corridoi bassi, proporzioni, cortili senza soffitto con parapetti e nebbia piu' rada, catalogo completo 59/289 con il moniker di ogni release, shuffle senza ripetizioni immediate, preferiti, formato della m3u, pannello della scaletta, focus della porta, arredi solidi, iPod agganciato alla camera |
 | `npm run test:station` | partita simulata: flood fill su una griglia da mezzo metro con le collisioni vere, ogni stanza raggiungibile, cammino fino alla porta in fondo e ritorno |
 | `npm run test:headless` | partita simulata della versione Game Boy: quattro porte, jukebox, salvataggio |
 | `npm run test:scene` | costruisce la scena vera con un three.js finto e la disegna per dodici frame: prende gli errori di codice, non quelli di resa |

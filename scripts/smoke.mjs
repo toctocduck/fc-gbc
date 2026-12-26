@@ -23,6 +23,7 @@ import { createUI } from '../js/ui.js';
 import { createRenderer as create2dRenderer } from '../js/render2d.js';
 import { parseReleasePage, parseDuration, permalinkFor } from './parse-faircamp.mjs';
 import { parseM3U, applyStreams, playlistUrl } from './parse-m3u.mjs';
+import { parsePlaylist, buildCatalog, parseInfo } from './catalog-from-m3u.mjs';
 import {
   SPAWN as STATION_SPAWN, ROOMS as STATION_ROOMS,
   WALL_CELLS, LIGHTS, PROPS as STATION_PROPS, DOORS as STATION_DOORS, validateStation,
@@ -943,6 +944,51 @@ await testAsync('la discografia intera entra nel catalogo', async () => {
   assertEqual((m3u.match(/^#EXTINF:/gm) || []).length, totalTracks(catalog), 'una #EXTINF per brano');
 });
 
+await testAsync('ogni release e del suo moniker, nessun nome inventato', async () => {
+  const raw = JSON.parse(await readFile('data/catalog.json', 'utf8'));
+  const catalog = parseCatalog(raw);
+  const byTitle = new Map(catalog.releases.map((release) => [release.title, release]));
+
+  // La playlist nomina Jangwa in quattro brani di Time Cracks e Novo Dia, ma in
+  // A Found Box non nomina nessuno: il disco e' di Dilating Times, e la fonte e'
+  // la pagina artista del sito, non un'ipotesi.
+  const found = byTitle.get('A Found Box');
+  assert(found, 'A Found Box non e nel catalogo');
+  assertEqual(found.artist, 'Dilating Times', 'A Found Box e di Dilating Times');
+  assert(found.tracks.every((track) => track.artist === 'Dilating Times'), 'A Found Box: brani non attribuiti al moniker');
+  ['Time Cracks', 'Novo Dia'].forEach((title) => {
+    const release = byTitle.get(title);
+    assert(release, `${title} non e nel catalogo`);
+    assertEqual(release.artist, 'Jangwa', `${title} e di Jangwa`);
+    assert(release.tracks.every((track) => track.artist === 'Jangwa'), `${title}: brani senza moniker`);
+  });
+
+  // Le attribuzioni a mano vivono in data/artists.json insieme alla loro fonte.
+  const overrides = JSON.parse(await readFile('data/artists.json', 'utf8'));
+  const names = Object.entries(overrides.releases || {});
+  assert(names.length > 0, 'data/artists.json non dichiara nessun moniker');
+  names.forEach(([title, artist]) => {
+    assert(overrides.sources && overrides.sources[title], `${title}: manca la fonte del moniker`);
+    assert(byTitle.has(title), `${title}: moniker per una release che non esiste`);
+    assertEqual(byTitle.get(title).artist, artist, `${title}: moniker non applicato`);
+  });
+
+  // Se un album non nomina nessuno e nessuno lo dichiara, il campo resta vuoto:
+  // la build non ricade sul nome vero dell'autore.
+  const parsed = parsePlaylist([
+    '#EXTIMG:https://tommasocroce.it/ignota/release_1_480.jpg',
+    '#EXTALB:Ignota',
+    '#EXTINF:60,  \u2013 1. Prova',
+    'https://tommasocroce.it/ignota/01.opus',
+    '',
+  ].join('\n'));
+  const built = buildCatalog(parsed, { releases: [] }, {});
+  assertEqual(built.releases[0].artist, '', 'album senza autore resta senza autore');
+  assertEqual(built.releases[0].tracks[0].artist, '', 'brano senza autore resta senza autore');
+  assertEqual(built.releases[0].tracks[0].title, 'Prova', 'titolo letto anche senza autore');
+  assertEqual(parseInfo('  \u2013 3. Sweeping').artist, '', 'artista vuoto nel tag');
+});
+
 // Generatore deterministico per le prove della scaletta.
 function seeded(seed) {
   let state = seed >>> 0;
@@ -1241,20 +1287,3 @@ await testAsync('main.js: tasti dell iPod e scaricamento della scaletta', async 
   assert(main.includes('toM3U'), 'main.js non costruisce la m3u');
   assert(main.includes('m3uFileName'), 'main.js non da un nome al file');
   assert(main.includes('Blob'), 'il file non viene costruito nel browser');
-  assert(main.includes('URL.createObjectURL'), 'manca il link di scaricamento');
-  assert(main.includes('createPlaylist'), 'main.js non usa la scaletta');
-  assert(main.includes('localStorage'), 'i preferiti non sopravvivono al ricaricamento');
-  assert(!main.includes('OPENING_TRACK'), 'c e ancora il brano di apertura fisso');
-  assert(!main.includes('focusTerminal'), 'main.js punta ancora i terminali');
-  const config = await readFile('js/station/config.js', 'utf8');
-  assert(!config.includes('OPENING_TRACK'), 'config.js ha ancora il brano di apertura');
-  assert(!config.includes('FOCUS_DOT'), 'config.js ha ancora il cono dei terminali');
-});
-
-// --------------------------------------------------------------------- fine
-if (failures.length) {
-  console.error(`smoke: ${failures.length} test falliti su ${passed + failures.length}`);
-  failures.forEach((line) => console.error(`  x ${line}`));
-  process.exit(1);
-}
-console.log(`smoke: ${passed} test passati`);

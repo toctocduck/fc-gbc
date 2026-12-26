@@ -275,7 +275,7 @@ export function createIpod(THREE, options = {}) {
     ctx.fillText(fitText(ctx, track.title || '', textWidth), textX, boxY + 16);
     ctx.fillStyle = COLORS.dim;
     ctx.font = '11px "Courier New", monospace';
-    ctx.fillText(fitText(ctx, track.artist || '', textWidth), textX, boxY + 34);
+    ctx.fillText(fitText(ctx, track.artist || track.releaseTitle || '', textWidth), textX, boxY + 34);
     ctx.fillText(fitText(ctx, track.releaseTitle || '', textWidth), textX, boxY + 50);
 
     heart(ctx, textX + 4, boxY + 62, 13, state.saved ? COLORS.saved : COLORS.dim, state.saved);

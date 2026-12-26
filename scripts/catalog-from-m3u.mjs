@@ -12,17 +12,21 @@
 //   #EXTINF:318, Tommaso Croce - 1. Nature Design
 //   https://tommasocroce.it/voyages-nature-design/opus-96/.../01%20....opus
 //
-// Alcune release non hanno l'artista nel tag #EXTINF (compare solo " - 1. Titolo"):
-// in quel caso vale l'artista dell'album, cioe' Tommaso Croce. E' un'assunzione,
-// non un dato letto dalla playlist, e la build la segnala nel resoconto.
+// Alcune release non hanno l'artista nel tag #EXTINF (compare solo " - 1. Titolo").
+// Non si inventa un nome: prima si guarda se altri brani dello stesso album lo
+// nominano (Time Cracks e Novo Dia sono Jangwa perche' la playlist lo dice nei
+// loro stessi tag), poi si consulta data/artists.json, che riporta la pagina
+// artista del sito da cui il nome e' stato letto. Se non resta niente, il brano
+// resta senza autore e la build lo segnala: meglio un campo vuoto che un nome
+// sbagliato.
 //
 // Uso: node scripts/catalog-from-m3u.mjs [ingresso] [uscita]
 import { readFile, writeFile } from 'node:fs/promises';
 
 const DEFAULT_IN = 'data/playlist.m3u';
 const DEFAULT_OUT = 'data/catalog.json';
+const ARTISTS_FILE = 'data/artists.json';
 const SITE = 'https://tommasocroce.it';
-const FALLBACK_ARTIST = 'Tommaso Croce';
 
 const SEP = ' \u2013 '; // separatore artista/titolo usato da Faircamp
 
@@ -133,7 +137,7 @@ function mostCommon(list) {
 // Dalla playlist al catalogo nello schema di js/catalog.js. `previous` e' il
 // catalogo gia' pubblicato: anno e descrizione non stanno nella playlist, quindi
 // si tengono quelli che c'erano invece di azzerarli.
-export function buildCatalog({ releases, problems }, previous = { releases: [] }) {
+export function buildCatalog({ releases, problems }, previous = { releases: [] }, overrides = {}) {
   const byTitle = new Map((previous.releases || []).map((release) => [release.title, release]));
   const seen = new Set();
   const tracks = [];
@@ -148,7 +152,9 @@ export function buildCatalog({ releases, problems }, previous = { releases: [] }
     if (seen.has(permalink)) problems.push(`${release.title}: permalink doppio (${permalink})`);
     seen.add(permalink);
 
-    const artist = mostCommon(release.tracks.map((track) => track.artist)) || FALLBACK_ARTIST;
+    // Ordine: il tag del brano, poi gli altri brani dello stesso album, poi il
+    // nome verificato a mano in data/artists.json. Vuoto se nessuno dei tre.
+    const artist = mostCommon(release.tracks.map((track) => track.artist)) || overrides[release.title] || '';
     const old = byTitle.get(release.title) || null;
     const numbered = release.tracks.every((track) => track.number !== null);
     const ordered = numbered
@@ -208,14 +214,28 @@ async function main() {
     previous = { releases: [] };
   }
 
+  let overrides = {};
+  try {
+    const data = JSON.parse(await readFile(ARTISTS_FILE, 'utf8'));
+    overrides = data && typeof data.releases === 'object' && data.releases ? data.releases : {};
+  } catch (error) {
+    overrides = {};
+  }
+
   const parsed = parsePlaylist(text);
-  const catalog = buildCatalog(parsed, previous);
+  const catalog = buildCatalog(parsed, previous, overrides);
   await writeFile(output, `${JSON.stringify(catalog, null, 2)}\n`);
 
   const hours = (catalog.counts.seconds / 3600).toFixed(2);
   console.log(`release ${catalog.counts.releases} / brani ${catalog.counts.tracks} / ${hours} h / copertine ${catalog.counts.withCover}`);
   const missingArtist = parsed.problems.filter((line) => line.includes('artista assente')).length;
-  if (missingArtist) console.log(`brani senza artista nel tag: ${missingArtist} (usato l artista dell album)`);
+  if (missingArtist) {
+    const stillEmpty = catalog.releases.reduce(
+      (sum, release) => sum + release.tracks.filter((track) => !track.artist).length,
+      0,
+    );
+    console.log(`brani senza artista nel tag: ${missingArtist} (risolti ${missingArtist - stillEmpty}, senza autore ${stillEmpty})`);
+  }
   const real = parsed.problems.filter((line) => !line.includes('artista assente'));
   if (real.length) {
     console.log(`problemi: ${real.length}`);

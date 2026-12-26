@@ -38,8 +38,11 @@ Lo script `scripts/catalog-from-m3u.mjs`:
 3. prende dall'`#EXTIMG` della release la copertina e ne ricava il permalink dal percorso (`/voyages/`);
 4. somma le durate degli `#EXTINF` e le scrive nel blocco `counts` del JSON;
 5. conserva anno e descrizione gia' presenti in `data/catalog.json` per le release con lo stesso titolo;
-6. attribuisce all'autore dell'album i 31 brani in cui il tag non nomina l'artista (Time Cracks, Novo Dia,
-   A Found Box), e lo dichiara come assunto invece di inventare un nome.
+6. risolve i 31 brani in cui il tag non nomina l'artista: prima con gli altri brani dello stesso album (Time
+   Cracks e Novo Dia sono Jangwa perche' la playlist lo dice nei loro tag), poi con `data/artists.json`, che per
+   A Found Box riporta Dilating Times e la pagina artista da cui il nome e' stato letto. Se nessuna delle due
+   strade da' un nome, il campo resta vuoto: `js/station/ipod.js` e `js/station/hud.js` mostrano il titolo del
+   disco, e `npm test` verifica che la build non ricada sul nome vero dell'autore.
 
 Il parser e' coperto da test con la playlist vera: stream duplicati, copertine mancanti e conteggi incoerenti
 fanno fallire il controllo. Finche' la playlist resta la fonte, non c'e' markup di Faircamp da inseguire.
