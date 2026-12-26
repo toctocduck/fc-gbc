@@ -29,7 +29,10 @@
   <p>Il gioco principale e' una camminata in prima persona (<code>index.html</code>, moduli in
     <code>js/station/</code>): si tiene in mano un iPod Classic giallo con le cuffie collegate, la discografia del
     sito suona in shuffle, E salva il brano che piace e alla fine si scarica la scaletta come file
-    <code>.m3u</code> (<code>js/station/playlist.js</code>, <code>js/station/ipod.js</code>). Non ci sono jukebox
+    <code>.m3u</code> (<code>js/station/playlist.js</code>, <code>js/station/ipod.js</code>). Nell'altra mano c'e'
+    una torcia: la batteria si consuma con la luce accesa e si ricarica da spenta, e al buio compare una sagoma
+    ferma che con la luce sparisce (<code>js/station/torch.js</code>, <code>js/station/presence.js</code>). Tenendo
+    premuto C la musica scende e si sente la stanza (<code>js/station/listen.js</code>). Non ci sono jukebox
     ne' espositori. Il percorso e' in stanze generate: le fasce di stanze si
     incastrano una sotto l'altra e la porta fra due fasce sta all'estremita' opposta, quindi il percorso si
     attraversa a zig-zag (<code>js/station/layout.js</code>, radice in <code>LAYOUT_SEED</code>). Ogni stanza prende
@@ -57,7 +60,8 @@
     (<code>js/tiles.js</code>, <code>js/sprites.js</code>) e li converte in due texture per three.js. La camminata
     disegna tutto su canvas 2D alla prima esecuzione: intonaco, moquette, piastrelle, cielo, insegne al neon
     (<code>js/station/scene.js</code>). L'iPod, lo schermo con la copertina, la mano e il cavo delle cuffie sono
-    geometria e canvas, non fotografie.
+    geometria e canvas, non fotografie; la sagoma che si vede al buio e' una texture di 48x96 disegnata con un
+    cerchio, un poligono e due rettangoli.
     Non c'e' nessun file immagine nel repository, quindi non c'e' nessun pacchetto grafico di terzi da attribuire.
     Se in futuro entra un tileset esterno, va dichiarato nel manifest con la sua licenza, altrimenti i test di
     licenza falliscono.</p>

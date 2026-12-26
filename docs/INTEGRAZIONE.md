@@ -114,6 +114,33 @@ del browser che dipende dal sito.
 `js/station/main.js` collega tutto: `Blob` piu' `URL.createObjectURL` per il file, `localStorage` sotto
 `fc-station-saved` per i preferiti, un `Audio` solo con listener `ended` per il brano successivo.
 
+## Torcia, sagoma, ascolto
+
+Tre moduli piccoli, nessuno dei quali importa three.js o il DOM, cosi' le regole si provano in Node
+(`npm run test:mechanics`).
+
+`js/station/torch.js` tiene solo numeri: capacita', consumo (1,11 punti al secondo con la luce accesa), ricarica
+da spenta (1,0 a piedi, 0,3 da fermo), sfarfallio sotto il 22 per cento, spegnimento a zero e blocco
+dell'accensione finche' la batteria non risale. `update(dt, { moving })` non accetta passi piu' lunghi di un
+quarto di secondo: senza quel limite, tornando su una scheda lasciata in background per un minuto, la torcia
+arriverebbe gia' vuota. `scene.js` riceve solo la luminosita' e la applica a uno `SpotLight` figlio della camera,
+con il bersaglio anch'esso figlio della camera: il cono segue lo sguardo senza conti per frame.
+
+`js/station/presence.js` decide dove sta la figura: un punto a nove metri e mezzo davanti, dentro il rettangolo
+della stanza corrente (`roomRect`), con un metro e un quarto di margine dalle pareti, scartato se finisce troppo
+di lato o troppo vicino. Il test "c'e' posto" arriva da fuori come funzione (`free`), e la scena passa
+`pointFree(x, z, 0.34)`: se li' c'e' un mobile si prova piu' vicino, e se non c'e' posto la sagoma non compare.
+Si vede solo se la torcia fa meno del 12 per cento di luce, sale in circa mezzo secondo e scende in un quinto di
+secondo.
+
+`js/station/listen.js` e' un timer con isteresi: 1,2 secondi di pressione per far scattare l'evento, venti
+secondi di cooldown, e l'evento non si ripete finche' il tasto non viene lasciato. `audio.js` espone
+`setDuck(0..1)`, `listen(active)` e `event()`; l'ascolto abbassa il volume dell'elemento `<audio>` senza toccare
+il ronzio sintetico, che anzi sale.
+
+Il quarto effetto non ha un modulo: `scene.markVisited(id)` abbassa all'84 per cento le lampade della stanza che
+si e' appena lasciata, e `main.js` la chiama quando cambia l'id della stanza sotto i piedi.
+
 ## Collisioni
 
 Una funzione sola, `pointFree(x, z, radius)` in `js/station/world.js`, decide se un punto e' calpestabile: celle

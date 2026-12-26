@@ -6,8 +6,8 @@ e' la discografia intera in shuffle. Cinquantanove release, 289 brani, quasi ven
 cammina sceglie la colonna sonora: se un brano piace lo salva sull'iPod, e alla fine della camminata scarica la
 propria scaletta come file `.m3u`.
 
-Non ci sono jukebox, console o scaffali di dischi. L'unico oggetto con cui si interagisce e' quello che si tiene
-in mano, e la porta in fondo, che chiude il percorso.
+Non ci sono jukebox, console o scaffali di dischi. Le cose con cui si interagisce sono tre: l'iPod che si tiene in
+mano, la torcia nell'altra, e la porta in fondo che chiude il percorso.
 
 ## Cosa si vede
 
@@ -71,6 +71,34 @@ artista ([tommasocroce.it/dilating-times](https://tommasocroce.it/dilating-times
 `data/artists.json` con la sua fonte, e se un domani un album non nomina nessuno e nessuno lo dichiara, il campo
 resta vuoto e l'iPod mostra il titolo del disco: meglio un buco che un nome sbagliato.
 
+## La torcia, la sagoma, l'ascolto
+
+Tre meccaniche, nessuna delle quali puo' far perdere: non c'e' un modo di finire male la camminata.
+
+La torcia si accende con F. La batteria scende di 1,11 punti al secondo con la luce accesa, quindi da carica dura
+novanta secondi, e si ricarica da spenta: 1,0 punti al secondo camminando, 0,3 da fermo. Fermarsi ad aspettare e'
+la scelta peggiore, quindi il riposo si fa camminando al buio, che e' anche l'unico modo di vedere la cosa
+successiva. Sotto il 22 per cento il fascio non e' piu' continuo: pulsa, e ogni tanto manca del tutto. A zero si
+spegne da sola e non si riaccende finche' non ha ripreso un filo di carica. Il cono e' attaccato alla testa, non
+alla stanza: illumina quello che si ha davanti per ventisei metri e non accende il soffitto, quindi la stanza
+resta buia ai lati. Con la torcia spenta anche la luce d'ambiente cala del ventidue per cento: si vede ancora dove
+si mettono i piedi, ma non si legge piu' niente.
+
+Al buio compare una sagoma: una figura scura, ferma, a nove metri e mezzo davanti, dentro la stanza in cui si e'.
+Non si avvicina, non insegue, non fa rumore, non toglie niente. Se si accende la torcia sparisce in un quinto di
+secondo; se si resta al buio resta li'. Se il locale e' corto o il punto davanti cade dentro un mobile, la sagoma
+si sposta piu' vicino, e se nemmeno li' c'e' posto non compare affatto: meglio niente che una figura dentro uno
+scaffale. La regola sta in `js/station/presence.js` ed e' geometria pura, quindi i test possono controllare tutte
+le stanze in otto direzioni e verificare che non finisca mai in un muro.
+
+Tenendo premuto C si ascolta: la musica scende al diciotto per cento, il ronzio della stanza sale, e dopo un
+secondo e due decimi si sente un tonfo basso e lontano, una volta sola, poi piu' niente per venti secondi. Non
+indica niente e non serve a niente, se non a sentire che il posto e' grande. La regola dell'attesa e del cooldown
+sta in `js/station/listen.js`.
+
+Il quarto effetto e' passivo: la stanza che si lascia resta un po' piu' scura (le sue lampade all'84 per cento).
+Non e' memoria del giocatore, e' memoria del posto: il percorso davanti resta la parte piu' leggibile della pianta.
+
 ## Perche' in prima persona, e perche' cosi'
 
 Quattro riferimenti dichiarati, nessuno copiato. La simulazione di esplorazione giapponese di fine anni Novanta
@@ -101,7 +129,9 @@ Funziona: movimento a piedi con scivolamento sui muri, corsa tenendo Shift (circ
 si allarga appena), puntamento con il mouse (pointer lock) o con il pollice destro, iPod in mano con schermo
 aggiornato mentre si cammina, shuffle senza ripetizioni immediate, salvataggio e rimozione dei preferiti,
 pannello con la scaletta, scarico della m3u, porta in fondo con la sua targa, ronzio ambientale sintetico, mute,
-nome del locale corrente in alto, fallback testuale se WebGL o three.js non arrivano.
+nome del locale corrente in alto, torcia con la batteria che si consuma e si ricarica, sagoma visibile solo al
+buio, ascolto con C, stanze gia' attraversate un po' piu' scure, fallback testuale se WebGL o three.js non
+arrivano.
 
 Nessun brano parte da solo prima di un gesto dell'utente: i browser lo bloccano. Il primo clic o tasto sblocca
 l'audio e fa partire il primo brano dello shuffle, insieme al pointer lock che serve comunque per guardarsi
@@ -137,16 +167,17 @@ catalogo, grafica a tile.
 | `npm test` | 57 test senza browser: percorso generato, corridoi bassi, proporzioni, cortili senza soffitto con parapetti e nebbia piu' rada, catalogo completo 59/289 con il moniker di ogni release, shuffle senza ripetizioni immediate, preferiti, formato della m3u, pannello della scaletta, focus della porta, arredi solidi, iPod agganciato alla camera |
 | `npm run test:station` | partita simulata: flood fill su una griglia da mezzo metro con le collisioni vere, ogni stanza raggiungibile, cammino fino alla porta in fondo e ritorno |
 | `npm run test:keys` | i tasti senza browser: Shift premuto e rilasciato nell'ordine che lasciava il tasto dentro, corsa, comandi sovrapposti, azzeramento quando la pagina perde il fuoco |
+| `npm run test:mechanics` | torcia, sagoma e ascolto senza browser: novanta secondi di luce, ricarica a piedi e da fermo, sfarfallio sotto soglia, sagoma dentro i limiti di tutte le stanze, attesa e cooldown dell'ascolto |
 | `npm run test:headless` | partita simulata della versione Game Boy: quattro porte, jukebox, salvataggio |
 | `npm run test:scene` | costruisce la scena vera con un three.js finto e la disegna per dodici frame: prende gli errori di codice, non quelli di resa |
 | `npm run licences` | valida `assets/manifest.json` e rifiuta licenze non ammesse o file non dichiarati |
-| `npm run check` | tutti e sei, in fila |
+| `npm run check` | tutti e sette, in fila |
 | `npm run catalog` | rigenera `data/catalog.json` leggendo `data/playlist.m3u` |
 | `npm run serve` | server statico locale sulla porta 8080 |
 
-Comandi in gioco: WASD o frecce per muoversi, mouse per guardare, Shift per correre, E per salvare o togliere il
-brano, N e P per cambiare brano, L per la scaletta, Invio davanti alla porta in fondo per scaricare la m3u, M per
-il silenzio, Esc per chiudere i pannelli. Su touch: meta' schermo sinistra per muoversi (pollice oltre il bordo
+Comandi in gioco: WASD o frecce per muoversi, mouse per guardare, Shift per correre, F per la torcia, C tenuto
+premuto per ascoltare, E per salvare o togliere il brano, N e P per cambiare brano, L per la scaletta, Invio
+davanti alla porta in fondo per scaricare la m3u, M per il silenzio, Esc per chiudere i pannelli. Su touch: meta' schermo sinistra per muoversi (pollice oltre il bordo
 per correre), meta' destra per guardare, barra in basso per i comandi dell'iPod.
 
 ## Struttura
@@ -162,8 +193,11 @@ js/station/themes.js    ambienti: colori, altezze, nebbia, kit di arredi
 js/station/world.js     griglia, stanze, arredi, luci, porta chiusa, uscita; validazione del percorso
 js/station/playlist.js  mazzo shuffle, preferiti, testo della m3u (nessun DOM, testabile)
 js/station/ipod.js      l'iPod: corpo, schermo su canvas, copertina, cuore, cavo, mano
+js/station/torch.js     la batteria della torcia: consumo, ricarica, sfarfallio (nessun DOM)
+js/station/presence.js  dove sta la sagoma, e quando non c'e' posto per lei
+js/station/listen.js    attesa e cooldown dell'ascolto
 js/station/sim.js       movimento, collisioni a cerchio, bob, focus per distanza e cono
-js/station/scene.js     three.js: geometria, texture procedurali, cielo, nebbia per stanza, mano
+js/station/scene.js     three.js: geometria, texture procedurali, cielo, nebbia per stanza, torcia, sagoma, mano
 js/station/hud.js       livello HTML: stato, prompt, scaletta, toast, fallback
 js/station/audio.js     ronzio a oscillatori, blip, un elemento audio per gli stream, mute
 js/station/main.js      bootstrap, pointer lock, touch, shuffle, scarico della m3u, loop, fallback
