@@ -131,7 +131,9 @@ async function loadThree() {
 
 // ------------------------------------------------------------------- scaletta
 function persistSaved() {
-  writeSaved(playlist.favourites().map((track) => track.id));
+  // Un catalogo che non e' arrivato non deve cancellare i preferiti salvati:
+  // si scrive solo se c'e' qualcosa da scrivere.
+  if (playlist.size > 0) writeSaved(playlist.favourites().map((track) => track.id));
   hud.setSaved(playlist.favourites().length, playlist.size);
 }
 
@@ -141,12 +143,17 @@ function playTrack(track) {
   const accepted = audio.play(track.stream, {
     volume: 0.85,
     onEnded: () => nextTrack(true),
+    // Un brano che non parte non e' un guasto del gioco: si dice una volta,
+    // e si dice quale tasto porta al successivo.
+    onError: () => {
+      hud.setNowPlaying('AUDIO NOT AVAILABLE');
+      hud.toast('this track did not start: N for the next one');
+    },
   });
   if (!accepted) {
     hud.setNowPlaying('AUDIO NOT AVAILABLE');
     return;
   }
-  hud.setNowPlaying(`PLAYING / ${track.artist} - ${track.title}`);
   if (scene) scene.saved(playlist.has(track));
   setPaused(false);
 }
@@ -157,13 +164,16 @@ function playTrack(track) {
 function setPaused(paused) {
   if (scene) scene.paused(paused);
   const track = playlist.current();
-  if (track) hud.setNowPlaying(`${paused ? 'PAUSED' : 'PLAYING'} / ${track.artist} - ${track.title}`);
+  // Tre stati e non due: un brano fermo e un brano zitto non sono la stessa
+  // cosa, e chi guarda lo schermo dell'iPod deve poterli distinguere.
+  const state = paused ? 'PAUSED' : (audio.muted ? 'MUTED' : 'PLAYING');
+  if (track) hud.setNowPlaying(`${state} / ${track.artist} - ${track.title}`);
 }
 
 function togglePause() {
   const result = audio.togglePause();
   if (!result) {
-    hud.toast(audio.muted ? 'audio is muted: M turns it back on' : 'no track playing yet');
+    hud.toast('no track playing yet');
     return null;
   }
   const paused = result === 'paused';
@@ -236,7 +246,9 @@ function armAudio() {
 }
 
 function startListening() {
-  if (started) return;
+  // Senza catalogo non c'e' niente da mettere su: partire lo stesso
+  // vorrebbe dire nextTrack() su una scaletta che non esiste.
+  if (started || !playlist) return;
   started = true;
   // La schermata d'avvio sparisce qui, non al primo tasto qualunque: sparisce
   // quando la camminata comincia davvero, con il bottone o con la tastiera. Se
@@ -474,7 +486,13 @@ window.addEventListener('keydown', (event) => {
   // e quando lo si lascia prima di W il rilascio arriva come "w". Se lo stato
   // tenesse le stringhe come sono, "W" resterebbe dentro per sempre e il corpo
   // continuerebbe a camminare da solo. Si normalizza in entrata e in uscita.
+  // Con un modificatore premuto il tasto non e' del gioco: Ctrl+W chiude la
+  // scheda, e il negozio non deve mangiarsela.
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
   const key = keyName(event.key);
+  // Con un pannello aperto lo spazio che ha il fuoco su un pulsante deve
+  // attivare il pulsante, non mettere in pausa la musica.
+  if (hud.isOpen() && KEYS.pause.includes(key) && event.target?.closest?.('button, a')) return;
   input.press(key);
   if (KEYS.forward.concat(KEYS.back, KEYS.left, KEYS.right).includes(key)) {
     event.preventDefault();
@@ -501,30 +519,35 @@ window.addEventListener('keydown', (event) => {
     // Lo spazio fa scorrere la pagina, e se il fuoco e' su un pulsante lo
     // attiverebbe: qui il tasto e' della musica, non del documento.
     event.preventDefault();
+    if (!playlist) return;
     if (!started) startListening();
     else togglePause();
     return;
   }
   if (KEYS.save.includes(key)) {
     event.preventDefault();
+    if (!playlist) return;
     if (!started) startListening();
     else toggleSaved();
     return;
   }
   if (KEYS.next.includes(key)) {
     event.preventDefault();
+    if (!playlist) return;
     if (!started) startListening();
     else nextTrack();
     return;
   }
   if (KEYS.prev.includes(key)) {
     event.preventDefault();
+    if (!playlist) return;
     if (!started) startListening();
     else prevTrack();
     return;
   }
   if (KEYS.list.includes(key)) {
     event.preventDefault();
+    if (!playlist) return;
     if (hud.isOpen()) hud.close();
     else openPlaylist();
     return;
@@ -538,10 +561,12 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (KEYS.mute.includes(key)) {
+    if (!playlist) return;
     const muted = audio.toggleMuted();
     hud.toast(muted ? 'audio muted' : 'audio back on');
-    setPaused(false);
-    if (!muted && started) playTrack(playlist.current());
+    // Il muto non ricrea il brano: va avanti zitto, e l'etichetta passa a
+    // MUTED. Togliendolo si riprende da dove si era.
+    if (started) setPaused(audio.paused);
   }
   armAudio();
 });
@@ -693,6 +718,14 @@ async function boot() {
 
   // Le stanze gia' viste prima che la scena esistesse restano segnate.
   visited.forEach((id) => scene.markVisited(id));
+  // Se la camminata e' cominciata prima che la scena esistesse, l'iPod deve
+  // mostrare il brano che sta suonando, non una riga vuota.
+  const current = playlist?.current();
+  if (started && current) {
+    scene.nowPlaying(current);
+    scene.saved(playlist.has(current));
+    scene.paused(audio.paused);
+  }
   scene.torch(torch.state());
   applyTorch(torch.state(), true);
 

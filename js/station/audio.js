@@ -88,21 +88,30 @@ export function createStationAudio(options = {}) {
     }
   }
 
-  // play(url, { loop, volume, onEnded }): l'URL e' sempre quello del catalogo.
+  // play(url, { loop, volume, onEnded, onError }): l'URL e' sempre quello del catalogo.
   // `onEnded` e' come il gioco passa al brano dopo: il lettore non decide la
-  // scaletta, la decide playlist.js.
+  // scaletta, la decide playlist.js. `onError` e' il brano che non parte.
   function play(url, options = {}) {
-    if (!url || !AudioEl || muted) return false;
+    if (!url || !AudioEl) return false;
     stop();
     const media = new AudioEl(url);
     element = media;
     media.preload = 'none';
     media.loop = Boolean(options.loop);
+    // Il muto non ferma la riproduzione: il brano va avanti zitto, cosi'
+    // togliendo il muto si riprende da dove si era e non da capo.
+    media.muted = muted;
     baseVolume = typeof options.volume === 'number' ? options.volume : 0.85;
     media.volume = baseVolume * ducked;
-    media.addEventListener?.('error', () => {
-      if (element === media) element = null;
-    });
+    // Un brano che non parte lo dice una volta sola: errore dell'elemento e
+    // promessa rifiutata sono lo stesso caso, e il chiamante decide cosa
+    // scrivere. Se nel frattempo e' partito un altro brano, non si tocca.
+    const fail = () => {
+      if (element !== media) return;
+      element = null;
+      options.onError?.();
+    };
+    media.addEventListener?.('error', fail);
     if (typeof options.onEnded === 'function') {
       const handler = () => {
         if (element === media) element = null;
@@ -113,24 +122,22 @@ export function createStationAudio(options = {}) {
     const started = media.play?.();
     if (started && typeof started.catch === 'function') {
       // Il browser blocca l'audio prima di un gesto: la traccia non e' partita.
-      started.catch(() => {
-        if (element === media) element = null;
-      });
+      started.catch(fail);
     }
     return true;
   }
 
   // Pausa e ripresa sullo stesso elemento: fermare e ricreare perderebbe il
-  // punto in cui si era. Senza elemento (nessun brano, o muto) non c'e' niente
-  // da mettere in pausa, e si dice con null invece di fingere che sia andata.
+  // punto in cui si era. Senza elemento non c'e' niente da mettere in pausa,
+  // e si dice con null invece di fingere che sia andata.
   function pause() {
-    if (!element || muted) return false;
+    if (!element) return false;
     if (!element.paused) element.pause?.();
     return true;
   }
 
   function resume() {
-    if (!element || muted) return false;
+    if (!element) return false;
     const started = element.play?.();
     if (started && typeof started.catch === 'function') {
       // Un browser che rifiuta la ripresa non deve rompere il gioco.
@@ -142,7 +149,7 @@ export function createStationAudio(options = {}) {
   // 'paused' o 'playing', null se non c'e' musica: e' quello che il gioco
   // scrive sullo schermo e sul tasto.
   function togglePause() {
-    if (!element || muted) return null;
+    if (!element) return null;
     if (element.paused) {
       resume();
       return 'playing';
@@ -155,7 +162,8 @@ export function createStationAudio(options = {}) {
     muted = Boolean(value);
     if (master) master.gain.value = muted ? 0 : 0.85;
     if (hum?.gain) hum.gain.gain.value = muted ? 0 : 0.055;
-    if (muted) stop();
+    // Il brano non si ferma: si zittisce. Cosi' M non lo fa ripartire da capo.
+    if (element) element.muted = muted;
     return muted;
   }
 
