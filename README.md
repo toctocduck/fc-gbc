@@ -136,10 +136,11 @@ catalogo, grafica a tile.
 | --- | --- |
 | `npm test` | 57 test senza browser: percorso generato, corridoi bassi, proporzioni, cortili senza soffitto con parapetti e nebbia piu' rada, catalogo completo 59/289 con il moniker di ogni release, shuffle senza ripetizioni immediate, preferiti, formato della m3u, pannello della scaletta, focus della porta, arredi solidi, iPod agganciato alla camera |
 | `npm run test:station` | partita simulata: flood fill su una griglia da mezzo metro con le collisioni vere, ogni stanza raggiungibile, cammino fino alla porta in fondo e ritorno |
+| `npm run test:keys` | i tasti senza browser: Shift premuto e rilasciato nell'ordine che lasciava il tasto dentro, corsa, comandi sovrapposti, azzeramento quando la pagina perde il fuoco |
 | `npm run test:headless` | partita simulata della versione Game Boy: quattro porte, jukebox, salvataggio |
 | `npm run test:scene` | costruisce la scena vera con un three.js finto e la disegna per dodici frame: prende gli errori di codice, non quelli di resa |
 | `npm run licences` | valida `assets/manifest.json` e rifiuta licenze non ammesse o file non dichiarati |
-| `npm run check` | tutti e cinque, in fila |
+| `npm run check` | tutti e sei, in fila |
 | `npm run catalog` | rigenera `data/catalog.json` leggendo `data/playlist.m3u` |
 | `npm run serve` | server statico locale sulla porta 8080 |
 

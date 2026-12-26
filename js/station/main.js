@@ -11,6 +11,7 @@ import { createViewer, stepViewer, focusExit } from './sim.js';
 import { createHud } from './hud.js';
 import { createStationAudio } from './audio.js';
 import { createPlaylist, toM3U, m3uFileName } from './playlist.js';
+import { createKeyState, keyName } from './keys.js';
 import { loadCatalog, totalTracks } from '../catalog.js';
 
 const SAVED_KEY = 'fc-station-saved';
@@ -45,7 +46,7 @@ function writeSaved(ids) {
 
 const audio = createStationAudio();
 const viewer = createViewer(SPAWN);
-const keys = new Set();
+const input = createKeyState(KEYS);
 let catalog = { site: '', releases: [] };
 let playlist = null;
 let scene = null;
@@ -203,12 +204,12 @@ function intent() {
   if (hud.isOpen()) return {};
   let forward = 0;
   let strafe = 0;
-  if (KEYS.forward.some((key) => keys.has(key))) forward += 1;
-  if (KEYS.back.some((key) => keys.has(key))) forward -= 1;
-  if (KEYS.right.some((key) => keys.has(key))) strafe += 1;
-  if (KEYS.left.some((key) => keys.has(key))) strafe -= 1;
+  if (input.down('forward')) forward += 1;
+  if (input.down('back')) forward -= 1;
+  if (input.down('right')) strafe += 1;
+  if (input.down('left')) strafe -= 1;
 
-  let speedMul = KEYS.run.some((key) => keys.has(key)) ? RUN : 1;
+  let speedMul = input.down('run') ? RUN : 1;
   if (touchMove) {
     forward = Math.max(-1, Math.min(1, forward - touchMove.y));
     strafe = Math.max(-1, Math.min(1, strafe + touchMove.x));
@@ -286,40 +287,45 @@ function frame(now) {
 
 // ------------------------------------------------------------------ input
 window.addEventListener('keydown', (event) => {
-  keys.add(event.key);
+  // Shift cambia la maiuscola del tasto: con Shift premuto il browser manda "W",
+  // e quando lo si lascia prima di W il rilascio arriva come "w". Se lo stato
+  // tenesse le stringhe come sono, "W" resterebbe dentro per sempre e il corpo
+  // continuerebbe a camminare da solo. Si normalizza in entrata e in uscita.
+  const key = keyName(event.key);
+  input.press(key);
   if (document.body) document.body.dataset.started = '1';
-  if (KEYS.forward.concat(KEYS.back, KEYS.left, KEYS.right).includes(event.key)) {
+  if (KEYS.forward.concat(KEYS.back, KEYS.left, KEYS.right).includes(key)) {
     event.preventDefault();
   }
-  if (KEYS.close.includes(event.key) && hud.isOpen()) {
+  if (KEYS.close.includes(key) && hud.isOpen()) {
     hud.close();
     return;
   }
-  if (KEYS.save.includes(event.key)) {
+  if (KEYS.save.includes(key)) {
     event.preventDefault();
     if (!started) startListening();
     else toggleSaved();
     return;
   }
-  if (KEYS.next.includes(event.key)) {
+  if (KEYS.next.includes(key)) {
     event.preventDefault();
     if (!started) startListening();
     else nextTrack();
     return;
   }
-  if (KEYS.prev.includes(event.key)) {
+  if (KEYS.prev.includes(key)) {
     event.preventDefault();
     if (!started) startListening();
     else prevTrack();
     return;
   }
-  if (KEYS.list.includes(event.key)) {
+  if (KEYS.list.includes(key)) {
     event.preventDefault();
     if (hud.isOpen()) hud.close();
     else openPlaylist();
     return;
   }
-  if (KEYS.export.includes(event.key)) {
+  if (KEYS.export.includes(key)) {
     if (!started) {
       startListening();
       return;
@@ -327,7 +333,7 @@ window.addEventListener('keydown', (event) => {
     if (!hud.isOpen()) useExit();
     return;
   }
-  if (KEYS.mute.includes(event.key)) {
+  if (KEYS.mute.includes(key)) {
     const muted = audio.toggleMuted();
     hud.toast(muted ? 'AUDIO MUTO' : 'AUDIO ATTIVO');
     if (!muted && started) playTrack(playlist.current());
@@ -336,10 +342,15 @@ window.addEventListener('keydown', (event) => {
 });
 
 window.addEventListener('keyup', (event) => {
-  keys.delete(event.key);
+  input.release(event.key);
 });
 
-window.addEventListener('blur', () => keys.clear());
+// Perdendo il fuoco, o passando a un'altra scheda, non arriva nessun keyup: si
+// azzera, altrimenti si riparte camminando da soli al ritorno sulla pagina.
+window.addEventListener('blur', () => input.clear());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) input.clear();
+});
 
 canvas?.addEventListener('click', () => {
   if (document.body) document.body.dataset.started = '1';
