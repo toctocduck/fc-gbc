@@ -145,6 +145,76 @@ button { font: inherit; color: inherit; }
   opacity: 0.9;
 }
 
+.hud-top {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+
+/* La torcia: una barra, non un numero da leggere. Il colore dice lo stato. */
+.hud-torch {
+  justify-content: flex-start;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.62rem;
+  opacity: 0.75;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.hud-torch .torch-bar {
+  position: relative;
+  display: block;
+  width: 4.2rem;
+  height: 0.32rem;
+  border: 1px solid rgba(83, 232, 255, 0.45);
+  background: rgba(16, 10, 23, 0.6);
+}
+
+#station-torch-bar {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--screen);
+  transition: width 0.2s linear, background 0.2s linear;
+}
+
+.hud-torch[data-torch="off"] { opacity: 0.45; }
+.hud-torch[data-torch="off"] #station-torch-bar { background: rgba(83, 232, 255, 0.25); }
+.hud-torch[data-torch="low"] #station-torch-bar { background: var(--amber); }
+.hud-torch[data-torch="low"] { opacity: 0.9; }
+.hud-torch[data-torch="dead"] { opacity: 0.85; }
+.hud-torch[data-torch="dead"] #station-torch-bar { background: none; }
+.hud-torch[data-torch="dead"] #station-torch-value { color: var(--amber); }
+
+.torch-value { min-width: 3.4rem; }
+
+/* Ascoltare: la musica scende, la stanza sale, e in alto compare una parola. */
+.listen {
+  align-self: center;
+  margin: 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--screen);
+  opacity: 0.7;
+  animation: listen-pulse 2.4s ease-in-out infinite;
+}
+
+.listen[hidden] { display: none; }
+
+@keyframes listen-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.85; }
+}
+
 .prompt {
   align-self: center;
   margin-bottom: 0.2rem;

@@ -16,6 +16,8 @@ const scene = createScene(canvas, { three: THREE });
 const info0 = scene.info();
 if (info0.ipod !== true) problems0.push('iPod non agganciato alla camera');
 if (info0.consoles) problems0.push('la scena disegna ancora console o jukebox');
+if (info0.torch !== true) problems0.push('la scena non ha la torcia');
+if (info0.presence !== true) problems0.push('la scena non ha la sagoma');
 try {
   scene.nowPlaying({ title: 'Prova', artist: 'Tommaso Croce', release: 'Novo Dia', cover: '/covers/x.jpg' });
   scene.elapsed(42);
@@ -25,6 +27,18 @@ try {
   problems0.push(`iPod: ${error.message}`);
 }
 const problems = problems0;
+
+// La torcia e la sagoma: la luce del cono dipende dalla batteria, e la sagoma
+// compare solo quando il cono e' spento. Sono le due cose che a occhio non si
+// possono misurare da uno script, ed e' esattamente quello che si rompe.
+try {
+  scene.torch({ on: true, brightness: 1 });
+  scene.torch({ on: true, brightness: 0.4 });
+  scene.torch({ on: false, brightness: 0 });
+  scene.markVisited(world.ROOMS[0].id);
+} catch (error) {
+  problems.push(`torcia: ${error.message}`);
+}
 for (let frame = 0; frame < 12; frame += 1) {
   try {
     scene.render({
@@ -39,6 +53,19 @@ for (let frame = 0; frame < 12; frame += 1) {
 // nebbia si apre davvero quando si e' in un cortile invece di restare quella
 // della stanza chiusa. Sono le tre cose che a occhio nudo non si possono
 // controllare da uno script, ed erano esattamente quelle sbagliate prima.
+// Al buio, nella stanza di partenza, la sagoma sale; accendendo la luce scende.
+const here = world.roomAt(world.SPAWN.x, world.SPAWN.z);
+// Verso il lato lungo della prima stanza: guardando il lato corto la sagoma non
+// ci starebbe, perche' il locale finisce prima dei quattro metri e mezzo.
+const standing = { x: world.SPAWN.x, z: world.SPAWN.z, yaw: Math.PI / 2, pitch: 0, speed: 0, bob: 0, eyeY: 1.62 };
+scene.torch({ on: false, brightness: 0 });
+for (let frame = 0; frame < 90; frame += 1) scene.render(standing, 33);
+const dark = scene.presence();
+if (here && dark.alpha <= 0.05) problems.push('al buio la sagoma non compare');
+scene.torch({ on: true, brightness: 1 });
+for (let frame = 0; frame < 60; frame += 1) scene.render(standing, 33);
+if (scene.presence().alpha > 0.05) problems.push('con la torcia accesa la sagoma resta visibile');
+
 const info = scene.info();
 const outdoors = world.ROOMS.filter((room) => room.outdoor);
 if (info.ceilings !== world.ROOMS.filter((room) => room.ceiling).length) {

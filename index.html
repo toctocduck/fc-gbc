@@ -23,12 +23,20 @@
     <div class="scanlines" aria-hidden="true"></div>
 
     <div class="hud">
-      <p class="hud-row"><span id="station-status">avvio</span><span id="station-room"></span><span id="station-progress"></span></p>
-      <p id="station-now" class="now" hidden></p>
+      <div class="hud-top">
+        <p class="hud-row"><span id="station-status">avvio</span><span id="station-room"></span><span id="station-progress"></span></p>
+        <p id="station-now" class="now" hidden></p>
+        <button id="station-torch" class="hud-row hud-torch" type="button" hidden aria-label="Torcia: percentuale di batteria, tocca per accenderla o spegnerla">
+          <span class="torch-name">TORCIA</span>
+          <span class="torch-bar" aria-hidden="true"><i id="station-torch-bar"></i></span>
+          <span id="station-torch-value" class="torch-value">100%</span>
+        </button>
+      </div>
+      <p id="station-listen" class="listen" hidden></p>
       <button id="station-prompt" class="prompt" type="button" hidden></button>
     </div>
 
-    <p class="start-hint">clicca per entrare: la musica parte al primo clic / WASD o frecce per camminare / ogni tanto si esce in un cortile / SHIFT per correre / E salva il brano sull iPod / N e P cambiano brano / L apre la scaletta, in fondo alla camminata si scarica la m3u / M per il silenzio</p>
+    <p class="start-hint">clicca per entrare: la musica parte al primo clic / WASD o frecce per camminare / ogni tanto si esce in un cortile / SHIFT per correre / E salva il brano sull iPod / N e P cambiano brano / L apre la scaletta, in fondo alla camminata si scarica la m3u / M per il silenzio / F accende la torcia: la batteria si consuma e si ricarica da spenta, e al buio si vede qualcosa che con la luce non c'e' / tieni C per ascoltare la stanza</p>
   </div>
 </main>
 

@@ -12,6 +12,8 @@ import { createHud } from './hud.js';
 import { createStationAudio } from './audio.js';
 import { createPlaylist, toM3U, m3uFileName } from './playlist.js';
 import { createKeyState, keyName } from './keys.js';
+import { createTorch } from './torch.js';
+import { createListener } from './listen.js';
 import { loadCatalog, totalTracks } from '../catalog.js';
 
 const SAVED_KEY = 'fc-station-saved';
@@ -47,11 +49,19 @@ function writeSaved(ids) {
 const audio = createStationAudio();
 const viewer = createViewer(SPAWN);
 const input = createKeyState(KEYS);
+// La torcia e l'ascolto: due regole piccole, tenute fuori dalla scena e fuori
+// dal DOM. Qui si decide solo quando passano il turno.
+const torch = createTorch();
+const listener = createListener();
+const visited = new Set();
+let torchShown = '';
+let listenShown = false;
 let catalog = { site: '', releases: [] };
 let playlist = null;
 let scene = null;
 let started = false;
 let lastRoomLabel = null;
+let lastRoomId = null;
 let lastExitPrompt = '';
 let last = 0;
 let touchMove = null;
@@ -69,6 +79,7 @@ const hud = createHud({
     hud.toast('TOLTO DALLA SCALETTA');
   },
   onPrompt: () => useExit(),
+  onTorch: () => toggleTorch(),
 });
 
 function describe(error) {
@@ -233,9 +244,42 @@ function useExit() {
   return true;
 }
 
+// --------------------------------------------------------------- torcia
+function applyTorch(state, force = false) {
+  const shown = `${Math.round(state.level)}|${state.on ? 1 : 0}|${state.dead ? 1 : 0}`;
+  if (!force && shown === torchShown) return;
+  torchShown = shown;
+  hud.setTorch(state);
+}
+
+function toggleTorch() {
+  const wasOn = torch.isOn();
+  const on = torch.toggle();
+  if (!on && !wasOn) {
+    // Non e' un tasto che non risponde: e' la batteria che non c'e'.
+    audio.blip(300, 0.06);
+    hud.toast('TORCIA SCARICA / SI RICARICA DA SPENTA');
+  } else {
+    audio.blip(on ? 740 : 420, 0.05);
+    hud.toast(on ? 'TORCIA ACCESA' : 'TORCIA SPENTA');
+  }
+  applyTorch(torch.state(), true);
+  if (scene) scene.torch(torch.state());
+}
+
 function updateRoom() {
   const room = roomAt(viewer.x, viewer.z);
   const label = room ? room.label : '';
+  const id = room ? room.id : null;
+  if (id !== lastRoomId) {
+    // La stanza che si lascia resta un po' piu' scura: e' il segno che ci si e'
+    // gia' passati, e serve a non perdere il senso della direzione.
+    if (lastRoomId) {
+      visited.add(lastRoomId);
+      if (scene) scene.markVisited(lastRoomId);
+    }
+    lastRoomId = id;
+  }
   if (label === lastRoomLabel) return;
   const previous = lastRoomLabel;
   lastRoomLabel = label;
@@ -269,6 +313,30 @@ function frame(now) {
     look = { x: 0, y: 0 };
   }
   if (!hud.isOpen()) stepViewer(viewer, intent(), dt);
+
+  // La torcia si consuma camminando e si ricarica da spenta, piu' in fretta se
+  // si cammina: fermarsi ad aspettare non conviene mai. Col pannello aperto il
+  // tempo si ferma, altrimenti leggere la scaletta costerebbe mezza batteria.
+  if (!hud.isOpen()) {
+    const torchState = torch.update(dt, { moving: viewer.speed > 0.25 });
+    if (torchState.justDied) hud.toast('TORCIA SCARICA / SI RICARICA DA SPENTA');
+    applyTorch(torchState);
+    if (scene) scene.torch(torchState);
+  }
+
+  // Ascoltare: si tiene C, la musica scende, e ogni tanto si sente la stanza.
+  const holding = !hud.isOpen() && input.down('listen');
+  const listened = listener.update(dt, holding);
+  if (listened.ready) audio.event();
+  // Un cambio di stato, una chiamata: rifare la dissolvenza del volume sessanta
+  // volte al secondo la lascerebbe sempre a meta'.
+  if (listened.listening !== listenShown) {
+    listenShown = listened.listening;
+    hud.setListen(listenShown);
+    audio.setDuck(listened.duck);
+    audio.listen(listenShown);
+  }
+
   updateRoom();
   updatePrompt();
   // Se il disegno si rompe al primo frame non si resta davanti a un canvas nero:
@@ -299,6 +367,12 @@ window.addEventListener('keydown', (event) => {
   }
   if (KEYS.close.includes(key) && hud.isOpen()) {
     hud.close();
+    return;
+  }
+  if (KEYS.torch.includes(key)) {
+    event.preventDefault();
+    if (!started) startListening();
+    toggleTorch();
     return;
   }
   if (KEYS.save.includes(key)) {
@@ -471,6 +545,11 @@ async function boot() {
     showFallback(`Il negozio non si e costruito (${describe(error)}). Il catalogo resta leggibile qui sotto.`);
     return;
   }
+
+  // Le stanze gia' viste prima che la scena esistesse restano segnate.
+  visited.forEach((id) => scene.markVisited(id));
+  scene.torch(torch.state());
+  applyTorch(torch.state(), true);
 
   if (document.body) document.body.dataset.mode = 'station';
   requestAnimationFrame(frame);

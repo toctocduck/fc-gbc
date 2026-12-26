@@ -7,13 +7,14 @@
 // ambienti liminali che si aprono dietro, ognuno con il suo pavimento, il suo
 // soffitto, il suo colore e i suoi arredi. L'unica cosa che non appartiene a
 // nessuna stanza e' l'iPod: sta in mano, attaccato alla camera.
-import { RES, CELL, DOOR_WIDTH, GRID, WALL_H, FOG_DENSITY, COLORS, SHOP } from './config.js';
+import { RES, CELL, DOOR_WIDTH, GRID, WALL_H, FOG_DENSITY, COLORS, SHOP, TORCH } from './config.js';
 import {
   WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, SKIRTS, DOORS, DOOR_CHEEKS,
-  isOpenCell, roomAt, wallHeightAt,
+  isOpenCell, roomAt, roomRect, wallHeightAt, pointFree,
 } from './world.js';
 import { eyePosition } from './sim.js';
 import { createIpod } from './ipod.js';
+import { placePresence } from './presence.js';
 
 // three.js non si importa piu' come modulo nudo: lo passa main.js, che puo'
 // provare piu' di un CDN e dire all'utente quale dei due ha fallito. Cosi' un
@@ -1030,6 +1031,12 @@ export function createScene(canvas, options = {}) {
     light.position.set(item.x, item.y, item.z);
     light.userData.phase = index * 1.7;
     light.userData.base = item.intensity;
+    // La stanza di ogni lampada: quando un locale e' gia' stato attraversato le
+    // sue luci restano un filo piu' basse, cosi' il percorso davanti e' sempre
+    // la parte piu' leggibile della pianta.
+    const owner = roomAt(item.x, item.z);
+    light.userData.room = owner ? owner.id : '';
+    light.userData.dim = 1;
     scene.add(light);
 
     // Una lampada appesa: filo, paralume e bulbo. Il filo e' quello che fa
@@ -1068,6 +1075,56 @@ export function createScene(canvas, options = {}) {
   const ipod = createIpod(THREE, { document: globalThis.document });
   camera.add(ipod.group);
 
+  // ------------------------------------------------------------------ la torcia
+  // Un cono attaccato alla camera, non una lampada della stanza: accendendola si
+  // vede piu' avanti, non si accende il soffitto. E' spenta all'inizio, e la
+  // batteria la gestisce torch.js: qui arriva solo la luminosita' da mostrare.
+  const torchLight = new THREE.SpotLight(0xffe9c0, 0, TORCH.beam, TORCH.halfAngle, 0.55, 1.25);
+  torchLight.position.set(0.16, -0.1, 0);
+  const torchTarget = new THREE.Object3D();
+  torchTarget.position.set(0, -0.12, -1);
+  camera.add(torchTarget);
+  torchLight.target = torchTarget;
+  camera.add(torchLight);
+  let torchLevel = 1;   // 0..1, quanto e' accesa adesso
+
+  // ---------------------------------------------------------------- la sagoma
+  // Un pezzo di nero con il bordo morbido, grande quanto una persona, che sta
+  // nella stanza in cui si e' e si vede solo con la torcia spenta. Non insegue e
+  // non si avvicina: se la luce si accende, sparisce.
+  const figureTexture = makeTexture(48, 96, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#050409';
+    ctx.shadowColor = '#0b0812';
+    ctx.shadowBlur = 9;
+    // testa
+    ctx.beginPath();
+    ctx.arc(w / 2, h * 0.15, w * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    // busto
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, h * 0.22);
+    ctx.lineTo(w * 0.74, h * 0.42);
+    ctx.lineTo(w * 0.68, h * 0.68);
+    ctx.lineTo(w * 0.32, h * 0.68);
+    ctx.lineTo(w * 0.26, h * 0.42);
+    ctx.closePath();
+    ctx.fill();
+    // gambe
+    ctx.fillRect(w * 0.36, h * 0.66, w * 0.11, h * 0.32);
+    ctx.fillRect(w * 0.53, h * 0.66, w * 0.11, h * 0.32);
+  });
+  const figure = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.95, 1.9),
+    new THREE.MeshBasicMaterial({
+      map: figureTexture, transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    }),
+  );
+  figure.visible = false;
+  figure.renderOrder = 1;
+  scene.add(figure);
+  let figureAlpha = 0;
+
   // Polvere sospesa: nelle luci si vede, altrove no.
   const dustCount = 220;
   const dustGeometry = new THREE.BufferGeometry();
@@ -1087,6 +1144,20 @@ export function createScene(canvas, options = {}) {
   let elapsed = 0;
 
   return {
+    // La torcia: main.js dice se e' accesa e quanto, la scena accende il cono.
+    torch(state = {}) {
+      torchLevel = Math.max(0, Math.min(1, Number(state.brightness) || 0));
+      torchLight.intensity = TORCH.intensity * torchLevel;
+      torchLight.visible = torchLevel > 0.001;
+      return torchLevel;
+    },
+    // Le stanze gia' attraversate restano un po' piu' scure: il percorso davanti
+    // si vede meglio di quello che ci si e' lasciati dietro.
+    markVisited(id) {
+      lights.forEach((light) => {
+        if (light.userData.room === id) light.userData.dim = TORCH.dimVisited;
+      });
+    },
     render(viewer, dtMs = 16) {
       const dt = Math.min(dtMs, 90) / 1000;
       elapsed += dt;
@@ -1104,7 +1175,7 @@ export function createScene(canvas, options = {}) {
 
       lights.forEach((light) => {
         const flicker = 0.92 + 0.08 * Math.sin(elapsed * 2.1 + light.userData.phase) + 0.02 * Math.sin(elapsed * 13.3);
-        light.intensity = light.userData.base * flicker;
+        light.intensity = light.userData.base * flicker * (light.userData.dim || 1);
       });
 
       // Una insegna ogni tanto sfarfalla davvero, come un tubo vecchio.
@@ -1135,7 +1206,28 @@ export function createScene(canvas, options = {}) {
       // Senza soffitto non c'e' niente che rimandi la luce in basso: fuori
       // l'ambiente si alza, altrimenti il selciato resta nero.
       const outdoors = !!(here && here.outdoor);
-      ambient.intensity += ((outdoors ? 0.95 : 0.55) - ambient.intensity) * blend;
+      // Con la torcia spenta la stanza e' piu' scura, ma non nera: il posto
+      // resta attraversabile, solo meno leggibile.
+      const gloom = 0.78 + 0.22 * torchLevel;
+      ambient.intensity += ((outdoors ? 0.95 : 0.55) * gloom - ambient.intensity) * blend;
+
+      // La sagoma: sta davanti, nella stanza in cui si e', e si vede solo se la
+      // torcia non sta facendo luce. Compare e sparisce con una dissolvenza
+      // breve, cosi' non appare di colpo quando si spegne.
+      const spot = placePresence(viewer, here, here ? roomRect(here) : null, {
+        free: (x, z) => pointFree(x, z, 0.34),
+      });
+      const wantFigure = spot.visible && torchLevel < 0.12;
+      const wanted = wantFigure ? spot.alpha : 0;
+      const speed = wanted > figureAlpha ? 2.4 : 6;
+      figureAlpha += (wanted - figureAlpha) * Math.min(1, dt * speed);
+      figure.visible = figureAlpha > 0.02;
+      if (figure.visible) {
+        figure.position.set(spot.x, 0.95, spot.z);
+        // sempre di faccia a chi guarda: non e' un oggetto, e' una presenza
+        figure.rotation.y = Math.atan2(eye.x - spot.x, eye.z - spot.z);
+        figure.material.opacity = figureAlpha;
+      }
 
       ipod.tick(elapsed, (viewer.speed || 0) > 0.45);
 
@@ -1152,6 +1244,8 @@ export function createScene(canvas, options = {}) {
     saved(value) {
       ipod.setSaved(value);
     },
+    // Per il banco di prova: se la sagoma sta venendo su o se ne sta andando.
+    presence: () => ({ visible: figure.visible, alpha: figureAlpha }),
     // Per il banco di prova: la nebbia del momento. Un test puo' cosi' vedere
     // che entrando in un cortile la nebbia si e' davvero aperta.
     fog: () => ({ density: scene.fog.density, color: scene.fog.color.getHexString() }),
@@ -1181,6 +1275,8 @@ export function createScene(canvas, options = {}) {
       ceilings,
       stars: starCount,
       ipod: true,
+      torch: true,
+      presence: true,
       lights: lights.length,
     }),
   };
