@@ -20,6 +20,11 @@ import { createIpod } from './ipod.js';
 import { createFlashlight } from './flashlight.js';
 import { placePresence } from './presence.js';
 import { makePropBuilder } from './decor.js';
+import { paintNeon } from './neon.js';
+
+// Il disegno del neon vive in neon.js, senza three: qui si riesporta perche' il
+// resto della scena e gli arredi lo usano da sempre da questo modulo.
+export { paintNeon };
 
 // three.js non si importa piu' come modulo nudo: lo passa main.js, che puo'
 // provare piu' di un CDN e dire all'utente quale dei due ha fallito. Cosi' un
@@ -286,32 +291,6 @@ export function streetTexture() {
 }
 
 // Insegna al neon: testo con alone, sfondo trasparente, mescolato in addizione.
-// Il disegno sta in `paintNeon` perche' le targhe delle porte lo rifanno al
-// volo: la stessa insegna dice EXIT? da lontano e NO EXIT da vicino, e per
-// cambiare parere deve poter ridisegnare la propria texture.
-export function paintNeon(ctx, w, h, text, color = COLORS.neon) {
-  ctx.clearRect(0, 0, w, h);
-  let size = 34;
-  ctx.font = `bold ${size}px monospace`;
-  while (ctx.measureText(String(text)).width > w - 24 && size > 12) {
-    size -= 2;
-    ctx.font = `bold ${size}px monospace`;
-  }
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = hex(color);
-  ctx.shadowBlur = 12;
-  ctx.fillStyle = hex(color);
-  ctx.fillText(String(text), w / 2, h / 2);
-  ctx.shadowBlur = 22;
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.fillText(String(text), w / 2, h / 2);
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = hex(color);
-  ctx.fillRect(6, h / 2 - 1, 6, 2);
-  ctx.fillRect(w - 12, h / 2 - 1, 6, 2);
-}
-
 export function neonTexture(text, color = COLORS.neon) {
   return makeTexture(256, 64, (ctx, w, h) => paintNeon(ctx, w, h, text, color));
 }
@@ -1436,27 +1415,55 @@ export function createScene(canvas, options = {}) {
   const exitSigns = signMeshes.filter((mesh) => mesh.userData && mesh.userData.plate);
   const plateNear = 7;
   const plateState = new Map();
-  function paintSign(mesh, text) {
+  // Un numero stabile per porta: da li' viene il ritmo dello sfarfallio, cosi'
+  // due targhe vicine non battono insieme e non serve nessun numero a caso.
+  const plateSeed = (id) => {
+    let hash = 0;
+    for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) % 997;
+    return hash;
+  };
+
+  // La targa che mente non tiene le sue lettere: ogni tanto una cade nel buio
+  // per un decimo di secondo, sempre in un punto diverso. Quella che dice la
+  // verita' resta accesa e ferma. Lo sfarfallio e' nel disegno della texture,
+  // non nell'opacita' del cartello: si vede che manca la lettera, non che la
+  // lampada si e' abbassata.
+  function plateFault(exit, text, time) {
+    if (!text || text === 'EXIT') return -1;
+    const seed = plateSeed(exit.id);
+    const period = 2.4 + (seed % 7) * 0.23;
+    const phase = (seed % 13) * 0.17;
+    const spot = (((time + phase) % period) + period) % period / period;
+    if (spot > 0.05) return -1;
+    const cycle = Math.floor((time + phase) / period);
+    return (cycle * 5 + seed) % text.length;
+  }
+
+  function paintSign(mesh, text, fault = -1) {
     const material = mesh.material;
     const texture = material && material.map;
     const canvas = texture && texture.image;
     if (!canvas || !canvas.getContext) return false;
     const ctx = canvas.getContext('2d');
     if (!ctx) return false;
-    paintNeon(ctx, canvas.width || 256, canvas.height || 64, text, 0x53e8ff);
+    paintNeon(ctx, canvas.width || 256, canvas.height || 64, text, 0x53e8ff, fault);
     texture.needsUpdate = true;
     return true;
   }
-  function updatePlates(eye) {
+  function updatePlates(eye, time = 0) {
     exitSigns.forEach((mesh) => {
       const id = mesh.userData.exit;
       const exit = EXITS.find((item) => item.id === id);
       if (!exit) return;
       const near = Math.hypot(exit.x - eye.x, exit.z - eye.z) < plateNear;
       const text = near ? exit.plate.near : exit.plate.far;
-      if (plateState.get(id) === text) return;
-      plateState.set(id, text);
-      paintSign(mesh, text);
+      // A distanza le targhe non sfarfallano: non e' un dettaglio da vedere da
+      // quindici metri, e ogni ridisegno e' una texture da rifare.
+      const fault = near ? plateFault(exit, text, time) : -1;
+      const previous = plateState.get(id);
+      if (previous && previous.text === text && previous.fault === fault) return;
+      plateState.set(id, { text, fault });
+      paintSign(mesh, text, fault);
     });
   }
 
@@ -1508,7 +1515,7 @@ export function createScene(canvas, options = {}) {
       beachSky.position.set(eye.x, 0, eye.z);
 
       // Le targhe delle porte: EXIT? da lontano, NO EXIT da vicino, tranne una.
-      if (level === 'station') updatePlates(eye);
+      if (level === 'station') updatePlates(eye, elapsed);
 
       // Le diciotto lampade accese seguono chi cammina: si ricalcola l'elenco
       // solo quando ci si e' spostati di quattro metri, non a ogni fotogramma.
@@ -1688,7 +1695,10 @@ export function createScene(canvas, options = {}) {
       plates: {
         exits: exitSigns.length,
         redrawn: Array.from(plateState.keys()).length,
-        text: Array.from(plateState.values()),
+        text: Array.from(plateState.values()).map((plate) => plate.text),
+        faults: Array.from(plateState.entries())
+          .filter(([, plate]) => plate.fault >= 0)
+          .map(([id, plate]) => `${id}:${plate.fault}`),
       },
     }),
   };

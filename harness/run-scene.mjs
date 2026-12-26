@@ -162,6 +162,40 @@ world.EXITS.forEach((exit) => {
 });
 if (honest !== 1) problems.push(`${honest} porte dicono EXIT invece di una`);
 
+// Lo sfarfallio della lettera. La targa che mente non tiene le sue lettere:
+// avvicinandosi, in dieci secondi almeno una lettera deve cadere, piu' di una
+// volta e in punti diversi, ma non deve mancare quasi mai (altrimenti e' un
+// cartello rotto, non un tic). La
+// targa che dice la verita' non sfarfalla mai.
+{
+  const liar = world.EXITS.find((exit) => exit.plate.near !== 'EXIT');
+  const truths = world.EXITS.filter((exit) => exit.plate.near === 'EXIT');
+  const watch = (exit, frames) => {
+    const at = {
+      x: exit.standX, z: exit.standZ, yaw: Math.atan2(exit.n.x, exit.n.z), pitch: 0, speed: 0, bob: 0, eyeY: 1.62,
+    };
+    let faulty = 0;
+    const seen = new Set();
+    for (let frame = 0; frame < frames; frame += 1) {
+      scene.render(at, 33);
+      const faults = (scene.info().plates || {}).faults || [];
+      if (faults.length) faulty += 1;
+      faults.forEach((entry) => seen.add(entry));
+    }
+    return { faulty, seen: seen.size, frames };
+  };
+  if (liar) {
+    const lying = watch(liar, 300);
+    if (lying.faulty === 0) problems.push(`${liar.id}: la targa che mente non perde mai una lettera`);
+    if (lying.faulty > lying.frames * 0.3) problems.push(`${liar.id}: la targa sfarfalla troppo (${lying.faulty}/${lying.frames})`);
+    if (lying.seen < 2) problems.push(`${liar.id}: la lettera che cade e sempre la stessa`);
+  }
+  truths.forEach((exit) => {
+    const steady = watch(exit, 300);
+    if (steady.faulty > 0) problems.push(`${exit.id}: la targa che dice la verita sfarfalla`);
+  });
+}
+
 // Il passaggio di livello: sulla sabbia la nebbia si apre e la luce sale.
 scene.setLevel('beach');
 const onBeach = { x: beachModule.beachSpawn.x, z: beachModule.beachSpawn.z, yaw: beachModule.beachSpawn.yaw, pitch: 0, speed: 0, bob: 0, eyeY: 1.62 };

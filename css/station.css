@@ -326,12 +326,28 @@ body[data-started="1"] .keys { display: flex; }
   text-align: left;
 }
 
+/* La riga sopra il titolo si accende come un tubo vecchio: due mancate accensioni
+   e poi resta su. Il ritmo e' irregolare apposta, un lampeggio regolare sembra
+   un'insegna, non un neon che deve scaldarsi. I tempi sono miei: qui l'idea e'
+   solo che la prima cosa che si legge sfarfalli una volta. */
 .start-kicker {
   margin: 0;
   font-size: 0.62rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--dim);
+  animation: kicker-warm 4.6s steps(1, end) infinite;
+}
+
+@keyframes kicker-warm {
+  0%, 2.5% { opacity: 0.28; }
+  3%, 6% { opacity: 1; }
+  7%, 9% { opacity: 0.42; }
+  10%, 11.5% { opacity: 1; }
+  12%, 13% { opacity: 0.55; }
+  14% { opacity: 1; }
+  67%, 68% { opacity: 0.7; }
+  69%, 100% { opacity: 1; }
 }
 
 .start-title {
@@ -366,10 +382,18 @@ body[data-started="1"] .keys { display: flex; }
   border: 0;
   border-radius: 0;
   cursor: pointer;
+  /* Il bottone non galleggia: ha un'ombra sotto, come una targhetta appoggiata
+     al muro, e quando lo si punta la luce si allarga invece di cambiare colore
+     di scatto. L'alone e' fatto con l'ombra, non con un elemento in piu'. */
+  box-shadow: 0 0.45rem 1.2rem rgba(0, 0, 0, 0.55);
+  transition: box-shadow 140ms linear, background-color 140ms linear;
 }
 
 .start-go:hover,
-.start-go:focus-visible { background: var(--ink); }
+.start-go:focus-visible {
+  background: var(--ink);
+  box-shadow: 0 0 1.4rem rgba(83, 232, 255, 0.32), 0 0.45rem 1.2rem rgba(0, 0, 0, 0.5);
+}
 
 .start-note {
   margin: 0.8rem 0 0;
