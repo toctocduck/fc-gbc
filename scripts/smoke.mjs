@@ -24,7 +24,8 @@ import {
   CANALS as STATION_CANALS, CANAL_CELLS as STATION_CANAL_CELLS, ZONES as STATION_ZONES,
   zoneAt as stationZoneAt, PROP_SIZES as STATION_SIZES,
   ABSURD_PROPS as STATION_ABSURD, STATUE_PROPS as STATION_STATUE, STATUE_SCALE,
-  BEACH_EXIT_ID,
+  BEACH_EXIT_ID, fogDensityFor, fogAt, FOG_SIGHT, FOG_MIN_INDOOR,
+  skylineBlocks, stationBounds, SKYLINE_COUNT, SKYLINE_MARGIN,
 } from '../js/station/world.js';
 import {
   OFFSET as BEACH_OFFSET, STAGE as BEACH_STAGE, PROPS as BEACH_PROPS, GULLS as BEACH_GULLS,
@@ -33,7 +34,7 @@ import {
   STATS as BEACH_STATS,
 } from '../js/station/beach.js';
 import { jonswap, peakFrequency, peakAlpha, seaWaves, seaHeight, seaSlope, foamAt } from '../js/station/sea.js';
-import { OUTDOOR_THEMES } from '../js/station/themes.js';
+import { OUTDOOR_THEMES, LIMINAL_THEMES } from '../js/station/themes.js';
 import { generateStation } from '../js/station/layout.js';
 import { ROUTE, roomsNeeded, gridWidth, stationRooms } from '../js/station/plan.js';
 import {
@@ -1398,6 +1399,149 @@ await testAsync('the start screen warms up, and goes still when asked', async ()
   const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
   assert(reduced.includes('animation: none !important'), 'il riscaldamento sopravvive a prefers-reduced-motion');
   assert(reduced.includes('transition: none !important'), 'l alone sopravvive a prefers-reduced-motion');
+});
+
+
+// --------------------------------------------------------------------- nebbia
+// La nebbia si misura sulla stanza. Con la densita' dei locali piccoli un
+// corridoio da cinquanta metri perde il muro di fondo nel fumo, e quel muro
+// sembra comparire dal nulla quando ci si arriva a venti metri: era il difetto
+// dei muri "evanescenti". Qui si controlla la proprieta' che conta davvero,
+// cioe' che alla diagonale della stanza il muro di fondo si veda ancora.
+test('the fog is measured on the room, so the far wall never disappears', () => {
+  const diagonalOf = (room) => Math.hypot(room.rect.x1 - room.rect.x0, room.rect.z1 - room.rect.z0);
+  const indoors = STATION_ROOMS.filter((room) => !room.outdoor);
+  assert(indoors.length > 100, `poche stanze chiuse da controllare: ${indoors.length}`);
+  indoors.forEach((room) => {
+    const density = fogDensityFor(room);
+    assert(density > 0 && density <= FOG_DENSITY + 1e-9, `${room.id}: densita' ${density} fuori scala`);
+    assert(density >= FOG_MIN_INDOOR - 1e-9, `${room.id}: nebbia sotto il minimo`);
+    const far = fogAt(density, diagonalOf(room));
+    assert(far <= 0.46, `${room.id}: il muro di fondo e al ${(far * 100).toFixed(0)}% di nebbia`);
+  });
+  // I locali corti tengono la nebbia di sempre: la misura non deve svuotare le
+  // stanze piccole, che sono la maggior parte.
+  const short = indoors.filter((room) => diagonalOf(room) <= 20);
+  assert(short.length > 20, `nessun locale corto: ${short.length}`);
+  short.forEach((room) => assertEqual(fogDensityFor(room), FOG_DENSITY, `${room.id}: un locale corto ha perso la nebbia di prima`));
+  // I lunghi la allargano, e sono quelli dove il muro spariva.
+  const long = indoors.filter((room) => diagonalOf(room) > 40);
+  assert(long.length >= 3, `nessun locale lungo: la prova non direbbe niente`);
+  long.forEach((room) => assert(fogDensityFor(room) < 0.012, `${room.id}: ${diagonalOf(room).toFixed(0)} m di stanza con la nebbia dei locali piccoli`));
+  // Fuori resta la nebbia del tema: il cortile deve sparire nella foschia.
+  STATION_ROOMS.filter((room) => room.outdoor).forEach((room) => {
+    const wanted = room.theme.fog ? room.theme.fog.density : FOG_DENSITY;
+    assertEqual(fogDensityFor(room), wanted, `${room.id}: la nebbia all aperto non e piu quella del tema`);
+  });
+  // La curva e' quella di FogExp2, non una retta: a meta' diagonale il muro e'
+  // appena velato, di colpo non si passa dal limpido al muro.
+  const sample = fogDensityFor(indoors.find((room) => diagonalOf(room) > 40));
+  assert(fogAt(sample, 10) < 0.05, 'a dieci metri la nebbia si vede gia troppo');
+  assert(fogAt(sample, 10) < fogAt(sample, 30), 'la nebbia non cresce con la distanza');
+  assertEqual(FOG_SIGHT, 0.75, 'la densita per diagonale e cambiata: aggiorna la prova');
+});
+
+// --------------------------------------------------------- i casamenti fuori
+// La citta' oltre il muro e' un fondale: non ha collisione, quindi se un
+// casamento cade dentro la pianta diventa un muro nero che si attraversa.
+// Prima erano su un anello di raggio 80-132 metri intorno al centro della
+// griglia, e la griglia e' 329 x 186: ventinove su quarantaquattro cadevano
+// dentro le stanze.
+test('the city beyond the wall stands outside the plan, and always in the same place', () => {
+  const blocks = skylineBlocks();
+  assertEqual(blocks.length, SKYLINE_COUNT, 'casamenti');
+  const bounds = stationBounds();
+  blocks.forEach((block, index) => {
+    const hx = Math.abs(Math.cos(block.yaw)) * block.width / 2 + Math.abs(Math.sin(block.yaw)) * block.depth / 2;
+    const hz = Math.abs(Math.sin(block.yaw)) * block.width / 2 + Math.abs(Math.cos(block.yaw)) * block.depth / 2;
+    const gapX = Math.max(bounds.x0 - (block.x + hx), (block.x - hx) - bounds.x1, 0);
+    const gapZ = Math.max(bounds.z0 - (block.z + hz), (block.z - hz) - bounds.z1, 0);
+    assert(Math.max(gapX, gapZ) > 0, `casamento ${index} dentro la pianta`);
+    STATION_ROOMS.forEach((room) => {
+      const hits = block.x - hx < room.rect.x1 && block.x + hx > room.rect.x0
+        && block.z - hz < room.rect.z1 && block.z + hz > room.rect.z0;
+      assert(!hits, `casamento ${index} dentro la stanza ${room.id}`);
+    });
+    assert(block.height > 0 && block.width > 0 && block.depth > 0, `casamento ${index} senza volume`);
+    assert(SKYLINE_MARGIN > 10, 'il margine dei casamenti e troppo stretto per una nebbia rada');
+  });
+  // Il sorteggio e' seminato: prima era Math.random, e la citta' cambiava posto
+  // a ogni ricarica della pagina.
+  assert(JSON.stringify(skylineBlocks()) === JSON.stringify(blocks), 'i casamenti cambiano posto a ogni avvio');
+});
+
+// ------------------------------------------------------- nessuna scala a vuoto
+// La scala mobile del centro commerciale era una rampa di nove metri in mezzo
+// alla galleria che non saliva a nessun piano: da lontano un muro di traverso,
+// da vicino una scala che porta al nulla. Non c'e' piu'.
+test('no prop is a staircase that leads nowhere', () => {
+  assert(!Object.prototype.hasOwnProperty.call(STATION_SIZES, 'escalator'), 'la scala mobile e ancora nel kit');
+  LIMINAL_THEMES.forEach((theme) => {
+    assert(!(theme.props || []).includes('escalator'), `tema ${theme.id}: c e ancora una scala mobile`);
+    (theme.props || []).forEach((kind) => {
+      assert(STATION_SIZES[kind], `tema ${theme.id}: ${kind} non ha ingombro dichiarato`);
+    });
+  });
+  // Il centro commerciale resta un centro commerciale anche senza la scala.
+  const mall = LIMINAL_THEMES.find((theme) => theme.id === 'mall');
+  assert(mall && mall.props.length >= 4, 'il centro commerciale e rimasto senza arredi');
+});
+
+// --------------------------------------------- pannelli girati verso la stanza
+// Un pannello appeso a un muro ha una direzione obbligata: la faccia verso la
+// stanza, il dorso verso il muro. Con il verso sbagliato si legge la lastra da
+// dietro, cioe' non si legge niente, e attraversando la stanza l'insegna
+// sparisce. Il verso si controlla sulla pianta, non a occhio.
+test('every wall panel faces the room it is hung in', () => {
+  const panels = STATION_PROPS.filter((prop) => STATION_SIZES[prop.kind] && STATION_SIZES[prop.kind].place === 'wall');
+  assert(panels.length > 300, `pannelli e arredi a muro: ${panels.length}`);
+  panels.forEach((prop) => {
+    // La lastra guarda lungo il suo asse +Z: nella pianta e' (sin yaw, cos yaw).
+    const fx = Math.sin(prop.yaw);
+    const fz = Math.cos(prop.yaw);
+    const front = stationOpenCell(Math.floor((prop.x + fx * 0.6) / STATION_CELL), Math.floor((prop.z + fz * 0.6) / STATION_CELL));
+    const back = stationOpenCell(Math.floor((prop.x - fx * 0.6) / STATION_CELL), Math.floor((prop.z - fz * 0.6) / STATION_CELL));
+    assert(front && !back, `${prop.kind} in ${prop.room}: girato verso il muro (davanti ${front ? 'aperto' : 'muro'}, dietro ${back ? 'aperto' : 'muro'})`);
+  });
+  // E una lastra sottile sta appesa al muro, non a mezz'aria davanti a lui.
+  const thin = panels.filter((prop) => STATION_SIZES[prop.kind].depth <= 0.2);
+  assert(thin.length > 150, `lastre sottili: ${thin.length}`);
+  thin.forEach((prop) => {
+    const cx = Math.floor(prop.x / STATION_CELL);
+    const cy = Math.floor(prop.z / STATION_CELL);
+    let near = Infinity;
+    for (let dy = -2; dy <= 2; dy += 1) {
+      for (let dx = -2; dx <= 2; dx += 1) {
+        if (stationOpenCell(cx + dx, cy + dy)) continue;
+        const nx = Math.min(Math.max(prop.x, (cx + dx) * STATION_CELL), (cx + dx + 1) * STATION_CELL);
+        const nz = Math.min(Math.max(prop.z, (cy + dy) * STATION_CELL), (cy + dy + 1) * STATION_CELL);
+        near = Math.min(near, Math.hypot(prop.x - nx, prop.z - nz));
+      }
+    }
+    assert(near <= 0.3, `${prop.kind} in ${prop.room}: staccata di ${near.toFixed(2)} m dal muro`);
+  });
+});
+
+// ----------------------------------------------------- il canale e' continuo
+// L'acqua passa sotto i muri: la cella di muro che il canale attraversa e'
+// tagliata a 2,6 m, altrimenti l'acqua si ferma a meta' e sembra divisa da una
+// barriera. Le uniche celle chiuse ammesse sulla riga del canale sono la testa e
+// la coda, cioe' i due muri veri in cui l'acqua entra ed esce.
+test('the canal runs under the walls instead of stopping at them', () => {
+  assertEqual(STATION_CANALS.length, STATION_ARMS, 'un canale per braccio');
+  STATION_CANALS.forEach((canal) => {
+    const row = Math.floor(canal.z0 / STATION_CELL);
+    const first = Math.floor(canal.x0 / STATION_CELL);
+    const last = Math.floor(canal.x1 / STATION_CELL);
+    const declared = new Set(canal.cells.map((cell) => cell.x));
+    for (let cx = first; cx <= last; cx += 1) {
+      if (stationOpenCell(cx, row)) continue;
+      if (cx === first || cx === last) continue;
+      assert(declared.has(cx), `canale ${canal.id}: muro alla cella ${cx}, l'acqua si interrompe`);
+      assert(STATION_CANAL_CELLS.has(`${cx},${row}`), `canale ${canal.id}: la cella ${cx} non e segnata come attraversata`);
+    }
+    assert(canal.rooms.length >= 2, `canale ${canal.id}: una stanza sola`);
+  });
 });
 
 // --------------------------------------------------------------------- fine

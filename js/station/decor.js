@@ -14,6 +14,37 @@ export function makePropBuilder(ctx) {
 
   const M = (color) => new THREE.MeshLambertMaterial({ color });
 
+  // Un pannello si guarda da due lati. Prima erano lastre a una faccia sola, e
+  // succedevano due cose nello stesso pezzo di geometria: superata di fianco la
+  // lastra spariva, e messa una faccia anche di dietro il testo si sarebbe letto
+  // allo specchio. Qui davanti c'e' la figura illuminata, dietro il fondo scuro
+  // del pannello: nessuna faccia invisibile, nessun testo rovesciato.
+  const panelPair = (width, height, map, options = {}) => {
+    const group = new THREE.Group();
+    const front = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, height),
+      new THREE.MeshBasicMaterial({
+        map,
+        transparent: options.transparent !== false,
+        blending: options.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+        depthWrite: !options.additive,
+      }),
+    );
+    front.position.z = 0.022;
+    if (options.userData) Object.assign(front.userData, options.userData);
+    group.add(front);
+    const back = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, height),
+      new THREE.MeshBasicMaterial({ color: options.back === undefined ? 0x120e18 : options.back }),
+    );
+    back.rotation.y = Math.PI;
+    back.position.z = -0.022;
+    back.userData.panelBack = true;
+    group.add(back);
+    group.userData.panel = { front, back };
+    return group;
+  };
+
   // Ogni oggetto assurdo porta la sua targa su una stecca: la stecca la tiene
   // attaccata a terra, la targa dice perche' e' li'. Senza la stecca la lastra
   // resterebbe appesa per aria, e il banco di prova ha ragione a lamentarsene.
@@ -77,23 +108,23 @@ function buildProp(prop) {
       group.add(leg);
     });
   } else if (prop.kind === 'sign') {
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, h),
-      new THREE.MeshBasicMaterial({
-        map: neonTexture(prop.text || SHOP.name, accent),
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    mesh.position.z = 0.02;
-    mesh.userData.phase = signMeshes.length * 2.1;
-    // Le targhe delle porte sanno smentirsi: `plate` porta il testo da lontano e
-    // quello da vicino, e la scena ridisegna la texture quando ci si avvicina.
-    mesh.userData.plate = prop.plate || null;
-    mesh.userData.exit = prop.exit || null;
-    signMeshes.push(mesh);
-    group.add(mesh);
+    // La targa delle porte e le insegne: due facce, e la faccia di dietro e' il
+    // fondo del pannello. Il testo si ridisegna sulla faccia davanti (vedi
+    // `paintSign` in scene.js).
+    const sign = panelPair(w, h, neonTexture(prop.text || SHOP.name, accent), {
+      transparent: true,
+      additive: true,
+      userData: {
+        phase: signMeshes.length * 2.1,
+        // Le targhe delle porte sanno smentirsi: `plate` porta il testo da
+        // lontano e quello da vicino, e la scena ridisegna la texture quando ci
+        // si avvicina.
+        plate: prop.plate || null,
+        exit: prop.exit || null,
+      },
+    });
+    signMeshes.push(sign.userData.panel.front);
+    group.add(sign);
   } else if (prop.kind === 'window') {
     const map = streetTexture();
     map.wrapS = THREE.RepeatWrapping;
@@ -102,13 +133,25 @@ function buildProp(prop) {
     rainMaps.push(map);
     const glass = new THREE.Mesh(
       new THREE.PlaneGeometry(w, h),
-      new THREE.MeshBasicMaterial({ map }),
+      new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }),
     );
-    glass.position.z = 0.03;
+    glass.position.z = 0.028;
     group.add(glass);
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, h + 0.16, 0.06), materials.dark);
-    rim.position.z = 0.01;
-    group.add(rim);
+    // La cornice e' quattro barre intorno al vetro, non una lastra piena piu'
+    // grande di lui: la lastra stava davanti al vetro e lo copriva, quindi la
+    // finestra era un rettangolo nero con un bordo, e la strada che ci sta
+    // dietro non si e' mai vista in nessuna partita.
+    const bar = 0.08;
+    [
+      [w + 0.16, bar, 0, h / 2 + bar / 2],
+      [w + 0.16, bar, 0, -h / 2 - bar / 2],
+      [bar, h + 0.16, -w / 2 - bar / 2, 0],
+      [bar, h + 0.16, w / 2 + bar / 2, 0],
+    ].forEach(([bw, bh, bx, by]) => {
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.06), materials.dark);
+      rim.position.set(bx, by, 0);
+      group.add(rim);
+    });
   } else if (prop.kind === 'pillar') {
     const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: prop.color }));
     box.position.y = h / 2;
@@ -349,7 +392,10 @@ function buildProp(prop) {
         const lit = row === 0 && col === 0;
         const line = new THREE.Mesh(
           new THREE.PlaneGeometry(w * 0.24, 0.09),
-          new THREE.MeshBasicMaterial({ color: lit ? 0xffd166 : 0x2f6f5f, transparent: true, opacity: lit ? 1 : 0.8 }),
+          new THREE.MeshBasicMaterial({
+            color: lit ? 0xffd166 : 0x2f6f5f, transparent: true, opacity: lit ? 1 : 0.8,
+            side: THREE.DoubleSide,
+          }),
         );
         line.position.set(-w * 0.3 + col * w * 0.3, 0.34 - row * 0.42, 0.04);
         group.add(line);
@@ -369,7 +415,9 @@ function buildProp(prop) {
     group.add(head);
     const glassPanel = new THREE.Mesh(
       new THREE.PlaneGeometry(w - 0.34, h - 0.3),
-      new THREE.MeshLambertMaterial({ color: 0xcfe6ea, transparent: true, opacity: 0.4 }),
+      new THREE.MeshLambertMaterial({
+        color: 0xcfe6ea, transparent: true, opacity: 0.4, side: THREE.DoubleSide,
+      }),
     );
     glassPanel.position.z = 0.02;
     group.add(glassPanel);
@@ -418,7 +466,10 @@ function buildProp(prop) {
         const ph = (h - 0.3) / 6;
         const pane = new THREE.Mesh(
           new THREE.PlaneGeometry(pw - 0.04, ph - 0.04),
-          new THREE.MeshBasicMaterial({ color: panes[(row * 4 + col) % panes.length] }),
+          new THREE.MeshBasicMaterial({
+            color: panes[(row * 4 + col) % panes.length],
+            side: THREE.DoubleSide,
+          }),
         );
         pane.position.set(-w / 2 + 0.15 + pw / 2 + col * pw, h / 2 - 0.15 - ph / 2 - row * ph, 0.04);
         group.add(pane);
@@ -509,32 +560,6 @@ function buildProp(prop) {
     const small = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, h * 0.28, d * 0.7), new THREE.MeshLambertMaterial({ color: 0xf0c85a }));
     small.position.y = h * 0.86;
     group.add(small);
-  } else if (prop.kind === 'escalator') {
-    // La scala mobile ferma: gradini, fiancate e corrimano. E' lunga quanto la
-    // galleria, e da sola dice "centro commerciale chiuso" meglio di dieci
-    // negozi con la saracinesca abbassata.
-    const metal = new THREE.MeshLambertMaterial({ color: 0x7d848a });
-    const treads = 16;
-    for (let i = 0; i < treads; i += 1) {
-      const t = i / (treads - 1);
-      const step = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.16, d / treads + 0.06), metal);
-      step.position.set(0, 0.1 + t * (h * 0.66), -d / 2 + (i + 0.5) * (d / treads));
-      group.add(step);
-    }
-    [-1, 1].forEach((side) => {
-      const flank = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, h * 0.5, d),
-        new THREE.MeshLambertMaterial({ color: 0x5b6167 }),
-      );
-      flank.position.set(side * (w / 2 - 0.11), h * 0.25, 0);
-      group.add(flank);
-      const rail = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, 0.1, d * 0.94),
-        new THREE.MeshLambertMaterial({ color: 0x1d2124 }),
-      );
-      rail.position.set(side * (w / 2 - 0.11), h * 0.52, 0);
-      group.add(rail);
-    });
   } else if (prop.kind === 'kiosk') {
     // Il chiosco in mezzo alla galleria: bancone, quattro montanti, tetto.
     const counter = new THREE.Mesh(new THREE.BoxGeometry(w, 1.0, d * 0.34), new THREE.MeshLambertMaterial({ color: 0x8d7f6a }));

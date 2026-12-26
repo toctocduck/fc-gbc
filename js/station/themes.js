@@ -98,7 +98,10 @@ export const THEMES = [
     intensity: 24,
     distance: 26,
     height: 5.6,
-    props: ['shutter', 'plant', 'bench', 'skylight', 'escalator', 'kiosk'],
+    // La scala mobile non c'e' piu': era una rampa di nove metri in mezzo alla
+    // galleria che non portava a nessun piano, e letta di fianco era un muro
+    // messo di traverso. Al suo posto una pozzanghera sotto il lucernario rotto.
+    props: ['shutter', 'plant', 'bench', 'skylight', 'kiosk', 'puddle'],
   },
   {
     id: 'office',

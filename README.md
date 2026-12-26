@@ -135,10 +135,15 @@ takes four times as long to cross as it looks. The slide, the climbing frame and
 huge, and they are solid: you go round them, in the balls, because there is no other way through the room.
 
 The fog is not a fixed filter: it belongs to the room you are in and changes as you cross a threshold, in a second
-and a half. Inside it is thick (density 0.032) and violet: at twenty metres you still see, at fifty there is
-nothing left, and the next room arrives a piece at a time. Outside it is thin (0.012-0.016) and blue, and then the
-facade at the far end of the courtyard is visible, but barely. That is why every environment appears gradually
-instead of showing up all at once when a door opens.
+and a half. Outside it is thin (0.012-0.016) and blue, and then the facade at the far end of the courtyard is
+visible, but barely. Inside it is violet, and it is measured on the room rather than fixed: `fogDensityFor` in
+`world.js` takes `FOG_SIGHT / diagonal`, with `FOG_SIGHT` 0.75, so the wall at the far end of your own room is
+always 43% veiled, never more than the old 0.032 and never less than 0.0065. A room shorter than twenty-three metres
+keeps 0.032 exactly as before; a fifty-metre corridor opens to 0.015, and its far wall goes from 92% lost to 43%
+veiled. That is the bug this formula closes: the fog used to be one number for every indoor room, so the end of a
+long corridor was not a wall in the smoke but no wall at all, and it arrived out of nothing twenty metres ahead of
+you. Crossing a door cell, which belongs to no room, no longer re-reads the density either: the fog keeps what it
+had and only the next room changes it.
 
 ## The things that are there for no reason
 
@@ -308,8 +313,8 @@ them, leave the start screen where it is.
 
 The furniture is solid: one function, `pointFree` in `world.js`, decides whether a point can be walked on, and
 movement, validation and the simulated run all use it. Only low things are crossed by choice: puddles, hanging signs,
-shop windows. The pool is cut into the stone, 1.65 m deep, with the water at -0.32, tiled sides, a rim, lanes and a
-ladder, and you do not walk in it. Doors have jambs and a lintel: the passage is 1.7 m wide, not 3.2.
+shop windows. The pool is cut into the stone, 1.65 m deep, with the water at -0.32, tiled sides and a rim of stone
+7 cm high, and you do not walk in it. Doors have jambs and a lintel: the passage is 1.7 m wide, not 3.2.
 
 Known limits: fog closes the horizon a few metres away inside and about thirty outside, and distant rooms are not
 visible: this is intended, but it means the plan is discovered by walking, not by looking. Shadows are fake (no
@@ -356,7 +361,7 @@ stays quiet for the rest of the walk.
 
 | command | what it does |
 | --- | --- |
-| `npm test` | 47 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, three independent wings, each lasting at least ten minutes, the six requested places present in every wing, a canal per wing spanning at least two rooms, a ball pit per wing that slows the step and lowers the head, one absurd object per environment with its plaque, a golden statue of Grisbino at twice the size of the cat, the three plates that say `EXIT?` from afar and lie when you get close except one, the beach as a world of its own with solid water and a door that brings you back, the JONSWAP spectrum behind its five waves, and every exit taking you back to the shop instead of ending the game, a plate that loses one letter when it lies and a start screen that warms up without ignoring a request for less motion |
+| `npm test` | 52 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, three independent wings, each lasting at least ten minutes, the six requested places present in every wing, a canal per wing spanning at least two rooms, a ball pit per wing that slows the step and lowers the head, one absurd object per environment with its plaque, a golden statue of Grisbino at twice the size of the cat, the three plates that say `EXIT?` from afar and lie when you get close except one, the beach as a world of its own with solid water and a door that brings you back, the JONSWAP spectrum behind its five waves, and every exit taking you back to the shop instead of ending the game, a plate that loses one letter when it lies, a start screen that warms up without ignoring a request for less motion, fog measured on each room so that the far wall never disappears, a skyline that stands outside the plan and always in the same place, no staircase that leads nowhere, every wall panel facing the room and hung on the wall, and a canal that runs under the walls from one room to the next |
 | `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, and one full lap per wing: walk to the exit, look at it, use it, and check that it puts you back in the shop. Length checked in minutes per wing (1805, 1655 and 1685 metres, 17.7, 16.2 and 16.5). Then the beach: a second flood fill on the sand, a walk to the waterline that has to stop short of it, the way back to the door of the bathing establishment, and the return to the shop |
 | `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
 | `npm run test:help` | the command bar and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows and does not answer a click, no HUD element takes a tap, the page holds exactly one `<button>` (the start screen), the panel opens and closes, and every id the HUD looks for exists in the page |
@@ -393,7 +398,8 @@ js/station/presence.js  where the silhouette stands, and when there is no room f
 js/station/listen.js    wait and cooldown of the listening
 js/station/commands.js  the command table: bottom bar and help with H
 js/station/sim.js       the two worlds, movement, circle collisions, bob, focus by distance and cone, the way back
-js/station/scene.js     three.js: geometry, procedural textures, sky, per-room fog, torch, silhouette, hand
+js/station/scene.js     three.js: geometry, procedural textures, sky, fog measured on the room, torch, silhouette, hand
+js/station/decor.js     one builder per kind of furniture: the same room can carry anything the kit declares
 js/station/neon.js      the neon lettering, drawn letter by letter, with the one that can go dark
 js/station/decor.js     the furniture, one case per kind: forty-odd objects, absurd ones included, each with a plaque
 js/station/hud.js       HTML layer: status, prompt, list, toast, fallback

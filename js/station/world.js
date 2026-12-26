@@ -1,7 +1,7 @@
 // Il mondo come dato: pianta delle stanze, celle aperte, muri, porte, terminali
 // d'ascolto, arredi e luci. Nessuna dipendenza dal rendering, cosi' i test
 // possono percorrerlo davvero senza browser.
-import { CELL, DOOR_WIDTH, LAYOUT_SEED, RADIUS, SHOP, WALL_H } from './config.js';
+import { CELL, DOOR_WIDTH, FOG_DENSITY, LAYOUT_SEED, RADIUS, SHOP, WALL_H } from './config.js';
 import { ROUTE } from './plan.js';
 import { CORRIDOR_THEMES, HALL_THEMES, LIMINAL_THEMES, OUTDOOR_THEMES, THEME_BY_ID } from './themes.js';
 import { generateStation, mulberry32 } from './layout.js';
@@ -577,6 +577,97 @@ export const SPAWN = (() => {
   return { x: center.x, z: center.z, yaw: 0 };
 })();
 
+// ---------------------------------------------------------------- la nebbia
+// La nebbia di una stanza si misura sulla stanza, non e' un numero uguale per
+// tutte. Con la densita' dei locali piccoli (0,032) un corridoio da cinquanta
+// metri perde il muro di fondo nel fumo: a quaranta metri e' all'ottantuno per
+// cento di nebbia, quindi il muro non c'e' finche' non ci si arriva a venti, e
+// allora sembra comparire dal nulla in mezzo al passaggio. Qui la densita' e'
+// quella dei locali piccoli fino a circa venti metri di diagonale, e poi scende
+// con la diagonale: FOG_SIGHT e' "densita' per diagonale", e a 0,75 il muro di
+// fondo della stanza in cui si sta e' ancora al 43 per cento di nebbia, cioe' si
+// vede. Gli esterni tengono la nebbia del loro tema: li' e' il cielo a fare la
+// profondita', e il cortile deve sparire nella foschia.
+export const FOG_SIGHT = 0.75;
+// Nessun locale resta senza nebbia: il minimo e' un velo, non un vetro pulito.
+export const FOG_MIN_INDOOR = 0.0065;
+
+export function fogDensityFor(room) {
+  const themeDensity = room.theme.fog ? room.theme.fog.density : FOG_DENSITY;
+  if (room.outdoor) return themeDensity;
+  const diagonal = Math.hypot(room.rect.x1 - room.rect.x0, room.rect.z1 - room.rect.z0);
+  const measured = FOG_SIGHT / Math.max(6, diagonal);
+  return Math.max(FOG_MIN_INDOOR, Math.min(themeDensity, measured));
+}
+
+// Quanta nebbia c'e' a una certa distanza, con la formula di FogExp2: serve ai
+// test e a chi vuole sapere se un muro si vede, senza tirare in mezzo three.
+export function fogAt(density, distance) {
+  const x = density * distance;
+  return 1 - Math.exp(-x * x);
+}
+
+// Il rettangolo che contiene tutte le stanze.
+export function stationBounds() {
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let z0 = Infinity;
+  let z1 = -Infinity;
+  ROOMS.forEach((room) => {
+    x0 = Math.min(x0, room.rect.x0);
+    x1 = Math.max(x1, room.rect.x1);
+    z0 = Math.min(z0, room.rect.z0);
+    z1 = Math.max(z1, room.rect.z1);
+  });
+  return { x0, x1, z0, z1 };
+}
+
+// La citta' oltre il muro: quarantaquattro casamenti neri che si vedono solo dai
+// cortili, oltre i parapetti. Devono stare fuori dalla pianta, non dentro.
+// Prima erano su un anello di raggio 80-132 metri intorno al centro della
+// griglia, e la griglia della stazione e' 329 x 186 metri: ventinove casamenti
+// su quarantaquattro cadevano dentro le stanze. Da vicino erano lastre nere alte
+// fino a trenta metri in mezzo al corridoio, e attraversabili, perche' un
+// fondale non ha collisione. Adesso la posizione si calcola dalla pianta vera: un
+// raggio che esce dal rettangolo delle stanze e poi va ancora fuori, quindi
+// nessun blocco puo' toccare una stanza.
+export const SKYLINE_COUNT = 44;
+export const SKYLINE_MARGIN = 30;
+
+export function skylineBlocks(count = SKYLINE_COUNT) {
+  const rng = mulberry32(LAYOUT_SEED + 5501);
+  const bounds = stationBounds();
+  const centre = { x: (bounds.x0 + bounds.x1) / 2, z: (bounds.z0 + bounds.z1) / 2 };
+  const halfW = (bounds.x1 - bounds.x0) / 2;
+  const halfD = (bounds.z1 - bounds.z0) / 2;
+  const blocks = [];
+  for (let i = 0; i < count; i += 1) {
+    const angle = (i / count) * Math.PI * 2 + (rng() - 0.5) * 0.09;
+    const width = 8 + rng() * 18;
+    const depth = 8 + rng() * 18;
+    const height = 9 + rng() * 22;
+    const dirX = Math.cos(angle);
+    const dirZ = Math.sin(angle);
+    // Dove il raggio esce dal rettangolo delle stanze, e poi mezza diagonale
+    // piu' in la': il casamento non puo' sporgere dentro.
+    const toEdge = Math.min(
+      halfW / Math.max(1e-4, Math.abs(dirX)),
+      halfD / Math.max(1e-4, Math.abs(dirZ)),
+    );
+    const halfDiagonal = Math.hypot(width, depth) / 2;
+    const out = toEdge + SKYLINE_MARGIN + halfDiagonal * (1 + rng() * 0.7);
+    blocks.push({
+      x: centre.x + dirX * out,
+      z: centre.z + dirZ * out,
+      width,
+      depth,
+      height,
+      yaw: rng() * Math.PI,
+    });
+  }
+  return blocks;
+}
+
 // --------------------------------------------------------------------- arredi
 // Ogni arredo dichiara dove puo' stare: 'wall' addossato a una parete, 'floor'
 // in mezzo alla stanza, 'ceiling' appeso. Prima erano tutti 'floor' e finivano
@@ -629,9 +720,9 @@ const SIZES = {
   climbingFrame: { width: 3.6, depth: 3.6, height: 2.8, place: 'floor', solid: true, inPit: true },
   softBlock: { width: 2.2, depth: 2.2, height: 0.9, place: 'floor', solid: true, inPit: true },
 
-  // Il centro commerciale abbandonato: la scala mobile, che e' lunga quanto la
-  // galleria ed e' il primo oggetto che si vede, e il chiosco in mezzo.
-  escalator: { width: 4.8, depth: 9.0, height: 4.6, place: 'floor', solid: true, big: true },
+  // Il centro commerciale abbandonato: il chiosco in mezzo alla galleria. La
+  // scala mobile e' stata tolta: nove metri di rampa in mezzo alla stanza che non
+  // salivano a nessun piano, e letta di fianco era un muro messo di traverso.
   kiosk: { width: 4.0, depth: 3.0, height: 2.6, place: 'floor', solid: true, big: true },
 
   // Il giardino zen: il letto di sabbia rastrellata non e' solido (e' il

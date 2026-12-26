@@ -11,7 +11,7 @@ import { RES, CELL, WALL_H, FOG_DENSITY, COLORS, SHOP, TORCH } from './config.js
 import {
   WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, SKIRTS, DOORS, DOOR_CHEEKS,
   CANALS, CANAL_CELLS, ZONES, STATUE_SCALE, GRID_W, GRID_H, EXITS,
-  isOpenCell, roomAt, roomRect, wallHeightAt, pointFree,
+  isOpenCell, roomAt, roomRect, wallHeightAt, pointFree, skylineBlocks, fogDensityFor,
 } from './world.js';
 import { eyePosition } from './sim.js';
 import { OFFSET, STAGE, PROPS as BEACH_PROPS, GULLS, HORIZON } from './beach.js';
@@ -312,7 +312,7 @@ export function createScene(canvas, options = {}) {
   // Il fondo si allontana: fuori si vede oltre il parapetto, e una citta' a
   // cento metri non e' un dettaglio da ritagliare col piano lontano.
   const SKY_RADIUS = 150;
-  const camera = new THREE.PerspectiveCamera(70, RES.w / RES.h, 0.06, 200);
+  const camera = new THREE.PerspectiveCamera(70, RES.w / RES.h, 0.06, 320);
   camera.rotation.order = 'YXZ';
   // La camera sta dentro la scena perche' l'iPod e' un suo figlio: cosi' resta in
   // mano qualunque cosa si guardi, senza conti per frame.
@@ -371,37 +371,35 @@ export function createScene(canvas, options = {}) {
   stars.renderOrder = -1;
   scene.add(stars);
 
-  // La citta' oltre il muro: casamenti neri a novanta metri, che la nebbia
-  // sbiadisce fin quasi a sparire. Non si possono raggiungere: sono il motivo
-  // per cui il cortile non finisce nel vuoto.
+  // La citta' oltre il muro: casamenti neri che la nebbia sbiadisce fin quasi a
+  // sparire. Sono il motivo per cui il cortile non finisce nel vuoto, e non si
+  // possono raggiungere. Dove stanno lo decide world.js, che conosce la pianta:
+  // qui si costruiscono soltanto. Prima la posizione era un anello di raggio
+  // 80-132 metri intorno al centro della griglia, e la griglia e' 329 x 186:
+  // ventinove casamenti cadevano dentro le stanze, lastre nere in mezzo ai
+  // corridoi che si attraversavano, perche' un fondale non ha collisione.
   const skylineMaterial = new THREE.MeshBasicMaterial({ color: 0x101823 });
   const skyline = new THREE.Group();
-  for (let i = 0; i < 44; i += 1) {
-    const angle = (i / 44) * Math.PI * 2 + Math.random() * 0.06;
-    const distance = 80 + Math.random() * 52;
-    const width = 8 + Math.random() * 18;
-    const depth = 8 + Math.random() * 18;
-    const height = 9 + Math.random() * 22;
-    const block = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), skylineMaterial);
-    block.position.set(
-      worldW / 2 + Math.cos(angle) * distance,
-      height / 2 - 0.4,
-      worldD / 2 + Math.sin(angle) * distance,
+  skylineBlocks().forEach((block) => {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(block.width, block.height, block.depth),
+      skylineMaterial,
     );
-    block.rotation.y = Math.random() * Math.PI;
-    skyline.add(block);
-  }
+    mesh.position.set(block.x, block.height / 2 - 0.4, block.z);
+    mesh.rotation.y = block.yaw;
+    skyline.add(mesh);
+  });
   scene.add(skyline);
 
-  // La nebbia di ogni stanza, calcolata una volta: i locali chiusi tengono la
-  // densita' di sempre, gli esterni hanno quella del loro tema, piu' rada e
-  // piu' fredda. Serve una tabella e non un calcolo per frame, altrimenti si
-  // allocano colori sessanta volte al secondo.
-  const FOG_INDOOR = { density: FOG_DENSITY, color: new THREE.Color(COLORS.fog) };
+  // La nebbia di ogni stanza, calcolata una volta: la densita' la decide
+  // `fogDensityFor` in world.js, che la misura sulla diagonale della stanza,
+  // gli esterni hanno quella del loro tema, piu' rada e piu' fredda. Serve una
+  // tabella e non un calcolo per frame, altrimenti si allocano colori sessanta
+  // volte al secondo.
   const FOG_BY_ROOM = new Map(ROOMS.map((room) => [
     room.id,
     {
-      density: room.theme.fog ? room.theme.fog.density : FOG_DENSITY,
+      density: fogDensityFor(room),
       color: new THREE.Color(room.theme.fog ? room.theme.fog.color : COLORS.fog),
     },
   ]));
@@ -473,8 +471,8 @@ export function createScene(canvas, options = {}) {
   // ---------------------------------------------------------------- le vasche
   // Una piscina coperta senza piscina era il difetto piu' evidente: c'era un
   // piano azzurro appoggiato al pavimento. Adesso la vasca e' scavata, con
-  // sponde piastrellate, acqua a -0,32, fondo a -1,65, bordo in pietra e
-  // scaletta. Si vede da qualunque punto della sala, ed e' solida.
+  // sponde piastrellate, acqua a -0,32, fondo a -1,65 e un filo di pietra
+  // intorno. Si vede da qualunque punto della sala, ed e' solida.
   const tileMap = patternTexture('tile', 0x9fd8e8);
   tileMap.wrapS = THREE.RepeatWrapping;
   tileMap.wrapT = THREE.RepeatWrapping;
@@ -511,53 +509,37 @@ export function createScene(canvas, options = {}) {
       scene.add(wall);
     });
 
-    // Bordo in pietra: 30 cm di sporgenza, 12 cm di altezza. E' il gradino che
-    // fa capire che sotto c'e' acqua e non vernice.
-    const coping = 0.3;
+    // Bordo in pietra: 22 cm di sporgenza e 7 cm di altezza. Era un gradino di
+    // 30 per 12, e letto di taglio sembrava una recinzione intorno all'acqua:
+    // adesso e' un filo di pietra, e la vasca si legge come un buco nel
+    // pavimento invece che come una cosa chiusa dentro.
+    const coping = 0.22;
     [
       { w: bw + coping * 2, d: coping, x: cx, z: b.z0 - coping / 2 },
       { w: bw + coping * 2, d: coping, x: cx, z: b.z1 + coping / 2 },
       { w: coping, d: bd, x: b.x0 - coping / 2, z: cz },
       { w: coping, d: bd, x: b.x1 + coping / 2, z: cz },
     ].forEach((side) => {
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(side.w, 0.11, side.d), stoneMaterial);
-      edge.position.set(side.x, 0.055, side.z);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(side.w, 0.07, side.d), stoneMaterial);
+      edge.position.set(side.x, 0.035, side.z);
       scene.add(edge);
     });
 
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(bw - 0.24, bd - 0.24), waterMaterial);
+    // L'acqua arriva alla sponda: prima restava 12 cm dentro, e quel filo di
+    // piastrella intorno al pelo dell'acqua era la seconda cosa che faceva
+    // sembrare la vasca separata dal resto della stanza.
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(bw - 0.02, bd - 0.02), waterMaterial);
     water.rotation.x = -Math.PI / 2;
     water.position.set(cx, b.water, cz);
     scene.add(water);
-    const sheen = new THREE.Mesh(new THREE.PlaneGeometry(bw - 0.24, bd - 0.24), waterTopMaterial);
+    const sheen = new THREE.Mesh(new THREE.PlaneGeometry(bw - 0.02, bd - 0.02), waterTopMaterial);
     sheen.rotation.x = -Math.PI / 2;
     sheen.position.set(cx, b.water + 0.01, cz);
     scene.add(sheen);
 
-    // Corsie: due corde galleggianti, che danno la misura della vasca.
-    [1 / 3, 2 / 3].forEach((t, lane) => {
-      const rope = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.035, 0.035, bw - 0.5, 6),
-        new THREE.MeshLambertMaterial({ color: lane ? 0xe8e8e8 : 0xd0433f }),
-      );
-      rope.rotation.z = Math.PI / 2;
-      rope.position.set(cx, b.water + 0.05, b.z0 + bd * t);
-      scene.add(rope);
-    });
-
-    // Scaletta inox a una estremita'.
-    const steel = new THREE.MeshLambertMaterial({ color: 0xc8d2d6 });
-    [-0.28, 0.28].forEach((offset) => {
-      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), steel);
-      rail.position.set(b.x0 + 0.9 + offset, -0.7, b.z0 + 0.35);
-      scene.add(rail);
-    });
-    [0, -0.35, -0.7, -1.05].forEach((height) => {
-      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.56, 6), steel);
-      rung.rotation.z = Math.PI / 2;
-      rung.position.set(b.x0 + 0.9, height, b.z0 + 0.35);
-      scene.add(rung);
-    });
+    // Niente corsie e niente scaletta: erano una corda e due corrimano d'acciaio
+    // in mezzo all'acqua, cioe' le uniche cose che la dividevano in settori. Una
+    // vasca abbandonata e' una superficie sola.
   });
 
   // -------------------------------------------------------------- i canali
@@ -586,11 +568,11 @@ export function createScene(canvas, options = {}) {
       scene.add(side);
     });
 
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(length, width - 0.14), waterMaterial);
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(length, width - 0.02), waterMaterial);
     water.rotation.x = -Math.PI / 2;
     water.position.set(cx, canal.water, cz);
     scene.add(water);
-    const sheen = new THREE.Mesh(new THREE.PlaneGeometry(length, width - 0.14), waterTopMaterial);
+    const sheen = new THREE.Mesh(new THREE.PlaneGeometry(length, width - 0.02), waterTopMaterial);
     sheen.rotation.x = -Math.PI / 2;
     sheen.position.set(cx, canal.water + 0.01, cz);
     scene.add(sheen);
@@ -634,7 +616,10 @@ export function createScene(canvas, options = {}) {
   // muro mancante. Adesso il passaggio e' 1.7 m, alto 2.2, e le spalle sono
   // solide come il muro (vedi DOOR_CHEEKS in world.js).
   const jambMaterial = new THREE.MeshLambertMaterial({ map: wallTexture(), color: 0x9a8fa8 });
-  const lintelMaterial = new THREE.MeshLambertMaterial({ color: 0x1a1522 });
+  // L'architrave era quasi nera: da lontano, in fondo a un corridoio, si leggeva
+  // come un muro messo di traverso, e ci si camminava sotto. Adesso ha la
+  // texture del muro, un tono piu' scuro: e' chiaro che e' il muro sopra il vano.
+  const lintelMaterial = new THREE.MeshLambertMaterial({ map: wallTexture(), color: 0x635a6e });
   const JAMB_H = 2.2;
   DOOR_CHEEKS.forEach((cheek) => {
     const width = cheek.x1 - cheek.x0;
@@ -809,10 +794,23 @@ export function createScene(canvas, options = {}) {
       const step = h / (lines.length + 1);
       lines.forEach((entry, index) => pen.fillText(entry, w / 2, step * (index + 1)));
     });
-    return new THREE.Mesh(
-      new THREE.PlaneGeometry(width, height),
-      new THREE.MeshBasicMaterial({ map, transparent: true }),
+    // Due facce: davanti la stampa, dietro il fondo dorato. Una lastra sola
+    // spariva guardandola da dietro, che e' il contrario di quello che fa una
+    // targa appoggiata a una stecca in mezzo a una stanza.
+    const group = new THREE.Group();
+    const back = new THREE.Mesh(
+      new THREE.BoxGeometry(width, height, 0.02),
+      new THREE.MeshLambertMaterial({ color: 0x6f5a16 }),
     );
+    group.add(back);
+    const face = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, height),
+      new THREE.MeshBasicMaterial({ map }),
+    );
+    face.position.z = 0.012;
+    group.add(face);
+    group.userData.plaque = { face, back };
+    return group;
   };
 
   const addSpineRow = (x, z, yaw, length, y, color, count) => {
@@ -1549,11 +1547,17 @@ export function createScene(canvas, options = {}) {
       if (level === 'beach') {
         seaTick(dt);
       }
-      const target = level === 'beach' ? beachFog : ((here && FOG_BY_ROOM.get(here.id)) || FOG_INDOOR);
+      // Sulla soglia non c'e' una stanza (la porta e' una cella aperta senza
+      // locale): li' la nebbia resta quella che c'era, invece di saltare alla
+      // densita' di default e tornare indietro due passi dopo. Era quello il
+      // respiro che si vedeva attraversando ogni porta.
+      const target = level === 'beach' ? beachFog : (here ? FOG_BY_ROOM.get(here.id) : null);
       const blend = level === 'beach' ? 0.35 : Math.min(0.6, 1 - Math.exp(-dt * 2.2));
-      scene.fog.density += (target.density - scene.fog.density) * blend;
-      scene.fog.color.lerp(target.color, blend);
-      renderer.setClearColor(scene.fog.color, 1);
+      if (target) {
+        scene.fog.density += (target.density - scene.fog.density) * blend;
+        scene.fog.color.lerp(target.color, blend);
+        renderer.setClearColor(scene.fog.color, 1);
+      }
       // Senza soffitto non c'e' niente che rimandi la luce in basso: fuori
       // l'ambiente si alza, altrimenti il selciato resta nero. Sulla spiaggia e'
       // pieno giorno d'inverno: la luce e' alta e piatta, e la torcia non serve.

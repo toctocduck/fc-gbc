@@ -150,11 +150,20 @@ parapet (2.4-3.6 m) instead of the ceiling. `LOW_WALLS` collects the wall cells 
 the scene draws them as parapets with a coping, and `wallHeightAt` is the one function that says how tall a wall
 is. Cells that also touch an indoor room stay tall: they are the facade.
 
-The fog is per room: every outdoor theme declares `fog: { density, color }`, indoor rooms use `FOG_DENSITY` from
-`config.js`. `scene.js` interpolates density and colour towards those of the room the camera is in, with a
-constant of 2.2 per second: crossing a threshold opens the fog in about a second and a half. That is what makes
-the environments arrive one at a time, and the tests check it (the `test:scene` harness walks into a courtyard and
-checks that density drops below 0.02 and rises again on the way back in).
+The fog is per room. Every outdoor theme declares `fog: { density, color }`. Indoor rooms get no fixed number:
+`fogDensityFor(room)` in `world.js` returns `clamp(FOG_SIGHT / max(6, diagonal), FOG_MIN_INDOOR, themeDensity)`,
+with `FOG_SIGHT` 0.75 and `FOG_MIN_INDOOR` 0.0065. The result is that the wall on the diagonal of the room you are
+standing in is always 43% veiled, the same for a two-metre room and for a fifty-metre corridor; a small room lands
+on `FOG_DENSITY` (0.032) exactly as before, and a long one opens up only as much as its own length requires. Two
+consequences worth knowing. The density is a property of the room, not of the camera, so `fogAt(density, distance)`
+in the same module is the curve `FogExp2` uses and the tests can ask "does the far wall survive" without a browser.
+And a door cell belongs to no room: `scene.js` leaves the fog alone there instead of falling back to a default,
+which used to make the fog jump back to full thickness for a metre every time you crossed a threshold.
+
+`scene.js` interpolates density and colour towards those of the room the camera is in, with a constant of 2.2 per
+second: crossing a threshold opens the fog in about a second and a half. That is what makes the environments arrive
+one at a time, and the tests check it (the `test:scene` harness walks into a courtyard and checks that density drops
+below 0.02, rises again on the way back in, and returns to `fogDensityFor` of the shop within 0.002).
 
 The sky (a dome with a gradient, stars, the skyline) is excluded from the fog: otherwise it would be black. From
 inside you do not see it because the ceiling covers it, and that is exactly the point: the exit is recognised by
@@ -211,6 +220,39 @@ a longer walk instead, you turn `ROUTE.wings` (per arm) or `ROUTE.arms` in `plan
 (`gridWidth`): `2 + arms * armWidth + (arms - 1)` cells wide, and `maxArmHeight` cells tall. A fourth arm widens the
 plan without lengthening the walk; more wings lengthen every arm at once. The tests check that every room stays
 reachable on foot, that every arm clears ten minutes, and that each exit takes the body back to the shop.
+
+### A sign, a stair, a skyline, a basin
+
+Four things looked wrong while walking, and they had four unrelated causes. They are written down here because
+each one is a rule now, enforced by a test, not a patch.
+
+A sign is two planes. `panelPair` in `decor.js` builds the painted face at `z = +0.022` and a second plane at
+`z = -0.022`, turned round by `PI`, in a flat dark colour: the same texture on both faces would read as mirrored
+text from behind, and one face alone is a panel that stops existing as soon as you step past it. Both planes and the
+group carry `userData.panel`, which is what `test:scene` looks at. The painted side faces the room because
+`wallSlot` in `world.js` sets `yaw = atan2(n.x, n.z)` with `n` the inward normal of the wall, and `smoke.mjs`
+checks that for all 323 wall-mounted props the point 60 cm in front of the panel is in the room and the one behind
+it is in a wall. The same trap caught the window: the frame was a solid box a centimetre deeper than the glass and
+in front of it, so every window in the game was a black rectangle and the rainy street behind it was never once
+visible. The frame is four bars around the glass now, and the harness fails if any painted pane is inside a box that
+covers it.
+
+The escalator is gone. It was 4.8 by 9.0 metres, 4.6 high, solid, and placed on the floor of a shopping centre with
+nothing above it: a nine-metre ramp that climbed to no floor, which from the far end of the gallery was a grey wall
+standing across the passage. The kind is out of `SIZES` and out of the mall kit, and `smoke.mjs` fails if any theme
+asks for it or for a kind with no declared footprint.
+
+The skyline is outside the plan. The 44 blocks that give the horizon were placed on a ring 80 to 132 metres from the
+centre of the grid, and the grid is 329 by 186 metres: 29 of them landed inside rooms. They are drawn, not solid, so
+each of those was a black slab you could walk through. `skylineBlocks()` now starts at `stationBounds()` and walks
+outwards, seeded with `mulberry32(LAYOUT_SEED + 5501)` so the city is the same every load, and `smoke.mjs` checks
+every block against every room rectangle. The camera far plane went from 200 to 320 metres to keep them in frame.
+
+The basin is one surface. The canal already crossed the walls: the wall cell it goes through is cut at 2.6 metres and
+`scene.js` draws the lintel above the water. What made it look divided were the details on top: a coping with 30 cm
+of overhang and 11 cm of height, which from a shallow angle is a fence, the water pulled back 12 cm from the edge,
+two lane ropes and a steel ladder. The coping is 0.22 by 0.07, the water sits 2 cm from the edge, and the ropes and
+the ladder are gone, so the basin reads as one piece of water from one room to the next.
 
 ## The iPod and the playlist
 

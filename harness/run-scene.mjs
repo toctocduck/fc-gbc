@@ -104,8 +104,10 @@ if (info.ceilings !== world.ROOMS.filter((room) => room.ceiling).length) {
 if (info.parapets !== world.LOW_WALLS.length) problems.push(`parapetti: ${info.parapets} su ${world.LOW_WALLS.length}`);
 if (!outdoors.length) problems.push('nessuna stanza all aperto');
 
-const inside = scene.fog().density;
-let outside = inside;
+// La nebbia si misura sulla stanza: all'aperto resta quella del tema, dentro
+// non puo' cancellare il muro di fondo del locale in cui si sta. Era questo il
+// difetto dei muri che comparivano dal nulla: a 0,032 un corridoio da cinquanta
+// metri perdeva il fondo nel fumo, e il muro c'era solo da venti metri in giu'.
 outdoors.forEach((room) => {
   for (let frame = 0; frame < 90; frame += 1) {
     scene.render({
@@ -113,14 +115,21 @@ outdoors.forEach((room) => {
     }, 33);
   }
   const open = scene.fog().density;
-  outside = Math.min(outside, open);
-  if (!(open < 0.02 && open < inside)) problems.push(`${room.id}: nebbia all aperto ${open.toFixed(3)} (dentro ${inside.toFixed(3)})`);
+  const wanted = world.fogDensityFor(room);
+  if (Math.abs(open - wanted) > 0.002) problems.push(`${room.id}: nebbia all aperto ${open.toFixed(4)} invece di ${wanted.toFixed(4)}`);
 });
+// Solo i locali chiusi: fuori la foschia che mangia il cortile e' il punto.
+const blindRooms = world.ROOMS.filter((room) => !room.outdoor).filter((room) => {
+  const diagonal = Math.hypot(room.rect.x1 - room.rect.x0, room.rect.z1 - room.rect.z0);
+  return world.fogAt(world.fogDensityFor(room), diagonal) > 0.46;
+});
+if (blindRooms.length) problems.push(`stanze col muro di fondo invisibile: ${blindRooms.slice(0, 4).map((room) => room.id).join(', ')}`);
 for (let frame = 0; frame < 90; frame += 1) {
   scene.render({ x: world.SPAWN.x, z: world.SPAWN.z, yaw: 0, pitch: 0, speed: 0, bob: 0, eyeY: 1.62 }, 33);
 }
 const back = scene.fog().density;
-if (!(back > 0.025)) problems.push(`tornando dentro la nebbia resta rada: ${back.toFixed(3)}`);
+const shopFog = world.fogDensityFor(world.ROOMS[0]);
+if (Math.abs(back - shopFog) > 0.002) problems.push(`tornando dentro la nebbia e ${back.toFixed(4)} invece di ${shopFog.toFixed(4)}`);
 
 // La spiaggia. E' un mondo a parte, quindi si controlla tre volte: che gli
 // oggetti esistano, che le targhe dicano il vero avvicinandosi, e che passando
@@ -219,7 +228,7 @@ scene.setLevel('station');
 for (let frame = 0; frame < 120; frame += 1) {
   scene.render({ x: world.SPAWN.x, z: world.SPAWN.z, yaw: 0, pitch: 0, speed: 0, bob: 0, eyeY: 1.62 }, 33);
 }
-if (!(scene.fog().density > 0.02)) problems.push(`tornando dal mare la nebbia resta ${scene.fog().density.toFixed(4)}`);
+if (Math.abs(scene.fog().density - shopFog) > 0.002) problems.push(`tornando dal mare la nebbia resta ${scene.fog().density.toFixed(4)} invece di ${shopFog.toFixed(4)}`);
 if ((scene.info().beach || {}).level !== 'station') problems.push('la scena non torna in stazione');
 
 // Con meno movimento richiesto la scena si costruisce e disegna lo stesso: il
@@ -329,6 +338,19 @@ if (ballMesh && ballMesh.count < 800) problems.push(`palline troppo poche: ${bal
 // Gli oggetti assurdi: uno per ambiente, ognuno con la sua targa. La targa e'
 // l'unico piano dentro il gruppo: se manca, l'oggetto e' soltanto un mobile
 // messo storto, e a quel punto non vale la pena di averlo messo.
+// La targa adesso e' un gruppo di due pezzi (stampa davanti, fondo dietro): si
+// cerca quello, e si pretende anche il fondo, perche' una targa che si vede da
+// un lato solo e' tornata a essere una lastra invisibile.
+const plaqueIn = (root) => {
+  let found = null;
+  const walk = (node) => {
+    if (!node || found) return;
+    if (node.userData && node.userData.plaque) { found = node.userData.plaque; return; }
+    (node.children || []).forEach(walk);
+  };
+  walk(root);
+  return found;
+};
 const gagKinds = new Set(Object.values(world.ABSURD_PROPS).map((def) => def.kind));
 let gagCount = 0;
 let statueNode = null;
@@ -339,8 +361,9 @@ scene.scene.children.forEach((node) => {
   if (prop.kind === 'statue') statueNode = node;
   if (!gagKinds.has(prop.kind)) return;
   gagCount += 1;
-  const plates = node.children.filter((child) => child.geometry && child.geometry.shape === 'PlaneGeometry');
-  if (!plates.length) unlabelled.push(`${prop.kind} in ${prop.room}`);
+  const plate = plaqueIn(node);
+  if (!plate) unlabelled.push(`${prop.kind} in ${prop.room}`);
+  else if (!plate.back) problems.push(`targa senza fondo: ${prop.kind} in ${prop.room}`);
 });
 if (gagCount < 8) problems.push(`oggetti assurdi in scena: ${gagCount}`);
 if (unlabelled.length) problems.push(...unlabelled.map((line) => `oggetto senza targa: ${line}`));
@@ -352,9 +375,65 @@ if (!statueNode) {
   const cat = statueNode.children.find((child) => child.scale
     && Math.abs(child.scale.x - world.STATUE_SCALE) < 0.001);
   if (!cat) problems.push('la statua non e grande il doppio del gatto');
-  const plate = statueNode.children.find((child) => child.geometry && child.geometry.shape === 'PlaneGeometry');
+  const plate = plaqueIn(statueNode);
   if (!plate) problems.push('la statua non ha la targa');
+  else if (!plate.back) problems.push('la targa della statua non ha il fondo');
 }
+
+// I pannelli dipinti: la stampa davanti, il fondo dietro, nello stesso gruppo.
+// Una lastra con la texture e una faccia sola si vede da un lato e sparisce
+// dall'altro; con due facce della stessa texture il testo si leggerebbe allo
+// specchio; e una stampa messa dentro la propria cornice non si vede affatto.
+// Sono i tre modi di sbagliare un cartello, e si misurano qui, sulla scena
+// costruita davvero.
+let panelPairs = 0;
+let paintedPanes = 0;
+const panelFaults = [];
+scene.scene.children.forEach((node) => {
+  const prop = node.userData && node.userData.prop;
+  if (!prop) return;
+  const where = `${prop.kind} in ${prop.room}`;
+  const walk = (parent) => {
+    (parent.children || []).forEach((child) => {
+      if (child.userData && child.userData.panel) {
+        const { front, back } = child.userData.panel;
+        panelPairs += 1;
+        if (!front || !back) {
+          panelFaults.push(`${where}: pannello con una faccia sola`);
+        } else if (!child.children.includes(front) || !child.children.includes(back)) {
+          panelFaults.push(`${where}: una faccia del pannello non e appesa al pannello`);
+        } else {
+          if (!front.material || !front.material.map) panelFaults.push(`${where}: il pannello davanti non ha la stampa`);
+          if (back.material && back.material.map) panelFaults.push(`${where}: il dorso porta la stampa, si leggerebbe allo specchio`);
+          if (Math.abs(back.rotation.y - Math.PI) > 0.001) panelFaults.push(`${where}: il dorso non e voltato dall altra parte`);
+        }
+      }
+      walk(child);
+    });
+  };
+  walk(node);
+  const panes = [];
+  const boxes = [];
+  const collect = (parent) => (parent.children || []).forEach((child) => {
+    if (child.geometry && child.geometry.shape === 'PlaneGeometry' && child.material && child.material.map) panes.push(child);
+    if (child.geometry && child.geometry.shape === 'BoxGeometry') boxes.push(child);
+    collect(child);
+  });
+  collect(node);
+  panes.forEach((pane) => {
+    paintedPanes += 1;
+    boxes.forEach((box) => {
+      const args = box.geometry.args || [];
+      if (Math.abs(box.position.x) >= (args[0] || 0) / 2) return;
+      if (Math.abs(box.position.y) >= (args[1] || 0) / 2) return;
+      const coat = box.position.z + (args[2] || 0) / 2;
+      if (coat >= pane.position.z) panelFaults.push(`${where}: la stampa e dentro la cornice che la copre`);
+    });
+  });
+});
+if (panelPairs < 100) panelFaults.push(`pannelli a due facce: ${panelPairs}`);
+if (paintedPanes < 100) panelFaults.push(`stampe in scena: ${paintedPanes}`);
+if (panelFaults.length) problems.push(...panelFaults.slice(0, 8));
 
 // Le porte: sopra il passaggio il muro deve essere pieno. Prima l'architrave
 // copriva solo il vano e sopra le spalle restavano due fessure; sopra le porte
@@ -389,4 +468,4 @@ if (problems.length) {
   problems.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${beach.props} beach props with ${beach.waves} waves at ${beach.x} m, ${plates.exits} door plates with only one honest, fog ${inside.toFixed(3)} inside, ${outside.toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the beach, less motion ok`);
+console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${beach.props} beach props with ${beach.waves} waves at ${beach.x} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the beach, less motion ok`);
