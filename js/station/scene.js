@@ -14,6 +14,7 @@ import {
 } from './world.js';
 import { eyePosition } from './sim.js';
 import { createIpod } from './ipod.js';
+import { createFlashlight } from './flashlight.js';
 import { placePresence } from './presence.js';
 
 // three.js non si importa piu' come modulo nudo: lo passa main.js, che puo'
@@ -1098,14 +1099,26 @@ export function createScene(canvas, options = {}) {
   const ipod = createIpod(THREE, { document: globalThis.document, motion });
   camera.add(ipod.group);
 
+  // ------------------------------------------------------------ la torcia in mano
+  // L'oggetto, non solo la luce: la canna a sinistra, con la mano che la
+  // stringe. Il fascio parte dalla lente (`hand.lens`), quindi non c'e' piu' un
+  // cono che sembra uscire da dietro l'iPod.
+  const hand = createFlashlight(THREE, { document: globalThis.document, motion });
+  camera.add(hand.group);
+
   // ------------------------------------------------------------------ la torcia
   // Un cono attaccato alla camera, non una lampada della stanza: accendendola si
-  // vede piu' avanti, non si accende il soffitto. E' spenta all'inizio, e la
-  // batteria la gestisce torch.js: qui arriva solo la luminosita' da mostrare.
+  // vede piu' avanti, non si accende il soffitto. Parte dalla lente della torcia
+  // che si vede a sinistra, e punta quasi dritta davanti: il fascio e' quello di
+  // una torcia tenuta in mano, non di un riflettore sulla faccia. E' spenta
+  // all'inizio, e la batteria la gestisce torch.js: qui arriva solo la
+  // luminosita' da mostrare.
   const torchLight = new THREE.SpotLight(0xffe9c0, 0, TORCH.beam, TORCH.halfAngle, 0.55, 1.25);
-  torchLight.position.set(0.16, -0.1, 0);
+  torchLight.position.set(hand.lens.x, hand.lens.y, hand.lens.z);
   const torchTarget = new THREE.Object3D();
-  torchTarget.position.set(0, -0.12, -1);
+  // Quasi parallelo allo sguardo, con una leggera convergenza: la pozza di luce
+  // cade davanti ai piedi invece di finire fuori campo a sinistra.
+  torchTarget.position.set(hand.lens.x * 0.4, -0.12, -1.6);
   camera.add(torchTarget);
   torchLight.target = torchTarget;
   camera.add(torchLight);
@@ -1172,11 +1185,13 @@ export function createScene(canvas, options = {}) {
   let elapsed = 0;
 
   return {
-    // La torcia: main.js dice se e' accesa e quanto, la scena accende il cono.
+    // La torcia: main.js dice se e' accesa e quanto, la scena accende il cono e
+    // l'alone sulla lente. L'oggetto in mano non cambia: c'e' anche da spenta.
     torch(state = {}) {
       torchLevel = Math.max(0, Math.min(1, Number(state.brightness) || 0));
       torchLight.intensity = TORCH.intensity * torchLevel;
       torchLight.visible = torchLevel > 0.001;
+      hand.setLevel(torchLevel);
       return torchLevel;
     },
     // Le stanze gia' attraversate restano un po' piu' scure: il percorso davanti
@@ -1275,6 +1290,7 @@ export function createScene(canvas, options = {}) {
       }
 
       ipod.tick(elapsed, (viewer.speed || 0) > 0.45);
+      hand.tick(elapsed, (viewer.speed || 0) > 0.45);
 
       renderer.render(scene, camera);
     },
@@ -1329,6 +1345,17 @@ export function createScene(canvas, options = {}) {
       torch: true,
       presence: true,
       lights: lights.length,
+      // Le due mani, in coordinate camera: l'iPod a destra, la torcia a sinistra,
+      // e il punto da cui parte il fascio. Sono i numeri che decidono se la torcia
+      // sembra uscire dalla mano o da dietro il lettore, e a occhio non si misurano.
+      hands: {
+        ipod: { x: ipod.group.position.x, y: ipod.group.position.y, z: ipod.group.position.z },
+        torch: { x: hand.group.position.x, y: hand.group.position.y, z: hand.group.position.z },
+      },
+      torchLight: {
+        x: torchLight.position.x, y: torchLight.position.y, z: torchLight.position.z,
+      },
+      torchGlow: hand.glowOpacity(),
     }),
   };
 }

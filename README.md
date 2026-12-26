@@ -16,6 +16,11 @@ headphone cable leaving the frame from below. Its screen is a 256x192 texture dr
 title, artist, elapsed time, progress bar, empty or full heart. It changes track as you walk and the world around
 it does not comment: music is the only thing that answers.
 
+In the left hand there is the torch: a dark metal barrel crossing the bottom left corner, head forward, a fist on
+the grip, and a warm patch where the lens is when the battery is on. The cone leaves from that lens, so the light
+comes from the hand you see. It used to be a light with no body, hung at the same height as the iPod: the beam
+seemed to come out from behind the player, which is exactly what it was doing.
+
 The route is generated: twenty-six rooms, twenty-five doors, 756 metres as the crow flies from the entrance to the
 closed door at the end, which become 647 on foot. The rooms are not drawn by hand, they are counted and then built.
 A wing is a row of rooms side by side, randomly wide between a minimum and whatever is left, separated by a
@@ -87,9 +92,9 @@ The torch turns on with F. The battery drops by 1.11 points per second with the 
 seconds, and it recharges while off: 1.0 points per second walking, 0.3 standing still. Waiting around is the worst
 choice, so the rest is taken by walking in the dark, which is also the only way to see the next thing. Below 22 per
 cent the beam is no longer continuous: it pulses, and now and then it fails completely. At zero it switches itself
-off and does not come back until it has picked up a thread of charge. The cone is attached to the head, not to the
-room: it lights what is in front of you for twenty-six metres and does not light the ceiling, so the room stays dark
-at the sides. With the torch off the ambient light also drops by twenty-two per cent: you can still see where you
+off and does not come back until it has picked up a thread of charge. The cone is attached to the torch in the left
+hand, not to the room: it lights what is in front of you for twenty-six metres and does not light the ceiling, so the
+room stays dark at the sides. With the torch off the ambient light also drops by twenty-two per cent: you can still see where you
 put your feet, but nothing can be read any more.
 
 In the dark a silhouette appears: a dark figure, still, inside the room you are in. Where it stands is decided once,
@@ -198,9 +203,9 @@ telegraphic capitals, and they stay three and a half seconds with a fade of a li
 vanishing on the spot. The timing lives in `hud.toast`, the fade in the `is-out` class of `.toast`.
 
 Whoever asked the system for less motion (`prefers-reduced-motion: reduce`) has no head bobbing at every step and no
-iPod swaying in hand: `main.js` reads the preference once and passes it as `motion: false` to `createScene`, which
-hands it to `eyePosition` (bob amplitude, now a second argument) and to `createIpod` (hand sway). The drawing, the
-walk and the torch do not change.
+iPod or torch swaying in hand: `main.js` reads the preference once and passes it as `motion: false` to `createScene`,
+which hands it to `eyePosition` (bob amplitude, now a second argument), to `createIpod` and to `createFlashlight`
+(hand sway). The drawing, the walk and the torch do not change.
 
 Pressing Enter far from the door is no longer a reproach: the first time one line says where the list is, then the key
 stays quiet for the rest of the walk.
@@ -209,12 +214,12 @@ stays quiet for the rest of the walk.
 
 | command | what it does |
 | --- | --- |
-| `npm test` | 36 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule |
+| `npm test` | 37 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule |
 | `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, walk to the far door and back |
 | `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
 | `npm run test:help` | the command bar, the three transport buttons and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows, PREV and NEXT call the tracks, PAUSE becomes PLAY, the panel opens and closes, and every id the HUD looks for exists in the page |
 | `npm run test:mechanics` | torch, silhouette and listening without a browser: ninety seconds of light, recharge walking and standing, flicker below the threshold, silhouette inside the limits of every room and still in its place when the head turns, wait and cooldown of the listening |
-| `npm run test:scene` | builds the real scene with a fake three.js and draws it for twelve frames: it catches code errors, not rendering ones |
+| `npm run test:scene` | builds the real scene with a fake three.js, draws it for twelve frames and measures the two hands: the iPod bottom right, the torch bottom left with the beam leaving from its lens, the lens glow following the battery. It catches code and geometry errors, not rendering ones |
 | `npm run licences` | validates `assets/manifest.json` and refuses licences that are not allowed or files that are not declared |
 | `npm run check` | all seven, in order |
 | `npm run catalog` | regenerates `data/catalog.json` from `data/playlist.m3u` |
@@ -239,6 +244,7 @@ js/station/themes.js    environments: colours, heights, fog, furniture kit
 js/station/world.js     grid, rooms, furniture, lights, closed door, exit; route validation
 js/station/playlist.js  shuffle deck, favourites, m3u text (no DOM, testable)
 js/station/ipod.js      the iPod: body, canvas screen, cover, heart, cable, hand
+js/station/flashlight.js the torch in the left hand: barrel, head, glow, fingers, and the lens the beam starts from
 js/station/torch.js     the torch battery: drain, recharge, flicker (no DOM)
 js/station/presence.js  where the silhouette stands, and when there is no room for it
 js/station/listen.js    wait and cooldown of the listening

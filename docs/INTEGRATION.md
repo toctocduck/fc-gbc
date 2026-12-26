@@ -131,8 +131,11 @@ times a second, click wheel, jack, a `TubeGeometry` cable leaving the frame from
 `Image` with `crossOrigin='anonymous'`: if the site sends no CORS header the image never reaches the canvas and the
 card with the initials stays. That is not an error to hide, it is a browser limit that depends on the site.
 
-`js/station/main.js` wires everything: `Blob` plus `URL.createObjectURL` for the file, `localStorage` under
-`fc-station-saved` for the favourites, a single `Audio` with an `ended` listener for the next track.
+`js/station/flashlight.js` builds the torch in the other hand, and it is the mirror of the iPod: a barrel and a
+head in `Lambert`, a grip, a fist, and a small additive plane with a radial gradient where the lens is, its opacity
+tied to the battery. It also exports `lensPoint()`, the point in camera space where the barrel ends: `scene.js`
+puts the `SpotLight` there, so the cone leaves from the lens you can see instead of from behind the iPod. The yaw
+of the group is negative on purpose, it is what brings the head towards the centre of the frame.
 
 ## Torch, silhouette, listening
 
@@ -143,8 +146,9 @@ Three small modules, none of which imports three.js or the DOM, so the rules can
 while off (1.0 walking, 0.3 standing still), flicker below 22 per cent, shutdown at zero and a lock on switching
 it back on until the battery has come back up. `update(dt, { moving })` accepts no step longer than a quarter of a
 second: without that limit, coming back to a tab left in the background for a minute would find the torch already
-flat. `scene.js` receives only the brightness and applies it to a `SpotLight` child of the camera, with the target
-also a child of the camera: the cone follows the gaze with no per-frame maths.
+flat. `scene.js` receives only the brightness and applies it to a `SpotLight` child of the camera, placed at
+`hand.lens` and aimed almost straight ahead, with a slight convergence so the pool of light falls in front of the
+feet: the cone follows the gaze with no per-frame maths, and the object that casts it stays in the left hand.
 
 `js/station/presence.js` decides where the figure stands: a point nine and a half metres ahead, inside the
 rectangle of the current room (`roomRect`), with a metre and a quarter of margin from the walls, dropped when it

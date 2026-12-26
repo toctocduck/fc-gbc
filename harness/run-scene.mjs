@@ -16,6 +16,21 @@ const scene = createScene(canvas, { three: THREE });
 // track change with no error.
 const info0 = scene.info();
 if (info0.ipod !== true) problems0.push('iPod not attached to the camera');
+
+// Le due mani: l'iPod a destra, la torcia a sinistra. E la luce parte dalla
+// lente della torcia, non da dietro il lettore: era quello il difetto che a
+// schermo si vedeva come un fascio che usciva dall'iPod.
+const hands = info0.hands || {};
+if (!hands.torch) problems0.push('la torcia non sta in mano');
+else {
+  if (!(hands.torch.x < -0.15)) problems0.push('la torcia non sta a sinistra');
+  if (!(hands.ipod && hands.ipod.x > 0.15)) problems0.push('l iPod non sta piu a destra');
+  if (!(hands.torch.z < -0.2 && hands.torch.z > -0.6)) problems0.push('la torcia non e davanti alla camera');
+  const light = info0.torchLight || {};
+  if (!(light.x < -0.1)) problems0.push('la luce della torcia parte ancora da destra, cioe da dietro l iPod');
+  const reach = Math.hypot(light.x - hands.torch.x, light.y - hands.torch.y, light.z - hands.torch.z);
+  if (!(reach > 0.10 && reach < 0.25)) problems0.push(`la luce non parte dalla lente (${reach.toFixed(3)} m dal pugno)`);
+}
 if (info0.consoles) problems0.push('the scene still draws gadgets it should not');
 if (info0.torch !== true) problems0.push('the scene has no torch');
 if (info0.presence !== true) problems0.push('the scene has no silhouette');
@@ -34,8 +49,13 @@ const problems = problems0;
 // possono misurare da uno script, ed e' esattamente quello che si rompe.
 try {
   scene.torch({ on: true, brightness: 1 });
+  const full = scene.info().torchGlow;
   scene.torch({ on: true, brightness: 0.4 });
+  const low = scene.info().torchGlow;
   scene.torch({ on: false, brightness: 0 });
+  const off = scene.info().torchGlow;
+  if (!(full > low && low > 0)) problems.push('l alone sulla lente non segue la batteria');
+  if (off !== 0) problems.push('a torcia spenta la lente resta accesa');
   scene.markVisited(world.ROOMS[0].id);
 } catch (error) {
   problems.push(`torcia: ${error.message}`);

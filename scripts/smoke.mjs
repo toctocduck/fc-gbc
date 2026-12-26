@@ -887,6 +887,33 @@ await testAsync('the scene builds the iPod and holds it in hand', async () => {
   assert(ipod.includes('crossOrigin'), 'le copertine non sono chieste in CORS');
 });
 
+await testAsync('the torch is an object in the left hand, not a light behind the iPod', async () => {
+  const scene = await readFile('js/station/scene.js', 'utf8');
+  assert(scene.includes('flashlight.js'), 'la scena non importa la torcia');
+  assert(scene.includes('createFlashlight(THREE'), 'la scena non costruisce la torcia');
+  assert(scene.includes('camera.add(hand.group)'), 'la torcia non e attaccata alla camera');
+  assert(scene.includes('torchLight.position.set(hand.lens.x'), 'la luce non parte dalla lente');
+  assert(scene.includes('hand.setLevel(torchLevel)'), 'la lente non segue la batteria');
+  assert(scene.includes('hand.tick('), 'la torcia non viene aggiornata a ogni frame');
+
+  const source = await readFile('js/station/flashlight.js', 'utf8');
+  assert(!/from\s+'three'/.test(source), 'la torcia si importa three da sola invece di riceverlo');
+  const { lensPoint, TORCH_HAND } = await import('../js/station/flashlight.js');
+  // Il pugno sta a sinistra, in basso, davanti alla camera: se cambia segno la
+  // torcia finisce a destra, addosso all'iPod.
+  assert(TORCH_HAND.x < 0, 'la torcia non sta a sinistra');
+  assert(TORCH_HAND.x > -0.35, 'la torcia sta fuori dall inquadratura');
+  assert(TORCH_HAND.y < 0, 'la torcia non sta in basso');
+  assert(TORCH_HAND.z < -0.2 && TORCH_HAND.z > -0.6, 'la torcia non e davanti alla camera');
+  // La lente e' in fondo alla canna: avanti, piu' in alto e verso il centro.
+  const lens = lensPoint();
+  assert(lens.x > TORCH_HAND.x, 'la lente non punta verso il centro');
+  assert(lens.y > TORCH_HAND.y, 'la lente non e piu in alto del pugno');
+  assert(lens.z < TORCH_HAND.z, 'la lente non e davanti al pugno');
+  const reach = Math.hypot(lens.x - TORCH_HAND.x, lens.y - TORCH_HAND.y, lens.z - TORCH_HAND.z);
+  assert(Math.abs(reach - TORCH_HAND.barrel) < 1e-9, `la lente non sta in fondo alla canna (${reach.toFixed(3)} contro ${TORCH_HAND.barrel})`);
+});
+
 await testAsync('the sound: play passes volume and onEnded, mute stops it', async () => {
   const created = [];
   class FakeAudio {
