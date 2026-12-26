@@ -714,9 +714,13 @@ await testAsync('ogni import relativo punta a un file che esiste', async () => {
     for (const name of await readdir(dir)) {
       if (!/\.(m?js)$/.test(name)) continue;
       const source = await readFile(`${dir}/${name}`, 'utf8');
+      // Solo gli import veri, cioe' le righe che cominciano con import o export:
+      // il testo "from './x.js'" dentro una stringa (per esempio una prova che
+      // controlla il sorgente di un altro file) non e' un import di questo.
       const specifiers = [
-        ...source.matchAll(/from\s+'(\.\.?\/[^']+)'/g),
-        ...source.matchAll(/import\('(\.\.?\/[^']+)'\)/g),
+        ...source.matchAll(/^\s*(?:import|export)[^'"]*?from\s+'(\.\.?\/[^']+)'/gm),
+        ...source.matchAll(/^\s*import\s+'(\.\.?\/[^']+)'/gm),
+        ...source.matchAll(/^\s*[^/\n]*\bimport\(\s*'(\.\.?\/[^']+)'\s*\)/gm),
       ].map((match) => match[1]);
       for (const specifier of specifiers) {
         const candidate = resolve(dir, specifier);
@@ -1287,3 +1291,21 @@ await testAsync('main.js: tasti dell iPod e scaricamento della scaletta', async 
   assert(main.includes('toM3U'), 'main.js non costruisce la m3u');
   assert(main.includes('m3uFileName'), 'main.js non da un nome al file');
   assert(main.includes('Blob'), 'il file non viene costruito nel browser');
+  assert(main.includes('CATALOGO NON CARICATO'), 'un catalogo che non si legge passa in silenzio');
+  assert(main.includes('URL.createObjectURL'), 'manca il link di scaricamento');
+  assert(main.includes('createPlaylist'), 'main.js non usa la scaletta');
+  assert(main.includes('localStorage'), 'i preferiti non sopravvivono al ricaricamento');
+  assert(!main.includes('OPENING_TRACK'), 'c e ancora il brano di apertura fisso');
+  assert(!main.includes('focusTerminal'), 'main.js punta ancora i terminali');
+  const config = await readFile('js/station/config.js', 'utf8');
+  assert(!config.includes('OPENING_TRACK'), 'config.js ha ancora il brano di apertura');
+  assert(!config.includes('FOCUS_DOT'), 'config.js ha ancora il cono dei terminali');
+});
+
+// --------------------------------------------------------------------- fine
+if (failures.length) {
+  console.error(`smoke: ${failures.length} test falliti su ${passed + failures.length}`);
+  failures.forEach((line) => console.error(`  x ${line}`));
+  process.exit(1);
+}
+console.log(`smoke: ${passed} test passati`);

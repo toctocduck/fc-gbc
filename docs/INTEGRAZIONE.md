@@ -44,6 +44,19 @@ Lo script `scripts/catalog-from-m3u.mjs`:
    strade da' un nome, il campo resta vuoto: `js/station/ipod.js` e `js/station/hud.js` mostrano il titolo del
    disco, e `npm test` verifica che la build non ricada sul nome vero dell'autore.
 
+Il file e' grande: 97 kB con la discografia attuale. Va scritto da `npm run catalog` e pubblicato come file,
+non ricopiato dentro un messaggio o un editor che taglia intorno ai 64 kB. Un JSON tagliato a meta' non si legge,
+`js/station/main.js` resta con il catalogo vuoto e il negozio parte senza musica: adesso lo dice con "catalogo non
+caricato" e un avviso, invece di tacere. Dopo il push la verifica e' una riga sola sul file pubblicato:
+
+```
+node -e "fetch('https://toctocduck.github.io/fc-gbc/data/catalog.json?v='+Date.now()).then(r=>r.json()).then(j=>console.log(j.counts))"
+```
+
+che deve stampare 59 release, 289 brani, 86192 secondi. Lo stesso vale per `scripts/smoke.mjs`: sopra i 64 kB
+va scritto e pubblicato come file, altrimenti resta senza la coda (la chiusura dell'ultimo test e il riepilogo)
+e `npm run check` si ferma su un errore di sintassi.
+
 Il parser e' coperto da test con la playlist vera: stream duplicati, copertine mancanti e conteggi incoerenti
 fanno fallire il controllo. Finche' la playlist resta la fonte, non c'e' markup di Faircamp da inseguire.
 

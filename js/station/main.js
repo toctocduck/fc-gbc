@@ -522,9 +522,11 @@ async function boot() {
     return;
   }
 
+  let catalogError = null;
   try {
     catalog = await loadCatalog();
   } catch (error) {
+    catalogError = error;
     catalog = { site: '', releases: [] };
   }
 
@@ -539,7 +541,12 @@ async function boot() {
   persistSaved();
 
   if (!catalog.releases.length) {
-    console.warn('catalogo vuoto: la camminata parte ma non c e niente da ascoltare');
+    // Un catalogo vuoto non e' un dettaglio: senza brani non c e' niente da
+    // ascoltare. Se il file c e' ma non si legge (JSON tagliato, 404), lo dice
+    // invece di far partire una camminata muta.
+    hud.setStatus('catalogo non caricato');
+    hud.toast('CATALOGO NON CARICATO');
+    console.warn(`catalogo vuoto: la camminata parte ma non c e niente da ascoltare (${describe(catalogError)})`);
   }
 
   if (!canvas) {
