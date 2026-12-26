@@ -17,11 +17,12 @@
   "scripts": {
     "test": "node scripts/smoke.mjs",
     "licences": "node scripts/check-licences.mjs",
-    "check": "node scripts/smoke.mjs && node scripts/smoke-mechanics.mjs && node scripts/smoke-help.mjs && node scripts/check-licences.mjs && node scripts/headless-station.mjs && node harness/run-scene.mjs",
+    "check": "node scripts/smoke.mjs && node scripts/smoke-keys.mjs && node scripts/smoke-mechanics.mjs && node scripts/smoke-help.mjs && node scripts/check-licences.mjs && node scripts/headless-station.mjs && node harness/run-scene.mjs",
     "catalog": "node scripts/catalog-from-m3u.mjs",
     "serve": "node scripts/serve.mjs",
     "test:station": "node scripts/headless-station.mjs",
     "test:scene": "node harness/run-scene.mjs",
+    "test:keys": "node scripts/smoke-keys.mjs",
     "test:mechanics": "node scripts/smoke-mechanics.mjs",
     "test:help": "node scripts/smoke-help.mjs"
   },

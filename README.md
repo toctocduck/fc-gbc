@@ -200,11 +200,12 @@ stays quiet for the rest of the walk.
 | --- | --- |
 | `npm test` | 35 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, head bob off with less motion, no dead local link in the pages |
 | `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, walk to the far door and back |
+| `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
 | `npm run test:help` | the command bar, the three transport buttons and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows, PREV and NEXT call the tracks, PAUSE becomes PLAY, the panel opens and closes, and every id the HUD looks for exists in the page |
 | `npm run test:mechanics` | torch, silhouette and listening without a browser: ninety seconds of light, recharge walking and standing, flicker below the threshold, silhouette inside the limits of every room, wait and cooldown of the listening |
 | `npm run test:scene` | builds the real scene with a fake three.js and draws it for twelve frames: it catches code errors, not rendering ones |
 | `npm run licences` | validates `assets/manifest.json` and refuses licences that are not allowed or files that are not declared |
-| `npm run check` | all six, in order |
+| `npm run check` | all seven, in order |
 | `npm run catalog` | regenerates `data/catalog.json` from `data/playlist.m3u` |
 | `npm run serve` | local static server on port 8080 |
 
