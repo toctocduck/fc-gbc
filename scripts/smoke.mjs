@@ -729,6 +729,34 @@ test('the playlist panel lists the tracks and the download button', () => {
   assertEqual(empty.kind, 'playlist', 'pannello vuoto');
 });
 
+await testAsync('the panel buttons are drawn by the stylesheet, not by the browser', async () => {
+  const { doc, node } = fakeDom();
+  const hud = createHud({ document: doc });
+  hud.playlistPanel({ tracks: [], catalog: testCatalog() });
+  const actions = node('panel-actions').children;
+  assertEqual(actions.length, 4, 'scarica, sito, crediti, chiudi');
+  assertEqual(actions[0].className, 'panel-button primary', 'il download e il pulsante principale');
+  const css = await readFile('css/station.css', 'utf8');
+  // Ogni classe che finisce su un pulsante deve avere una regola qui: senza,
+  // il browser disegna i suoi bottoni, chiari, sopra la scheda scura.
+  const classes = new Set(['panel-actions']);
+  actions.forEach((action) => action.className.split(/\s+/).filter(Boolean).forEach((name) => classes.add(name)));
+  classes.forEach((name) => {
+    assert(new RegExp(`\\.${name}\\b`).test(css), `nessuna regola per .${name}`);
+  });
+  assert(/\.panel-button\.primary\s*\{/.test(css), 'manca lo stato primary');
+  assert(/\.panel-button:disabled/.test(css), 'manca lo stato spento');
+  // Lo spento viene dopo il primary: stessa specificita', vince l'ultima.
+  assert(css.indexOf('.panel-button:disabled') > css.indexOf('.panel-button.primary {'), 'lo spento non copre il primary');
+  // Il nativo ha gli angoli tondi e il fondo chiaro: qui non deve restarne traccia.
+  const button = css.slice(css.indexOf('.panel-button {'), css.indexOf('.panel-button:hover'));
+  assert(button.includes('border-radius: 0'), 'il pulsante tiene gli angoli del browser');
+  assert(button.includes('background: rgba(16, 10, 23'), 'il pulsante resta chiaro');
+  assert(button.includes('text-decoration: none'), 'il link del pannello si porta dietro la sottolineatura');
+  hud.helpPanel({});
+  assertEqual(node('panel-actions').children[0].className, 'panel-button ghost', 'chiudi sta nel pannello aiuto');
+});
+
 test('the exit is used from the front, not from behind', () => {
   const viewer = createViewer(STATION_SPAWN);
   assert(standBeforeExit(viewer), 'davanti alla porta ci si sta');

@@ -198,6 +198,10 @@ capitals: it is a card of three short sentences, in lowercase, saying what happe
 to walk (slowly, with WASD or the arrow keys) and that the full commands arrive with H. It disappears at the first
 gesture, as before.
 
+The panel keeps its palette to the end: the action row at the bottom (download, site, credits, close) is drawn by
+`.panel-button` in `css/station.css`, including the state without tracks, where the download is `:disabled` and says
+`NOTHING TO DOWNLOAD`. Without those rules the browser paints its own buttons, light grey, and the labels vanish.
+
 The short HUD messages (track saved, torch flat, audio muted, room outdoors) are lowercase and in sentences, not in
 telegraphic capitals, and they stay three and a half seconds with a fade of a little over three tenths instead of
 vanishing on the spot. The timing lives in `hud.toast`, the fade in the `is-out` class of `.toast`.
@@ -214,7 +218,7 @@ stays quiet for the rest of the walk.
 
 | command | what it does |
 | --- | --- |
-| `npm test` | 37 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule |
+| `npm test` | 38 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults |
 | `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, walk to the far door and back |
 | `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
 | `npm run test:help` | the command bar, the three transport buttons and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows, PREV and NEXT call the tracks, PAUSE becomes PLAY, the panel opens and closes, and every id the HUD looks for exists in the page |

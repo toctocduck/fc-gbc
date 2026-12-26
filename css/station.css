@@ -466,6 +466,86 @@ body[data-started="1"] .start-hint { display: none; }
 }
 
 .panel-body { margin: 0 0 1.2rem; }
+
+/* Le azioni del pannello: scarica, sito, crediti, chiudi. Sono pulsanti, non
+   testo, e devono sembrare parte della scheda. Prima non avevano nessuna
+   regola in questo foglio, quindi il browser disegnava i suoi: fondo #efefef,
+   angoli tondi, testo grigio chiaro, illeggibile su una scheda scura. */
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.2rem;
+}
+
+.panel-actions:empty { display: none; }
+
+.panel-button {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0.42rem 0.8rem;
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--screen);
+  background: rgba(16, 10, 23, 0.55);
+  border: 1px solid rgba(83, 232, 255, 0.32);
+  border-radius: 0;
+  cursor: pointer;
+  transition: color 0.15s linear, border-color 0.15s linear, background 0.15s linear;
+}
+
+.panel-button:hover,
+.panel-button:focus-visible {
+  color: #fbf3ff;
+  border-color: var(--screen);
+  background: rgba(83, 232, 255, 0.12);
+  outline: none;
+}
+
+.panel-button.ghost {
+  color: var(--dim);
+  background: transparent;
+  border-color: var(--line);
+}
+
+.panel-button.ghost:hover,
+.panel-button.ghost:focus-visible {
+  color: var(--screen);
+  border-color: var(--screen);
+  background: transparent;
+}
+
+.panel-button.primary {
+  color: #140a1c;
+  background: var(--amber);
+  border-color: var(--amber);
+}
+
+.panel-button.primary:hover,
+.panel-button.primary:focus-visible {
+  color: #140a1c;
+  background: #ff7cb8;
+  border-color: #ff7cb8;
+}
+
+/* Spento: senza brani salvati il download non si preme, e non deve sembrare
+   rotto, solo spento. Sta dopo .primary perche' ha la stessa specificita':
+   fra due regole pari vince l'ultima. */
+.panel-button:disabled,
+.panel-button:disabled:hover,
+.panel-button:disabled:focus-visible {
+  color: var(--dim);
+  background: transparent;
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+
 .release-note { margin: 0.9rem 0 0; color: var(--dim); font-size: 0.86rem; }
 
 /* La scaletta: quello che si e' salvato camminando, con la copertina del disco. */

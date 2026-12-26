@@ -195,6 +195,13 @@ below. The touch notes live in `TOUCH_NOTES` in the same file, because on a phon
 opens the help: `hud.js` puts a listener on it that calls `onHelp`, and in `main.js` `openHelp` closes whatever is
 already open, plays a blip and releases the pointer lock.
 
+The action row at the bottom of the panel is `.panel-actions` with four `.panel-button` elements: the download
+(`primary`, filled, and `:disabled` while the list is empty), two links (`.ghost`) and CLOSE. The stylesheet had no
+rule for any of those classes, so for months the browser drew its own buttons: `#efefef` face, rounded corners, and
+the page rule `button { font: inherit; color: inherit }` turning the labels near-white on white, which is why the
+last button read as an empty box. `.panel-button` now brings back the palette of the HUD, and `scripts/smoke.mjs`
+checks that every class `hud.js` puts on an action has a rule in `css/station.css`.
+
 The table cannot go stale: `scripts/smoke-help.mjs` (`npm run test:help`, 71 checks) verifies that every key of
 `KEYS` is documented (`undocumentedCommands`), that no row names a command that does not exist
 (`unknownCommands`), that the bar rows are a proper subset, and builds the real HUD on a fake DOM to check that
