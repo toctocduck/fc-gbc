@@ -92,10 +92,17 @@ for (let frame = 0; frame < 90; frame += 1) {
 const back = scene.fog().density;
 if (!(back > 0.025)) problems.push(`tornando dentro la nebbia resta rada: ${back.toFixed(3)}`);
 
+// Con meno movimento richiesto la scena si costruisce e disegna lo stesso: il
+// dondolio sparisce, la camminata no.
+const still = createScene(canvas, { three: THREE, motion: false });
+for (let frame = 0; frame < 30; frame += 1) {
+  still.render({ x: world.SPAWN.x, z: world.SPAWN.z, yaw: 0, pitch: 0, speed: 3.4, bob: frame / 4, eyeY: 1.62 }, 33);
+}
+
 const stats = world.STATS;
 if (problems.length) {
   console.error(`harness: ${problems.length} errori`);
   problems.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.log(`harness: scena costruita e disegnata su ${stats.rooms} stanze (${stats.outdoor} all aperto, ${info.parapets} parapetti, ${info.ceilings} soffitti), ${stats.props} arredi, ${stats.lights} luci, nebbia ${inside.toFixed(3)} dentro, ${outside.toFixed(3)} fuori, ${back.toFixed(3)} rientrando`);
+console.log(`harness: scena costruita e disegnata su ${stats.rooms} stanze (${stats.outdoor} all aperto, ${info.parapets} parapetti, ${info.ceilings} soffitti), ${stats.props} arredi, ${stats.lights} luci, nebbia ${inside.toFixed(3)} dentro, ${outside.toFixed(3)} fuori, ${back.toFixed(3)} rientrando, meno movimento ok`);

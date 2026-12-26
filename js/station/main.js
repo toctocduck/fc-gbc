@@ -63,6 +63,7 @@ let started = false;
 let lastRoomLabel = null;
 let lastRoomId = null;
 let lastExitPrompt = '';
+let saidExitHint = false;
 let last = 0;
 let touchMove = null;
 let touchLook = null;
@@ -76,7 +77,7 @@ const hud = createHud({
   onRemove: (id) => {
     playlist.remove(id);
     persistSaved();
-    hud.toast('TOLTO DALLA SCALETTA');
+    hud.toast('tolto dalla scaletta');
   },
   onPrompt: () => useExit(),
   onTorch: () => toggleTorch(),
@@ -90,6 +91,16 @@ function describe(error) {
   if (!error) return 'motivo sconosciuto';
   const text = error.message || String(error);
   return text.length > 140 ? `${text.slice(0, 137)}...` : text;
+}
+
+// Chi ha chiesto al sistema meno movimento non deve avere la testa che balla a
+// ogni passo: si legge il desiderio una volta, e lo si passa a scena e iPod.
+function prefersStill() {
+  try {
+    return Boolean(globalThis.matchMedia && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  } catch (error) {
+    return false;
+  }
 }
 
 function hasWebgl() {
@@ -149,12 +160,12 @@ function setPaused(paused) {
 function togglePause() {
   const result = audio.togglePause();
   if (!result) {
-    hud.toast(audio.muted ? 'AUDIO MUTO / M PER RIACCENDERLO' : 'NESSUNA MUSICA');
+    hud.toast(audio.muted ? 'audio muto: M lo riaccende' : 'nessun brano in ascolto');
     return null;
   }
   const paused = result === 'paused';
   setPaused(paused);
-  hud.toast(paused ? 'PAUSA' : 'RIPRENDE');
+  hud.toast(paused ? 'in pausa, con calma' : 'riprende');
   audio.blip(paused ? 470 : 900, 0.05);
   return result;
 }
@@ -163,7 +174,7 @@ function nextTrack(auto = false) {
   const track = playlist.next();
   if (!track) return;
   playTrack(track);
-  if (!auto) hud.toast('BRANO DOPO');
+  if (!auto) hud.toast('brano dopo');
   audio.blip(880, 0.05);
 }
 
@@ -171,20 +182,20 @@ function prevTrack() {
   const track = playlist.prev();
   if (!track) return;
   playTrack(track);
-  hud.toast('BRANO PRIMA');
+  hud.toast('brano prima');
   audio.blip(520, 0.05);
 }
 
 function toggleSaved() {
   const track = playlist.current();
   if (!track) {
-    hud.toast('NESSUNA MUSICA');
+    hud.toast('aspetta il primo brano: clicca sulla scena');
     return;
   }
   const saved = playlist.toggle(track);
   if (scene) scene.saved(saved);
   persistSaved();
-  hud.toast(saved ? `SALVATO / ${track.title.toUpperCase()}` : `TOLTO / ${track.title.toUpperCase()}`);
+  hud.toast(saved ? `salvato: ${track.title}` : `tolto: ${track.title}`);
   audio.blip(saved ? 980 : 440, 0.06);
 }
 
@@ -200,9 +211,9 @@ function downloadPlaylist(tracks) {
     anchor.click();
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    hud.toast(`SCALETTA PRONTA / ${tracks.length} BRANI`);
+    hud.toast(`scaletta pronta: ${tracks.length} brani`);
   } catch (error) {
-    hud.toast('IL BROWSER NON SALVA IL FILE');
+    hud.toast('questo browser non lascia scaricare il file: la scaletta resta salvata qui, si riprova dopo');
   }
 }
 
@@ -226,7 +237,7 @@ function startListening() {
   started = true;
   armAudio();
   nextTrack(true);
-  hud.toast('E SALVA IL BRANO / SPAZIO PAUSA / N IL PROSSIMO');
+  hud.toast('buona camminata: E salva il brano, spazio lo mette in pausa');
 }
 
 function requestLock() {
@@ -264,7 +275,12 @@ function useExit() {
   if (hud.isOpen()) return false;
   const focus = focusExit(viewer);
   if (!focus) {
-    hud.toast('NIENTE QUI / CAMMINA FINO IN FONDO');
+    // Un avviso solo, e gentile: chi preme INVIO a meta' camminata non ha
+    // sbagliato niente, deve solo sapere dove si trova la porta.
+    if (!saidExitHint) {
+      saidExitHint = true;
+      hud.toast('la scaletta si apre davanti alla porta in fondo, quando ci arrivi');
+    }
     return false;
   }
   audio.blip(760);
@@ -289,10 +305,10 @@ function toggleTorch() {
   if (!on && !wasOn) {
     // Non e' un tasto che non risponde: e' la batteria che non c'e'.
     audio.blip(300, 0.06);
-    hud.toast('TORCIA SCARICA / SI RICARICA DA SPENTA');
+    hud.toast('la torcia si e scaricata: si ricarica da spenta, camminando');
   } else {
     audio.blip(on ? 740 : 420, 0.05);
-    hud.toast(on ? 'TORCIA ACCESA' : 'TORCIA SPENTA');
+    hud.toast(on ? 'torcia accesa' : 'torcia spenta');
   }
   applyTorch(torch.state(), true);
   if (scene) scene.torch(torch.state());
@@ -341,7 +357,7 @@ function updateRoom() {
   // Uscire si sente: un cortile non e' una stanza piu' grande, e' l'unico posto
   // dove sopra la testa c'e' il cielo. Si dice una volta, senza spiegare.
   if (room && room.role === 'esterno' && previous !== null) {
-    hud.toast(`FUORI / ${room.theme.label}`);
+    hud.toast(`fuori: ${room.theme.label}`);
   }
 }
 
@@ -373,7 +389,7 @@ function frame(now) {
   // tempo si ferma, altrimenti leggere la scaletta costerebbe mezza batteria.
   if (!hud.isOpen()) {
     const torchState = torch.update(dt, { moving: viewer.speed > 0.25 });
-    if (torchState.justDied) hud.toast('TORCIA SCARICA / SI RICARICA DA SPENTA');
+    if (torchState.justDied) hud.toast('la torcia si e scaricata: si ricarica da spenta, camminando');
     applyTorch(torchState);
     if (scene) scene.torch(torchState);
   }
@@ -401,7 +417,7 @@ function frame(now) {
       scene.render(viewer, dt * 1000);
     } catch (error) {
       scene = null;
-      showFallback(`Il disegno si e' fermato: ${error && error.message ? error.message : error}`);
+      showFallback(`Il disegno si e' fermato (${error && error.message ? error.message : error}). Il catalogo resta qui sotto.`);
     }
   }
   requestAnimationFrame(frame);
@@ -476,7 +492,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (KEYS.mute.includes(key)) {
     const muted = audio.toggleMuted();
-    hud.toast(muted ? 'AUDIO MUTO' : 'AUDIO ATTIVO');
+    hud.toast(muted ? 'audio muto' : 'audio di nuovo attivo');
     setPaused(false);
     if (!muted && started) playTrack(playlist.current());
   }
@@ -553,8 +569,8 @@ function showFallback(reason) {
 async function boot() {
   const problems = validateStation();
   if (problems.length) {
-    hud.toast('NEGOZIO NON VALIDO');
-    showFallback(`La pianta del negozio non e coerente: ${problems[0]}`);
+    hud.toast('il negozio non si apre, ma il catalogo c e');
+    showFallback(`Un pezzo della pianta non torna (${problems[0]}). Il catalogo resta qui sotto, e si legge lo stesso.`);
     return;
   }
 
@@ -581,17 +597,17 @@ async function boot() {
     // ascoltare. Se il file c e' ma non si legge (JSON tagliato, 404), lo dice
     // invece di far partire una camminata muta.
     hud.setStatus('catalogo non caricato');
-    hud.toast('CATALOGO NON CARICATO');
+    hud.toast('il catalogo non e arrivato: si cammina lo stesso, e si riprova ricaricando');
     console.warn(`catalogo vuoto: la camminata parte ma non c e niente da ascoltare (${describe(catalogError)})`);
   }
 
   if (!canvas) {
-    showFallback('Manca il canvas nella pagina: la scena non ha dove disegnare.');
+    showFallback('In questa pagina non c e il riquadro su cui disegnare: sotto resta il catalogo, ordinato per release.');
     return;
   }
 
   if (!hasWebgl()) {
-    showFallback('Questo browser non espone WebGL, quindi il negozio non si puo disegnare. Succede con l accelerazione hardware disattivata, in modalita risparmio, o dentro un browser che gira senza GPU.');
+    showFallback('Questo browser non riesce a disegnare in 3D adesso (succede con l accelerazione hardware spenta, in risparmio energetico o senza GPU). Il catalogo resta qui sotto, e si legge lo stesso.');
     return;
   }
 
@@ -600,7 +616,7 @@ async function boot() {
     three = await loadThree();
   } catch (error) {
     console.error('three.js non caricato', error);
-    showFallback(`three.js non e arrivato da nessuno dei due CDN (${describe(error)}). Rete, firewall o estensione stanno bloccando unpkg e jsdelivr.`);
+    showFallback(`Il motore 3D non e arrivato (${describe(error)}): rete, firewall o un estensione stanno bloccando unpkg e jsdelivr. Il catalogo resta qui sotto.`);
     return;
   }
 
@@ -609,15 +625,15 @@ async function boot() {
     module = await import('./scene.js');
   } catch (error) {
     console.error('scena non caricata', error);
-    showFallback(`La scena non si e caricata (${describe(error)}). Se hai aperto il sito mentre lo aggiornavo, ricarica: il browser teneva in cache una versione vecchia dei moduli.`);
+    showFallback(`La scena non si e caricata (${describe(error)}). Se il sito era appena stato aggiornato, ricaricare risolve: il browser teneva in cache una versione vecchia dei moduli.`);
     return;
   }
 
   try {
-    scene = module.createScene(canvas, { three });
+    scene = module.createScene(canvas, { three, motion: !prefersStill() });
   } catch (error) {
     console.error('scena non costruita', error);
-    showFallback(`Il negozio non si e costruito (${describe(error)}). Il catalogo resta leggibile qui sotto.`);
+    showFallback(`Il negozio non si e costruito (${describe(error)}). Il catalogo resta qui sotto, e si legge lo stesso.`);
     return;
   }
 

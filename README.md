@@ -184,11 +184,30 @@ Online: <https://toctocduck.github.io/fc-gbc/>, pubblicato dal branch `main`, ca
 La vecchia versione top-down in stile Game Boy Color resta in `/gbc.html`: stessa pianta concettuale, stesso
 catalogo, grafica a tile.
 
+## Una pagina gentile
+
+Il primo messaggio, quello che sta sopra il riquadro prima del clic, non e piu una riga di comandi separati da
+barre oblique in maiuscolo: e una scheda di tre frasi brevi, in minuscolo, che dice cosa succede (la musica parte
+da sola), come si cammina (piano, con WASD o le frecce) e che i comandi completi arrivano con H. Sparisce al primo
+gesto, come prima.
+
+I messaggi brevi dell HUD (brano salvato, torcia scarica, audio muto, stanza all aperto) sono in minuscolo e in
+frase, non in maiuscolo telegrafico, e restano tre secondi e mezzo con una dissolvenza di poco piu di tre decimi
+invece di sparire di colpo. Il tempo sta in `hud.toast`, la dissolvenza nella classe `is-out` di `.toast`.
+
+Chi ha chiesto al sistema meno movimento (`prefers-reduced-motion: reduce`) non ha la testa che dondola a ogni
+passo ne l iPod che oscilla in mano: `main.js` legge la preferenza una volta e la passa come `motion: false` a
+`createScene`, che la gira a `eyePosition` (ampiezza del dondolio, ora un secondo argomento) e a `createIpod`
+(dondolio della mano). Il disegno, la camminata e la torcia non cambiano.
+
+Premere Invio lontano dalla porta non e piu un rimprovero: la prima volta una riga dice dove si trova la
+scaletta, poi il tasto sta zitto per il resto della camminata.
+
 ## Comandi
 
 | comando | cosa fa |
 | --- | --- |
-| `npm test` | 57 test senza browser: percorso generato, corridoi bassi, proporzioni, cortili senza soffitto con parapetti e nebbia piu' rada, catalogo completo 59/289 con il moniker di ogni release, shuffle senza ripetizioni immediate, preferiti, formato della m3u, pannello della scaletta, focus della porta, arredi solidi, iPod agganciato alla camera |
+| `npm test` | 58 test senza browser: percorso generato, corridoi bassi, proporzioni, cortili senza soffitto con parapetti e nebbia piu' rada, catalogo completo 59/289 con il moniker di ogni release, shuffle senza ripetizioni immediate, preferiti, formato della m3u, pannello della scaletta, focus della porta, arredi solidi, iPod agganciato alla camera, dondolio della testa spento con meno movimento |
 | `npm run test:station` | partita simulata: flood fill su una griglia da mezzo metro con le collisioni vere, ogni stanza raggiungibile, cammino fino alla porta in fondo e ritorno |
 | `npm run test:keys` | i tasti senza browser: Shift premuto e rilasciato nell'ordine che lasciava il tasto dentro, corsa, comandi sovrapposti, azzeramento quando la pagina perde il fuoco |
 | `npm run test:help` | la barra dei comandi, i tre tasti del trasporto e l'aiuto con H sopra un DOM finto: ogni tasto di `KEYS` ha la sua riga, la barra mostra solo le righe scelte, PRIMA e DOPO chiamano i brani, PAUSA diventa PLAY, il pannello si apre e si chiude, e ogni id cercato dall'HUD esiste nella pagina |

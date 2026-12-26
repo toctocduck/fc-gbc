@@ -193,13 +193,20 @@ export function createHud(options = {}) {
     show(nodes['station-now'], Boolean(text));
   }
 
+  // Un messaggio dura abbastanza da essere letto senza rincorrerlo, poi si
+  // spegne con una dissolvenza invece di sparire di colpo.
   function toast(text) {
     const node = nodes.toast;
     if (!node) return;
     node.textContent = text;
+    node.classList.remove('is-out');
     show(node, true);
     clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => show(node, false), 2600);
+    clearTimeout(toast.fade);
+    toast.timer = setTimeout(() => {
+      node.classList.add('is-out');
+      toast.fade = setTimeout(() => show(node, false), 320);
+    }, 3400);
   }
 
   // La scaletta: quello che si e' salvato camminando, nell'ordine in cui e' stato
@@ -274,7 +281,7 @@ export function createHud(options = {}) {
 
     const download = button(tracks.length ? 'SCARICA LA M3U' : 'NIENTE DA SCARICARE', 'primary', () => {
       if (!tracks.length) {
-        toast('SALVA ALMENO UN BRANO');
+        toast('la scaletta e ancora vuota: si salva camminando, con E');
         return;
       }
       onDownload(tracks);

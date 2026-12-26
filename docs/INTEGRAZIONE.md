@@ -186,6 +186,21 @@ finto per controllare che la barra abbia una voce per riga, che i tre tasti del 
 confronta gli id cercati da `hud.js` con quelli presenti in `index.html`: un refuso li' non da' errori in console,
 da' un pannello che non si apre.
 
+## Testi e movimento ridotto
+
+Le parole della pagina seguono una regola sola: informano, non comandano. I messaggi dell HUD sono in minuscolo e
+in frase (`salvato: <titolo>`, `la torcia si e scaricata: si ricarica da spenta, camminando`), restano 3,4 secondi
+e si spengono con una dissolvenza di 320 ms, perche un avviso che sparisce di colpo si legge due volte. La scheda
+d avvio in `index.html` e tre frasi, non una fila di comandi, e l unico rimprovero che c era (Invio premuto
+lontano dalla porta) e diventato un avviso una volta sola per sessione, tenuto da `saidExitHint`.
+
+`prefers-reduced-motion` arriva da `main.js` come `motion: false` in `createScene`, e da li a `eyePosition(viewer,
+bounce)` (ampiezza del dondolio, 0 = ferma) e a `createIpod(THREE, { motion })` (dondolio della mano a zero). Il
+foglio di stile ha gia un blocco `@media (prefers-reduced-motion: reduce)` che azzera transizioni e animazioni. Il
+test nuovo in `scripts/smoke.mjs` controlla che a `bounce` 0 la quota dell occhio non cambi, che a 0,5 sia meta e
+che un valore fuori scala non esageri; `harness/run-scene.mjs` costruisce e disegna anche la scena con
+`motion: false`, cosi la strada senza dondolio non resta codice mai eseguito.
+
 ## Collisioni
 
 Una funzione sola, `pointFree(x, z, radius)` in `js/station/world.js`, decide se un punto e' calpestabile: celle

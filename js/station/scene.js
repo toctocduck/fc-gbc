@@ -308,7 +308,7 @@ export function neonTexture(text, color = COLORS.neon) {
 
 
 export function createScene(canvas, options = {}) {
-  const { three = null } = options;
+  const { three = null, motion = true } = options;
   if (three) installThree(three);
   ensureThree();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'low-power' });
@@ -1072,7 +1072,7 @@ export function createScene(canvas, options = {}) {
   // Il lettore che si tiene in mano: sta davanti alla camera, in basso a destra,
   // con il cavo delle cuffie che esce dall'inquadratura. Non e' un menu: e'
   // quello che si sta ascoltando, sempre visibile.
-  const ipod = createIpod(THREE, { document: globalThis.document });
+  const ipod = createIpod(THREE, { document: globalThis.document, motion });
   camera.add(ipod.group);
 
   // ------------------------------------------------------------------ la torcia
@@ -1161,7 +1161,7 @@ export function createScene(canvas, options = {}) {
     render(viewer, dtMs = 16) {
       const dt = Math.min(dtMs, 90) / 1000;
       elapsed += dt;
-      const eye = eyePosition(viewer);
+      const eye = eyePosition(viewer, motion ? 1 : 0);
       camera.position.set(eye.x, eye.y, eye.z);
       camera.rotation.set(viewer.pitch, viewer.yaw, 0);
 

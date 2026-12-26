@@ -58,9 +58,11 @@ export function stepViewer(viewer, intent = {}, dt = 0.016) {
 }
 
 // L'ampiezza del passo cresce con la velocita': a 3 m/s la testa balla di piu'.
-export function eyePosition(viewer) {
+// `bounce` a zero toglie il dondolio: serve a chi ha chiesto meno movimento al
+// sistema. Il resto della camminata non cambia, la testa resta alta.
+export function eyePosition(viewer, bounce = 1) {
   const speed = viewer.speed || 0;
-  const amplitude = 0.018 + Math.min(0.026, speed * 0.007);
+  const amplitude = (0.018 + Math.min(0.026, speed * 0.007)) * Math.max(0, Math.min(1, bounce));
   return { x: viewer.x, y: viewer.eyeY + Math.sin(viewer.bob) * amplitude, z: viewer.z };
 }
 

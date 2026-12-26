@@ -78,6 +78,9 @@ function clock(seconds) {
 
 export function createIpod(THREE, options = {}) {
   const doc = options.document || globalThis.document;
+  // Con meno movimento richiesto l'iPod resta in mano, fermo: il dondolio e'
+  // quello che da' fastidio, non il fatto di vederlo.
+  const still = options.motion === false;
   const group = new THREE.Group();
 
   // Corpo: 9.3 x 15.5 cm, lo spessore di un Classic. Giallo pieno, opaco.
@@ -342,9 +345,9 @@ export function createIpod(THREE, options = {}) {
     // niente. Il dondolio e' quello di una mano che cammina.
     tick(elapsed, moving) {
       state.sway += 0.016;
-      const bob = Math.sin(state.sway * 1.7) * (moving ? 0.006 : 0.0022);
+      const bob = still ? 0 : Math.sin(state.sway * 1.7) * (moving ? 0.006 : 0.0022);
       group.position.y = -0.175 + bob;
-      group.rotation.z = 0.10 + Math.sin(state.sway * 1.1) * (moving ? 0.03 : 0.012);
+      group.rotation.z = 0.10 + (still ? 0 : Math.sin(state.sway * 1.1) * (moving ? 0.03 : 0.012));
       const signature = `${state.track ? state.track.id || state.track.title : ''}|${Math.round(state.elapsed)}|${state.saved}|${state.paused}`;
       if (signature !== state.lastSignature || elapsed - state.lastDraw > 0.25) {
         state.lastSignature = signature;

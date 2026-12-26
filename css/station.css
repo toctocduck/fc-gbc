@@ -351,22 +351,37 @@ body[data-started="1"] .transport { display: flex; }
 
 .prompt:hover { background: var(--screen); color: #100a17; }
 
+/* Il primo messaggio: poche righe, in minuscolo, e sparisce al primo clic.
+   Prima era una riga sola di barre oblique in maiuscolo, che sembrava un
+   contratto da firmare. */
 .start-hint {
   position: absolute;
   left: 50%;
   bottom: 1.1rem;
   transform: translateX(-50%);
   margin: 0;
-  padding: 0.35rem 0.7rem;
-  width: max-content;
-  max-width: 92%;
-  text-align: center;
-  font-size: 0.66rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  padding: 0.7rem 0.95rem;
+  width: min(24rem, 92%);
+  text-align: left;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
   color: var(--dim);
-  background: rgba(16, 10, 23, 0.55);
+  background: rgba(16, 10, 23, 0.68);
+  border: 1px solid var(--line);
 }
+
+.start-hint p { margin: 0 0 0.35rem; }
+.start-hint p:last-child { margin-bottom: 0; }
+
+.start-title {
+  font-size: 0.66rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--screen);
+}
+
+.start-more { color: var(--ink); }
 
 body[data-started="1"] .start-hint { display: none; }
 
@@ -386,6 +401,31 @@ body[data-started="1"] .start-hint { display: none; }
 
 .panel[hidden],
 .fallback[hidden],
+/* I messaggi brevi: in basso, sopra la barra dei comandi, in minuscolo. Restano
+   tre secondi e mezzo e poi si spengono, perche' non c'e' niente da confermare. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 6.4rem;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.5rem 0.85rem;
+  max-width: min(30rem, 88vw);
+  text-align: center;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  color: var(--screen);
+  background: rgba(16, 10, 23, 0.88);
+  border: 1px solid rgba(83, 232, 255, 0.35);
+  pointer-events: none;
+  z-index: 12;
+  opacity: 1;
+  transition: opacity 0.32s linear;
+}
+
+.toast.is-out { opacity: 0; }
+
 .toast[hidden] { display: none; }
 
 .panel-card {
@@ -533,7 +573,7 @@ body[data-started="1"] .start-hint { display: none; }
   .stage { inset: 0 0 2.9rem 0; padding: 0.4rem; }
   .frame { width: 100%; }
   .colophon { height: 2.9rem; gap: 0.8rem; letter-spacing: 0.1em; }
-  .toast { bottom: 3.6rem; }
+  .toast { bottom: 9rem; }
   .hud { padding: 0.6rem 0.7rem; }
   .track { grid-template-columns: 1.8rem 1fr auto; font-size: 0.84rem; }
 }
