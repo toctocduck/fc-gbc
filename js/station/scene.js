@@ -788,15 +788,19 @@ export function createScene(canvas, options = {}) {
   // sarebbero soltanto arredi sbagliati invece che battute. La texture si
   // disegna al volo, una per targa, e il testo e' quello che il chiamante ha
   // messo nell'arredo.
-  const plaque = (text, width = 0.92, height = 0.32) => {
-    const map = makeTexture(160, 56, (pen, w, h) => {
+  const plaque = (text, width = 1.0, height = 0.36) => {
+    // La targa e' piccola ma va letta da vicino, e a 320x240 "vicino" vuol dire
+    // un metro: la texture e' quindi piu' definita di quanto la scena userebbe
+    // per un muro, e il carattere e' grosso. Una didascalia illeggibile e' una
+    // didascalia che non c'e'.
+    const map = makeTexture(256, 96, (pen, w, h) => {
       pen.fillStyle = '#c9a227';
       pen.fillRect(0, 0, w, h);
       pen.strokeStyle = '#2a2112';
-      pen.lineWidth = 4;
-      pen.strokeRect(3, 3, w - 6, h - 6);
+      pen.lineWidth = 5;
+      pen.strokeRect(4, 4, w - 8, h - 8);
       pen.fillStyle = '#241c10';
-      pen.font = 'bold 14px monospace';
+      pen.font = 'bold 21px monospace';
       pen.textAlign = 'center';
       pen.textBaseline = 'middle';
       const words = String(text || '').toUpperCase().split(' ');
@@ -804,7 +808,7 @@ export function createScene(canvas, options = {}) {
       let line = '';
       words.forEach((word) => {
         const next = line ? `${line} ${word}` : word;
-        if (next.length > 18 && line) {
+        if (next.length > 16 && line) {
           lines.push(line);
           line = word;
         } else {

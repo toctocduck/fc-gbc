@@ -591,22 +591,22 @@ const SIZES = {
   umbrellaStand: { width: 0.9, depth: 0.9, height: 1.6, place: 'floor', solid: true },
   chairWall: { width: 0.8, depth: 0.8, height: 1.1, place: 'floor', solid: true },
   ducks: { width: 2.0, depth: 1.0, height: 0.8, place: 'floor', solid: true },
-  wetSign: { width: 0.7, depth: 0.6, height: 0.9, place: 'floor', solid: false },
+  wetSign: { width: 0.7, depth: 0.6, height: 0.9, place: 'floor', solid: true },
   trolley: { width: 1.1, depth: 0.7, height: 1.1, place: 'floor', solid: true },
   machine: { width: 1.1, depth: 0.8, height: 1.6, place: 'floor', solid: true },
   cones: { width: 1.7, depth: 0.8, height: 0.75, place: 'floor', solid: false },
   carousel: { width: 2.7, depth: 2.7, height: 1.2, place: 'floor', solid: true },
   boxes: { width: 1.5, depth: 1.0, height: 1.5, place: 'floor', solid: true },
   barrier: { width: 2.0, depth: 0.5, height: 1.0, place: 'floor', solid: false },
-  roofBox: { width: 0.9, depth: 0.7, height: 1.2, place: 'floor', solid: false },
+  roofBox: { width: 0.9, depth: 0.7, height: 1.2, place: 'floor', solid: true },
   // La sedia a sdraio sta dentro le palline come lo scivolo: e' il posto in cui
   // un adulto aspetta un bambino che non arrivera' mai.
   deckchair: { width: 1.0, depth: 1.8, height: 1.0, place: 'floor', solid: true, inPit: true },
-  gnome: { width: 0.7, depth: 0.7, height: 1.3, place: 'floor', solid: false },
-  busStop: { width: 0.7, depth: 0.7, height: 2.4, place: 'floor', solid: false },
-  scarecrow: { width: 1.6, depth: 0.6, height: 2.1, place: 'floor', solid: false },
+  gnome: { width: 0.7, depth: 0.7, height: 1.3, place: 'floor', solid: true },
+  busStop: { width: 0.7, depth: 0.7, height: 2.4, place: 'floor', solid: true },
+  scarecrow: { width: 1.6, depth: 0.6, height: 2.1, place: 'floor', solid: true },
   rake: { width: 0.9, depth: 1.8, height: 1.5, place: 'floor', solid: false },
-  postbox: { width: 0.8, depth: 0.8, height: 1.4, place: 'floor', solid: false },
+  postbox: { width: 0.8, depth: 0.8, height: 1.4, place: 'floor', solid: true },
   // La statua: `tall` vuol dire che non si taglia all'altezza della stanza.
   // E' l'unica cosa del percorso piu' alta di un uomo, ed e' all'aperto, dove
   // sopra il parapetto non c'e' nessun soffitto da sfondare.
