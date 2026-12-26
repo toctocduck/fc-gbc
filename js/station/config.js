@@ -1,9 +1,10 @@
-// Costanti del negozio. Unita': metri. La risoluzione interna e' quella di una
-// console a 32 bit, non quella dello schermo: 320x240 ingranditi con i pixel
-// quadrati, cosi' il gioco ha lo stesso peso visivo su ogni monitor.
+// Costanti del negozio. Unita': metri. La risoluzione interna non e' quella
+// dello schermo: 640x480, il doppio dei 320x240 di prima, ingranditi con i
+// pixel quadrati. Il disegno resta grosso e i pixel restano quadrati, ma i
+// dettagli che ci stanno dentro sono il doppio.
 import { TORCH_DEFAULTS } from './torch.js';
 
-export const RES = { w: 320, h: 240 };
+export const RES = { w: 640, h: 480 };
 
 export const CELL = 3.2;        // lato di una cella della griglia
 
