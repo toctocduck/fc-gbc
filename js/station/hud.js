@@ -5,6 +5,7 @@
 // Le funzioni prendono il document come parametro: i test usano un DOM finto.
 import { formatTime, formatTotal, releaseTotal, releasePageUrl } from '../catalog.js';
 import { SHOP } from './config.js';
+import { COMMANDS, TOUCH_NOTES, commandRows, stripRows } from './commands.js';
 
 function makeEl(doc) {
   return (tag, className, text) => {
@@ -18,6 +19,7 @@ function makeEl(doc) {
 const IDS = [
   'station-status', 'station-progress', 'station-prompt', 'station-now',
   'station-torch', 'station-torch-bar', 'station-torch-value', 'station-listen',
+  'station-keys',
   'panel', 'panel-kicker', 'panel-title', 'panel-meta', 'panel-body', 'panel-actions',
   'station-room', 'toast', 'station-fallback', 'station-fallback-body',
 ];
@@ -30,6 +32,7 @@ export function createHud(options = {}) {
   const onRemove = options.onRemove || (() => {});
   const onPrompt = options.onPrompt || (() => {});
   const onTorch = options.onTorch || (() => {});
+  const onHelp = options.onHelp || (() => {});
 
   const nodes = {};
   IDS.forEach((id) => {
@@ -95,6 +98,48 @@ export function createHud(options = {}) {
     if (bar && bar.style) bar.style.width = `${level}%`;
     const value = nodes['station-torch-value'];
     if (value) value.textContent = state.dead ? 'SCARICA' : `${Math.round(level)}%`;
+  }
+
+  // La barra dei comandi: le sette righe essenziali, sempre in basso mentre si
+  // cammina. Un tasto e una parola, niente frasi: chi non la vuole leggere non
+  // la legge, e chi la tocca apre l'aiuto.
+  function setCommands(rows = COMMANDS) {
+    const strip = nodes['station-keys'];
+    if (!strip) return [];
+    const chips = stripRows(rows).map((row) => {
+      const chip = el('span', 'key');
+      chip.append(el('kbd', null, row.keys), el('span', 'key-label', row.label));
+      return chip;
+    });
+    strip.replaceChildren(...chips);
+    return chips;
+  }
+
+  // L'aiuto con H: la stessa tabella, con la riga che spiega. Il pannello e'
+  // quello della scaletta, quindi si chiude con Esc, con H o con il pulsante, e
+  // mentre e' aperto il tempo della torcia si ferma e il corpo non cammina.
+  function helpPanel(context = {}) {
+    const rows = commandRows(context.rows || COMMANDS);
+    const body = el('div', 'help-body');
+    const list = el('dl', 'key-list');
+    rows.forEach((row) => {
+      const term = el('dt', null, row.keys);
+      const detail = el('dd');
+      detail.append(el('span', 'key-name', row.label));
+      if (row.note) detail.append(el('span', 'key-note', row.note));
+      list.append(term, detail);
+    });
+    body.append(list);
+    body.append(el('p', 'key-touch', `Con le dita: ${TOUCH_NOTES.join('; ')}.`));
+    body.append(el('p', 'key-touch', 'Il pannello si chiude con H, con Esc o con il pulsante. Mentre e aperto il tempo si ferma.'));
+    return open({
+      kind: 'help',
+      kicker: 'COMANDI',
+      title: 'COME SI CAMMINA',
+      meta: `${rows.length} comandi, H per richiuderli`,
+      body,
+      actions: [button('CHIUDI', 'ghost', close)],
+    });
   }
 
   // Mentre si ascolta: la musica e' quasi muta e la stanza si sente. Un segno
@@ -235,6 +280,14 @@ export function createHud(options = {}) {
   nodes['station-prompt']?.addEventListener('click', () => onPrompt());
   // Senza tastiera, la torcia si accende toccando la batteria.
   nodes['station-torch']?.addEventListener('click', () => onTorch());
+  // La barra dei comandi si tocca per aprire l'aiuto, o per chiudere quello che
+  // c'e' gia' aperto: su un telefono non esistono ne H ne Esc.
+  nodes['station-keys']?.addEventListener('click', () => {
+    if (state.open && state.open.kind === 'help') close();
+    else onHelp();
+  });
+
+  setCommands();
 
   return {
     setStatus,
@@ -243,6 +296,8 @@ export function createHud(options = {}) {
     setPrompt,
     setTorch,
     setListen,
+    setCommands,
+    helpPanel,
     setNowPlaying,
     toast,
     playlistPanel,

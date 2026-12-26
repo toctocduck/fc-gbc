@@ -80,6 +80,7 @@ const hud = createHud({
   },
   onPrompt: () => useExit(),
   onTorch: () => toggleTorch(),
+  onHelp: () => openHelp(),
 });
 
 function describe(error) {
@@ -253,6 +254,9 @@ function applyTorch(state, force = false) {
 }
 
 function toggleTorch() {
+  // Col pannello aperto il tempo e' fermo: accendere la torcia li' sarebbe solo
+  // un modo per consumarla mentre si legge.
+  if (hud.isOpen()) return;
   const wasOn = torch.isOn();
   const on = torch.toggle();
   if (!on && !wasOn) {
@@ -265,6 +269,29 @@ function toggleTorch() {
   }
   applyTorch(torch.state(), true);
   if (scene) scene.torch(torch.state());
+}
+
+// --------------------------------------------------------------- comandi
+// H apre la tabella dei comandi nello stesso pannello della scaletta, e con H si
+// richiude. Serve anche a chi arriva senza sapere che F accende la torcia.
+function openHelp() {
+  if (hud.isOpen()) hud.close();
+  audio.blip(640, 0.04);
+  hud.helpPanel();
+  try {
+    document.exitPointerLock?.();
+  } catch (error) {
+    // nessun lock attivo
+  }
+}
+
+function toggleHelp() {
+  const panel = hud.current();
+  if (panel && panel.kind === 'help') {
+    hud.close();
+    return;
+  }
+  openHelp();
 }
 
 function updateRoom() {
@@ -367,6 +394,11 @@ window.addEventListener('keydown', (event) => {
   }
   if (KEYS.close.includes(key) && hud.isOpen()) {
     hud.close();
+    return;
+  }
+  if (KEYS.help.includes(key)) {
+    event.preventDefault();
+    toggleHelp();
     return;
   }
   if (KEYS.torch.includes(key)) {

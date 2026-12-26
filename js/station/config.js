@@ -84,4 +84,5 @@ export const KEYS = {
   run: ['Shift', 'ShiftLeft', 'ShiftRight'],
   torch: ['f', 'F'],
   listen: ['c', 'C'],
+  help: ['h', 'H'],
 };

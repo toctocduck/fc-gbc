@@ -196,6 +196,86 @@ button { font: inherit; color: inherit; }
 
 .torch-value { min-width: 3.4rem; }
 
+/* La barra dei comandi: tasti e parole, in fondo, mentre si cammina. */
+.hud-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+
+.keys {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.7rem;
+  align-self: flex-start;
+  margin: 0;
+  max-width: 100%;
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--screen);
+  opacity: 0.5;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: opacity 0.2s linear;
+}
+
+.keys:hover,
+.keys:focus-within { opacity: 0.9; }
+
+/* Prima del primo gesto c'e' il riquadro con le istruzioni: la barra arriva
+   dopo, quando si comincia a camminare, e non si sovrappone a quel testo. */
+body[data-started="1"] .keys { display: flex; }
+
+.keys .key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.keys kbd {
+  font: inherit;
+  padding: 0.02rem 0.28rem;
+  border: 1px solid rgba(83, 232, 255, 0.32);
+  background: rgba(16, 10, 23, 0.5);
+  color: var(--screen);
+}
+
+.keys .key-label { color: var(--dim); letter-spacing: 0.08em; }
+
+/* L'aiuto: la stessa tabella, con la riga che spiega. */
+.key-list {
+  display: grid;
+  grid-template-columns: minmax(4.4rem, auto) 1fr;
+  gap: 0.5rem 0.9rem;
+  margin: 0 0 1rem;
+  align-items: baseline;
+}
+
+.key-list dt {
+  justify-self: end;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  color: var(--screen);
+  padding: 0.08rem 0.4rem;
+  border: 1px solid rgba(83, 232, 255, 0.32);
+  background: rgba(16, 10, 23, 0.6);
+}
+
+.key-list dd {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.key-name { color: var(--ink); font-size: 0.88rem; }
+.key-note { color: var(--dim); font-size: 0.76rem; }
+.key-touch { margin: 0.5rem 0 0; color: var(--dim); font-size: 0.78rem; }
+
 /* Ascoltare: la musica scende, la stanza sale, e in alto compare una parola. */
 .listen {
   align-self: center;

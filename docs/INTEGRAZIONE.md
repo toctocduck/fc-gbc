@@ -141,6 +141,26 @@ il ronzio sintetico, che anzi sale.
 Il quarto effetto non ha un modulo: `scene.markVisited(id)` abbassa all'84 per cento le lampade della stanza che
 si e' appena lasciata, e `main.js` la chiama quando cambia l'id della stanza sotto i piedi.
 
+## La barra dei comandi e l'aiuto
+
+`js/station/commands.js` e' una tabella sola: undici righe con i tasti da mostrare, la descrizione, una nota
+facoltativa, i nomi di `KEYS` che la riga documenta e il flag `strip`. `hud.js` la legge in due modi: `setCommands`
+disegna nella barra in basso le righe con `strip` (otto: WASD, Shift, F, C, E, N P, L, H) come `kbd` piu' etichetta,
+e `helpPanel` apre la tabella intera nello stesso pannello della scaletta, con `kind: 'help'`, quindi si chiude con
+H, con Esc o con il pulsante e mentre e' aperta il corpo non cammina e la torcia non consuma.
+
+Il pannello ha una classe `help-body` con una `dl.key-list`: i tasti a sinistra, la spiegazione a destra, la nota
+sotto. Le note per il touch stanno in `TOUCH_NOTES` nello stesso file, perche' su un telefono la barra e' anche il
+pulsante che apre l'aiuto: `hud.js` le mette un listener che chiama `onHelp`, e in `main.js` `openHelp` chiude
+quello che c'e' gia' aperto, suona un blip e toglie il pointer lock.
+
+La tabella non puo' invecchiare: `scripts/smoke-help.mjs` (`npm run test:help`, 47 controlli) verifica che ogni
+chiave di `KEYS` sia documentata (`undocumentedCommands`), che nessuna riga nomini un comando inesistente
+(`unknownCommands`), che le righe della barra siano un sottoinsieme proprio, e costruisce l'HUD vero su un DOM
+finto per controllare che la barra abbia una voce per riga e che il pannello contenga `2 * righe` elementi. In piu'
+confronta gli id cercati da `hud.js` con quelli presenti in `index.html`: un refuso li' non da' errori in console,
+da' un pannello che non si apre.
+
 ## Collisioni
 
 Una funzione sola, `pointFree(x, z, radius)` in `js/station/world.js`, decide se un punto e' calpestabile: celle

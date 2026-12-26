@@ -99,6 +99,23 @@ sta in `js/station/listen.js`.
 Il quarto effetto e' passivo: la stanza che si lascia resta un po' piu' scura (le sue lampade all'84 per cento).
 Non e' memoria del giocatore, e' memoria del posto: il percorso davanti resta la parte piu' leggibile della pianta.
 
+## I comandi in basso
+
+La tabella dei comandi sta in `js/station/commands.js`, non nel markup: undici righe, ognuna con i tasti, cosa
+fanno, una nota dove serve e i nomi dei comandi di `KEYS` che documenta. Otto di quelle righe hanno `strip: true`
+e finiscono nella barra in basso, sempre visibile mentre si cammina, a mezza opacita: WASD, Shift, F, C, E, N P, L
+e H. Le altre tre (Invio, M, Esc) si leggono solo con H, perche' sulla barra non ci stanno senza coprire il gioco.
+
+H apre il pannello dei comandi, lo stesso pannello della scaletta, quindi si chiude con H, con Esc o con il
+pulsante, e mentre e' aperto il corpo non cammina e il tempo della torcia si ferma. Dentro c'e' la tabella
+completa e le note per chi gioca con le dita: meta' schermo a sinistra per muoversi, meta' a destra per guardare,
+la batteria in alto da toccare.
+
+Il vincolo e' che la tabella non invecchi: `npm run test:help` confronta `KEYS` con le righe documentate e
+fallisce se un tasto esiste e non e' scritto da nessuna parte, o se una riga nomina un comando che non esiste.
+Controlla anche che ogni id cercato da `hud.js` esista in `index.html`, perche' un refuso li' e' un pannello che
+non si apre senza nessun errore in console.
+
 ## Perche' in prima persona, e perche' cosi'
 
 Quattro riferimenti dichiarati, nessuno copiato. La simulazione di esplorazione giapponese di fine anni Novanta
@@ -130,8 +147,8 @@ si allarga appena), puntamento con il mouse (pointer lock) o con il pollice dest
 aggiornato mentre si cammina, shuffle senza ripetizioni immediate, salvataggio e rimozione dei preferiti,
 pannello con la scaletta, scarico della m3u, porta in fondo con la sua targa, ronzio ambientale sintetico, mute,
 nome del locale corrente in alto, torcia con la batteria che si consuma e si ricarica, sagoma visibile solo al
-buio, ascolto con C, stanze gia' attraversate un po' piu' scure, fallback testuale se WebGL o three.js non
-arrivano.
+buio, ascolto con C, barra dei comandi in basso e aiuto con H, stanze gia' attraversate un po' piu' scure,
+fallback testuale se WebGL o three.js non arrivano.
 
 Nessun brano parte da solo prima di un gesto dell'utente: i browser lo bloccano. Il primo clic o tasto sblocca
 l'audio e fa partire il primo brano dello shuffle, insieme al pointer lock che serve comunque per guardarsi
@@ -167,17 +184,20 @@ catalogo, grafica a tile.
 | `npm test` | 57 test senza browser: percorso generato, corridoi bassi, proporzioni, cortili senza soffitto con parapetti e nebbia piu' rada, catalogo completo 59/289 con il moniker di ogni release, shuffle senza ripetizioni immediate, preferiti, formato della m3u, pannello della scaletta, focus della porta, arredi solidi, iPod agganciato alla camera |
 | `npm run test:station` | partita simulata: flood fill su una griglia da mezzo metro con le collisioni vere, ogni stanza raggiungibile, cammino fino alla porta in fondo e ritorno |
 | `npm run test:keys` | i tasti senza browser: Shift premuto e rilasciato nell'ordine che lasciava il tasto dentro, corsa, comandi sovrapposti, azzeramento quando la pagina perde il fuoco |
+| `npm run test:help` | la barra dei comandi e l'aiuto con H sopra un DOM finto: ogni tasto di `KEYS` ha la sua riga, la barra mostra solo le righe scelte, il pannello si apre e si chiude, e ogni id cercato dall'HUD esiste nella pagina |
 | `npm run test:mechanics` | torcia, sagoma e ascolto senza browser: novanta secondi di luce, ricarica a piedi e da fermo, sfarfallio sotto soglia, sagoma dentro i limiti di tutte le stanze, attesa e cooldown dell'ascolto |
 | `npm run test:headless` | partita simulata della versione Game Boy: quattro porte, jukebox, salvataggio |
 | `npm run test:scene` | costruisce la scena vera con un three.js finto e la disegna per dodici frame: prende gli errori di codice, non quelli di resa |
 | `npm run licences` | valida `assets/manifest.json` e rifiuta licenze non ammesse o file non dichiarati |
-| `npm run check` | tutti e sette, in fila |
+| `npm run check` | tutti e otto, in fila |
 | `npm run catalog` | rigenera `data/catalog.json` leggendo `data/playlist.m3u` |
 | `npm run serve` | server statico locale sulla porta 8080 |
 
 Comandi in gioco: WASD o frecce per muoversi, mouse per guardare, Shift per correre, F per la torcia, C tenuto
-premuto per ascoltare, E per salvare o togliere il brano, N e P per cambiare brano, L per la scaletta, Invio
-davanti alla porta in fondo per scaricare la m3u, M per il silenzio, Esc per chiudere i pannelli. Su touch: meta' schermo sinistra per muoversi (pollice oltre il bordo
+premuto per ascoltare, E per salvare o togliere il brano, N e P per cambiare brano, L per la scaletta, H per la
+tabella dei comandi, Invio davanti alla porta in fondo per scaricare la m3u, M per il silenzio, Esc per chiudere
+i pannelli. In basso, durante la camminata, resta una barra con gli otto comandi essenziali, e la barra stessa si
+tocca per aprire l'aiuto su un telefono. Su touch: meta' schermo sinistra per muoversi (pollice oltre il bordo
 per correre), meta' destra per guardare, barra in basso per i comandi dell'iPod.
 
 ## Struttura
@@ -196,6 +216,7 @@ js/station/ipod.js      l'iPod: corpo, schermo su canvas, copertina, cuore, cavo
 js/station/torch.js     la batteria della torcia: consumo, ricarica, sfarfallio (nessun DOM)
 js/station/presence.js  dove sta la sagoma, e quando non c'e' posto per lei
 js/station/listen.js    attesa e cooldown dell'ascolto
+js/station/commands.js  la tabella dei comandi: barra in basso e aiuto con H
 js/station/sim.js       movimento, collisioni a cerchio, bob, focus per distanza e cono
 js/station/scene.js     three.js: geometria, texture procedurali, cielo, nebbia per stanza, torcia, sagoma, mano
 js/station/hud.js       livello HTML: stato, prompt, scaletta, toast, fallback
