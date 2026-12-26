@@ -433,7 +433,7 @@ test('dialogo: pagine, chiusura, nessun disegno', () => {
   assertEqual(game.mode, 'dialogue', 'modo dialogo');
   assertEqual(dialogueEvent.index, 0, 'indice della pagina');
   assertEqual(dialogueEvent.pages, 1, 'tre battute stanno in una pagina');
-  assertEqual(dialogueEvent.speaker, 'ARTISTA', 'nome del relatore');
+  assertEqual(dialogueEvent.speaker, 'ARTIST', 'speaker name');
 
   input.press('a');
   const closed = updateGame(game, input, 16);
@@ -481,7 +481,7 @@ test('porta senza release: messaggio, non crash', () => {
   input.press('a');
   const events = updateGame(game, input, 16);
   assert(events.some((event) => event.type === 'dialogue'), 'deve parlare, non aprire un pannello vuoto');
-  assert(game.dialogue.pages[0].join(' ').includes('VUOTA'), 'messaggio comprensibile');
+  assert(game.dialogue.pages[0].join(' ').includes('EMPTY'), 'a message you can understand');
 });
 
 test('brano senza stream: toast, non silenzio', () => {
@@ -500,7 +500,7 @@ test('brano senza stream: toast, non silenzio', () => {
   input.press('a');
   const events = updateGame(game, input, 16);
   assert(events.some((event) => event.type === 'play-missing'), 'evento play-missing');
-  assertEqual(game.toast, 'STREAM NON DISPONIBILE', 'toast esplicito');
+  assertEqual(game.toast, 'NO STREAM AVAILABLE', 'explicit toast');
 });
 
 test('jukebox, cambio brano e uscita', () => {
@@ -533,7 +533,7 @@ test('cambio schermata durante il passo', () => {
   const events = updateGame(game, input, 16);
   assert(events.some((event) => event.type === 'screen'), 'evento screen');
   assertEqual(game.screenIndex, 1, 'schermata a destra');
-  assertEqual(game.label, 'PAR', 'etichetta hud');
+  assertEqual(game.label, 'PARK', 'HUD label');
   assertEqual(screenIndexOf(20, 7), 1, 'la cella di arrivo sta nella schermata di destra');
   assertEqual(game.player.moving, false, 'il passo viene completato subito');
 });
@@ -545,7 +545,7 @@ test('ritorno al titolo e mute', () => {
   game.mode = 'world';
   input.press('mute');
   const muted = updateGame(game, input, 16);
-  assert(muted.some((event) => event.type === 'toast' && event.text === 'AUDIO OFF'), 'toast del mute');
+  assert(muted.some((event) => event.type === 'toast' && event.text === 'SOUND OFF'), 'mute toast');
   input.press('back');
   const back = updateGame(game, input, 16);
   assertEqual(game.mode, 'title', 'back porta al titolo');
@@ -678,19 +678,19 @@ test('il livello HTML mostra tracklist e dialoghi senza toccare il DOM vero', ()
   refreshStats(game);
 
   ui.syncHud(game);
-  assertEqual(node('hud-label').textContent, 'VIL', 'etichetta HUD');
+  assertEqual(node('hud-label').textContent, 'VIL', 'HUD label');
   assertEqual(node('title-stats').textContent.includes('4 release'), true, 'statistiche nel titolo');
 
   game.mode = 'dialogue';
-  ui.apply(game, [{ type: 'dialogue', speaker: 'ARTISTA', page: ['CIAO'], index: 1, pages: 3 }]);
-  assertEqual(node('dialogue-speaker').textContent, 'ARTISTA', 'nome del relatore');
+  ui.apply(game, [{ type: 'dialogue', speaker: 'ARTIST', page: ['HELLO'], index: 1, pages: 3 }]);
+  assertEqual(node('dialogue-speaker').textContent, 'ARTIST', 'speaker name');
   assertEqual(node('dialogue-text').children.length, 1, 'una riga');
   assertEqual(node('dialogue-page').textContent, '2/3', 'contatore delle pagine');
   assertEqual(doc.body.dataset.mode, 'dialogue', 'modo sul body');
 
   game.mode = 'panel';
   ui.apply(game, [{ type: 'panel', panel: { kind: 'door', door: '1', release, pageUrl: 'https://tommasocroce.it/voyages/' } }]);
-  assertEqual(node('panel-kicker').textContent, 'PORTA 1', 'etichetta porta');
+  assertEqual(node('panel-kicker').textContent, 'DOOR 1', 'door label');
   assertEqual(node('panel-title').textContent, 'Voyages', 'titolo release');
   assertEqual(node('panel-meta').textContent.includes('1 brani'), true, 'meta della release');
   const list = node('panel-body').children[0];
@@ -701,8 +701,8 @@ test('il livello HTML mostra tracklist e dialoghi senza toccare il DOM vero', ()
   assertEqual(actionsRow.length, 3, 'ascolta, sito, chiudi');
   assertEqual(actionsRow[1].href, 'https://tommasocroce.it/voyages/', 'link alla pagina vera');
 
-  ui.apply(game, [{ type: 'toast', text: 'AUDIO OFF' }]);
-  assertEqual(node('toast').textContent, 'AUDIO OFF', 'toast');
+  ui.apply(game, [{ type: 'toast', text: 'SOUND OFF' }]);
+  assertEqual(node('toast').textContent, 'SOUND OFF', 'toast');
   assertEqual(node('toast').hidden, false, 'toast visibile');
 });
 

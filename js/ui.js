@@ -53,7 +53,7 @@ export function createUI(options = {}) {
     if (!nodes['title-stats']) return;
     nodes['title-stats'].textContent = game.stats.releases
       ? `${game.stats.releases} release, ${game.stats.tracks} brani`
-      : 'catalogo in caricamento';
+      : 'catalogue loading';
   }
 
   function renderDialogue(event) {
@@ -85,7 +85,7 @@ export function createUI(options = {}) {
     const release = panel.release;
     const total = releaseTotal(release);
 
-    nodes['panel-kicker'].textContent = `PORTA ${panel.door}`;
+    nodes['panel-kicker'].textContent = `DOOR ${panel.door}`;
     nodes['panel-title'].textContent = release.title;
 
     const meta = [
@@ -107,12 +107,12 @@ export function createUI(options = {}) {
     nodes['panel-body'].replaceChildren(list);
 
     const stream = release.tracks[0]?.stream || release.stream;
-    const actions = [actionButton('a', 'Ascolta', 'primary'), actionButton('b', 'Chiudi')];
+    const actions = [actionButton('a', 'Listen', 'primary'), actionButton('b', 'Close')];
     if (!stream) {
       actions[0].disabled = true;
-      actions[0].title = 'il catalogo non ha ancora gli URL degli stream';
+      actions[0].title = 'the catalogue has no stream URLs yet';
     }
-    const link = el('a', 'key link', 'Apri sul sito');
+    const link = el('a', 'key link', 'Open on the site');
     link.href = panel.pageUrl || releasePageUrl(game.catalog, release.permalink);
     link.target = '_blank';
     link.rel = 'noopener';
@@ -123,20 +123,20 @@ export function createUI(options = {}) {
   function renderJukeboxPanel(panel) {
     const track = panel.queue[panel.index];
     nodes['panel-kicker'].textContent = 'JUKEBOX';
-    nodes['panel-title'].textContent = track ? track.title : 'nessuna traccia';
+    nodes['panel-title'].textContent = track ? track.title : 'no track';
     nodes['panel-meta'].textContent = track
       ? `${track.releaseTitle} · ${panel.index + 1}/${panel.queue.length}${track.duration != null ? ` · ${formatTime(track.duration)}` : ''}`
       : '';
 
     const body = el('div', 'jukebox');
-    body.append(el('p', 'hint', 'Invio o frecce per cambiare brano. Ogni brano e\' il primo di una release.'));
+    body.append(el('p', 'hint', 'Enter or the arrows change track. Each track is the first of a release.'));
     nodes['panel-body'].replaceChildren(body);
 
     const actions = [
-      actionButton('left', 'Precedente'),
-      actionButton('a', 'Ascolta', 'primary'),
-      actionButton('start', 'Prossimo'),
-      actionButton('b', 'Chiudi'),
+      actionButton('left', 'Previous'),
+      actionButton('a', 'Listen', 'primary'),
+      actionButton('start', 'Next'),
+      actionButton('b', 'Close'),
     ];
     if (!track?.stream) {
       actions[1].disabled = true;
@@ -180,7 +180,7 @@ export function createUI(options = {}) {
             nodes.toast.hidden = !event.text;
           }
         } else if (event.type === 'play') {
-          api.setNowPlaying(`In ascolto: ${event.title || ''}`.trim());
+          api.setNowPlaying(`Playing: ${event.title || ''}`.trim());
         } else if (event.type === 'play-missing') {
           api.setNowPlaying('');
         }

@@ -102,7 +102,7 @@ export function interact(game) {
     const release = releaseForDoor(game.catalog, char);
     if (!release) {
       game.audio.cancel();
-      return say(game, 'QUESTA PORTA E VUOTA: NEL CATALOGO NON C E UNA RELEASE.', '', events);
+      return say(game, 'THIS DOOR IS EMPTY: THE CATALOGUE HAS NO RELEASE FOR IT.', '', events);
     }
     game.seen.add(char);
     saveState(game);
@@ -132,17 +132,17 @@ export function interact(game) {
   }
 
   if (char === 'B') {
-    return say(game, 'PANCHINA. NON E COMODA MA E QUI DAL 2026.', '', events);
+    return say(game, 'A BENCH. NOT COMFORTABLE, BUT IT HAS BEEN HERE SINCE 2026.', '', events);
   }
 
   const flavor = {
-    '~': 'ACQUA. QUASI QUASI NO.',
-    r: 'UN ARBUSTO. DISEGNATO IN OTTO PIXEL.',
-    '#': 'UN MURO. NON SI ATTRAVERSA.',
-    R: 'IL TETTO DI UN EDIFICIO.',
-    W: 'LA FACCIA DI UN EDIFICIO. LA PORTA E PIU IN LA.',
+    '~': 'WATER. ALMOST, ALMOST NOT.',
+    r: 'A SHRUB. DRAWN IN EIGHT PIXELS.',
+    '#': 'A WALL. YOU DO NOT WALK THROUGH IT.',
+    R: 'THE ROOF OF A BUILDING.',
+    W: 'THE FACE OF A BUILDING. THE DOOR IS FURTHER ON.',
   }[char];
-  return say(game, flavor || 'QUI NON C E NULLA DA FARE.', '', events);
+  return say(game, flavor || 'NOTHING TO DO HERE.', '', events);
 }
 
 // La logica non disegna e non tocca il DOM: emette eventi che UI e renderer consumano.
@@ -220,7 +220,7 @@ export function updateGame(game, input, dtMs = 16) {
         game.audio.play(url);
         events.push({ type: 'play', url, title });
       } else {
-        game.toast = 'STREAM NON DISPONIBILE';
+        game.toast = 'NO STREAM AVAILABLE';
         game.toastMs = 1600;
         events.push({ type: 'toast', text: game.toast });
         events.push({ type: 'play-missing' });
@@ -239,7 +239,7 @@ export function updateGame(game, input, dtMs = 16) {
   }
   if (input.pressed('mute')) {
     const muted = game.audio.toggleMute();
-    game.toast = muted ? 'AUDIO OFF' : 'AUDIO ON';
+    game.toast = muted ? 'SOUND OFF' : 'SOUND ON';
     game.toastMs = 1200;
     events.push({ type: 'toast', text: game.toast });
   }

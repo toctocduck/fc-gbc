@@ -24,9 +24,9 @@ async function pickRenderer(canvas) {
     const renderer = module.createRenderer(canvas);
     return { renderer, note: '' };
   } catch (error) {
-    console.warn('[fc-gbc] three.js non disponibile, passo al canvas 2D:', error.message);
+    console.warn('[fc-gbc] three.js not available, falling back to the 2D canvas:', error.message);
     const renderer = createFallbackRenderer(canvas);
-    return { renderer, note: 'renderer 2D di riserva: three.js non si e caricato' };
+    return { renderer, note: 'fallback 2D renderer: three.js did not load' };
   }
 }
 
@@ -47,7 +47,7 @@ async function mount() {
   } catch (error) {
     const status = document.getElementById('status');
     if (status) {
-      status.textContent = 'nessun renderer disponibile: il catalogo resta sul sito tommasocroce.it';
+      status.textContent = 'no renderer available: the catalogue stays on tommasocroce.it';
     }
     console.error('[fc-gbc]', error);
     return;
@@ -91,10 +91,10 @@ async function mount() {
       game.catalog = catalog;
       refreshStats(game);
       ui.syncHud(game);
-      ui.setStatus(`${game.stats.releases} release, ${game.stats.tracks} brani nel catalogo`);
+      ui.setStatus(`${game.stats.releases} releases, ${game.stats.tracks} tracks in the catalogue`);
     })
     .catch((error) => {
-      ui.setStatus('catalogo non caricato: il gioco resta giocabile, le porte sono vuote');
+      ui.setStatus('catalogue not loaded: the game stays playable, the doors are empty');
       console.warn('[fc-gbc]', error.message);
     });
 }

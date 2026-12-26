@@ -22,10 +22,10 @@ export function formatTotal(seconds) {
 
 // Validazione severa: meglio un errore in build che un gioco mezzo vuoto.
 export function parseCatalog(raw) {
-  if (!raw || typeof raw !== 'object') throw new Error('catalogo non e un oggetto');
-  if (!Array.isArray(raw.releases)) throw new Error('catalogo senza releases');
+  if (!raw || typeof raw !== 'object') throw new Error('catalogue is not an object');
+  if (!Array.isArray(raw.releases)) throw new Error('catalogue without releases');
   const releases = raw.releases.map((release, index) => {
-    if (!release || typeof release !== 'object') throw new Error(`release ${index} non valida`);
+    if (!release || typeof release !== 'object') throw new Error(`release ${index} is not valid`);
     if (typeof release.title !== 'string' || !release.title.trim()) {
       throw new Error(`release ${index} senza title`);
     }
@@ -42,7 +42,7 @@ export function parseCatalog(raw) {
       stream: typeof release.stream === 'string' ? release.stream : null,
       description: typeof release.description === 'string' ? release.description : '',
       tracks: tracks.map((track) => ({
-        title: typeof track?.title === 'string' ? track.title.trim() : 'SENZA TITOLO',
+        title: typeof track?.title === 'string' ? track.title.trim() : 'UNTITLED',
         // L'artista del brano non sempre coincide con quello della release: in
         // playlist ci sono dischi a nome Jangwa, PCxTC, Dilating Times. Se manca
         // vale l'artista della release, che a sua volta ha un valore di riserva.
@@ -65,7 +65,7 @@ export function emptyCatalog() {
 }
 
 export async function loadCatalog(url = CATALOG_URL, fetchImpl = globalThis.fetch) {
-  if (typeof fetchImpl !== 'function') throw new Error('fetch non disponibile');
+  if (typeof fetchImpl !== 'function') throw new Error('fetch not available');
   const response = await fetchImpl(url, { cache: 'no-cache' });
   if (!response.ok) throw new Error(`catalogo ${url}: HTTP ${response.status}`);
   return parseCatalog(await response.json());

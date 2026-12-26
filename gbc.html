@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>fc-gbc - la versione Game Boy di Dischi Notturni</title>
-<meta name="description" content="La versione Game Boy Color del negozio: quattro edifici, quattro release, mappa esplorabile. Il gioco principale e in prima persona.">
+<title>fc-gbc - the Game Boy version of Night Records</title>
+<meta name="description" content="The Game Boy Color version of the shop: four buildings, four releases, a map you can walk. The main game is in first person.">
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%23081820'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%2388c070'/%3E%3C/svg%3E">
 </head>
@@ -16,21 +16,21 @@
   </header>
 
   <div class="stage" id="stage">
-    <canvas id="screen" width="160" height="144" aria-label="Mappa del catalogo, disegnata su canvas"></canvas>
+    <canvas id="screen" width="160" height="144" aria-label="Map of the catalogue, drawn on a canvas"></canvas>
 
     <section id="title-screen" class="overlay title-overlay">
       <p class="kicker">tommasocroce.it</p>
       <h2>FC-GBC</h2>
-      <p class="lede">Il catalogo come mappa: quattro edifici, ognuno una release. Cammina, entra, leggi la tracklist, apri la pagina vera.</p>
-      <p id="title-stats" class="stats">catalogo in caricamento</p>
-      <button type="button" class="key primary big" data-key="start">Inizia</button>
-      <p class="hint">Frecce per camminare, Z per agire, X per uscire.</p>
+      <p class="lede">The catalogue as a map: four buildings, one release each. Walk, go in, read the tracklist, open the real page.</p>
+      <p id="title-stats" class="stats">catalogue loading</p>
+      <button type="button" class="key primary big" data-key="start">Start</button>
+      <p class="hint">Arrow keys to walk, Z to act, X to leave.</p>
     </section>
 
     <section id="dialogue" class="overlay dialogue" hidden>
       <p id="dialogue-speaker" class="speaker" hidden></p>
       <div id="dialogue-text"></div>
-      <p class="hint"><span id="dialogue-page"></span>Z per continuare</p>
+      <p class="hint"><span id="dialogue-page"></span>Z to go on</p>
     </section>
 
     <aside id="panel" class="overlay panel" hidden aria-live="polite">
@@ -46,10 +46,10 @@
 
   <div class="pad" id="pad">
     <div class="dpad">
-      <button type="button" data-move="up" aria-label="su">&#9650;</button>
-      <button type="button" data-move="left" aria-label="sinistra">&#9664;</button>
-      <button type="button" data-move="right" aria-label="destra">&#9654;</button>
-      <button type="button" data-move="down" aria-label="giu">&#9660;</button>
+      <button type="button" data-move="up" aria-label="up">&#9650;</button>
+      <button type="button" data-move="left" aria-label="left">&#9664;</button>
+      <button type="button" data-move="right" aria-label="right">&#9654;</button>
+      <button type="button" data-move="down" aria-label="down">&#9660;</button>
     </div>
     <div class="buttons">
       <button type="button" data-action="b" aria-label="B">B</button>
@@ -58,16 +58,16 @@
   </div>
 
   <footer class="machine-bottom">
-    <p id="status" class="status">avvio del motore...</p>
+    <p id="status" class="status">starting the engine...</p>
     <p id="now-playing" class="now-playing" hidden></p>
     <nav class="links">
-      <a href="index.html">Il negozio in prima persona</a>
-      <a href="credits.html">Credits e licenze</a>
-      <a href="https://tommasocroce.it">Sito</a>
-      <a href="https://github.com/toctocduck/fc-gbc">Codice</a>
+      <a href="index.html">The shop in first person</a>
+      <a href="credits.html">Credits and licences</a>
+      <a href="https://tommasocroce.it">Site</a>
+      <a href="https://github.com/toctocduck/fc-gbc">Code</a>
     </nav>
     <noscript>
-      <p class="status">Questo gioco ha bisogno di JavaScript e WebGL. Il catalogo completo, con ascolto e download, e su
+      <p class="status">This game needs JavaScript and WebGL. The full catalogue, with listening and download, is on
         <a href="https://tommasocroce.it">tommasocroce.it</a>.</p>
     </noscript>
   </footer>

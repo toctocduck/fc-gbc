@@ -120,37 +120,37 @@ export function isWalkable(gridX, gridY) {
   return WALKABLE.has(char) && !SOLID.has(char);
 }
 
-export const SCREEN_LABELS = ['VIL', 'PAR', 'BOS', 'RIV'];
+export const SCREEN_LABELS = ['VIL', 'PARK', 'WOOD', 'SHOR'];
 
 export const NPCS = [
   {
     x: 9,
     y: 6,
     variant: 0,
-    name: 'ARTISTA',
+    name: 'ARTIST',
     lines: [
-      'QUESTA E UNA MAPPA DEL CATALOGO, NON UN GIOCO.',
-      'OGNI PORTA E UNA RELEASE. PREMI Z PER ENTRARE.',
-      'CON ESC TORNI AL TITOLO. IL SITO VERO E QUELLO HTML.',
+      'THIS IS A MAP OF THE CATALOGUE, NOT A GAME.',
+      'EVERY DOOR IS A RELEASE. PRESS Z TO WALK IN.',
+      'ESC TAKES YOU BACK TO THE TITLE. THE REAL SITE IS THE HTML ONE.',
     ],
   },
   {
     x: 34,
     y: 4,
     variant: 1,
-    name: 'TECNICO',
+    name: 'ENGINEER',
     lines: [
-      'GLI STREAM ARRIVANO DA FAIRCAMP, NON DA QUI.',
-      'SE UN BRANO NON PARTE, GUARDA IL SITO.',
-      'IL CATALOGO E GENERATO DA CATALOG.JSON.',
+      'THE STREAMS COME FROM FAIRCAMP, NOT FROM HERE.',
+      'IF A TRACK WILL NOT START, LOOK AT THE SITE.',
+      'THE CATALOGUE IS BUILT FROM CATALOG.JSON.',
     ],
   },
 ];
 
 export const SIGN_TEXTS = {
-  '23,11': ['TOMMASOCROCE.IT', 'IL SITO VERO E QUELLO HTML.'],
-  '3,28': ['BOSCO', 'LE ALTRE RELEASE ARRIVANO DOPO IL POC.'],
-  '23,26': ['RIVA', 'ACQUA A EST. NULLA DI PIU.'],
+  '23,11': ['TOMMASOCROCE.IT', 'THE REAL SITE IS THE HTML ONE.'],
+  '3,28': ['WOODS', 'THE OTHER RELEASES COME AFTER THE POC.'],
+  '23,26': ['SHORE', 'WATER TO THE EAST. NOTHING MORE.'],
 };
 
 export function signTextAt(gridX, gridY) {
@@ -165,10 +165,10 @@ export function npcAt(gridX, gridY) {
 export function validateWorld() {
   const problems = [];
   SCREENS.forEach((rows, index) => {
-    if (rows.length !== SCREEN_H) problems.push(`schermata ${index}: ${rows.length} righe`);
+    if (rows.length !== SCREEN_H) problems.push(`screen ${index}: ${rows.length} rows`);
     rows.forEach((row, rowIndex) => {
       if (row.length !== SCREEN_W) {
-        problems.push(`schermata ${index} riga ${rowIndex}: ${row.length} tile`);
+        problems.push(`screen ${index} row ${rowIndex}: ${row.length} tiles`);
       }
     });
   });

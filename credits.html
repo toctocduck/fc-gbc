@@ -1,93 +1,91 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Credits e licenze - Dischi Notturni</title>
-<meta name="description" content="Chi ha fatto cosa in Dischi Notturni e nella versione Game Boy, con licenza, autore e fonte di ogni componente.">
+<title>Credits and licences - Night Records</title>
+<meta name="description" content="Who made what in Night Records and in the Game Boy version, with the licence, author and source of every component.">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-mode="credits" class="credits-page">
 <main class="sheet">
-  <p class="kicker"><a href="index.html">torna al negozio</a> / <a href="gbc.html">versione game boy</a></p>
-  <h1>Credits e licenze</h1>
-  <p class="lede">Ogni componente di questa pagina dichiara autore, fonte e licenza. La lista e' generata da
-    <code>assets/manifest.json</code>, lo stesso file che <code>npm run licences</code> controlla: se un asset non ha
-    licenza ammessa o attribuzione, la build non passa.</p>
+  <p class="kicker"><a href="index.html">back to the shop</a> / <a href="gbc.html">game boy version</a></p>
+  <h1>Credits and licences</h1>
+  <p class="lede">Every component of this page declares its author, source and licence. The list is generated from
+    <code>assets/manifest.json</code>, the same file that <code>npm run licences</code> checks: if an asset has no
+    allowed licence or no attribution, the build does not pass.</p>
 
-  <div id="manifest-status" class="status-block">lettura del manifest...</div>
+  <div id="manifest-status" class="status-block">reading the manifest...</div>
   <div id="credits"></div>
 
-  <h2>Strumenti usati ma non ridistribuiti</h2>
-  <p>Il sito canonico e' costruito con <a href="https://faircamp.org/" rel="noopener" target="_blank">Faircamp</a>,
-    che e' GPL-3.0. Faircamp e' uno strumento di build: non viene copiato dentro questo repository ne'
-    distribuito con il gioco, quindi non impone obblighi di copyleft a queste pagine. Il gioco legge solo il
-    file <code>data/catalog.json</code> generato dai sorgenti del sito. three.js (MIT) e' invece ridistribuito
-    dal CDN e per questo compare nella tabella qui sopra.</p>
+  <h2>Tools used but not redistributed</h2>
+  <p>The canonical site is built with <a href="https://faircamp.org/" rel="noopener" target="_blank">Faircamp</a>,
+    which is GPL-3.0. Faircamp is a build tool: it is not copied into this repository and it is not distributed
+    with the game, so it imposes no copyleft obligation on these pages. The game only reads the
+    <code>data/catalog.json</code> file generated from the site sources. three.js (MIT) is instead redistributed by
+    the CDN, and for that reason it appears in the table above.</p>
 
-  <h2>Due giochi, un catalogo</h2>
-  <p>Il gioco principale e' una camminata in prima persona (<code>index.html</code>, moduli in
-    <code>js/station/</code>): si tiene in mano un iPod Classic giallo con le cuffie collegate, la discografia del
-    sito suona in shuffle, E salva il brano che piace e alla fine si scarica la scaletta come file
-    <code>.m3u</code> (<code>js/station/playlist.js</code>, <code>js/station/ipod.js</code>). Nell'altra mano c'e'
-    una torcia: la batteria si consuma con la luce accesa e si ricarica da spenta, e al buio compare una sagoma
-    ferma che con la luce sparisce (<code>js/station/torch.js</code>, <code>js/station/presence.js</code>). Tenendo
-    premuto C la musica scende e si sente la stanza (<code>js/station/listen.js</code>). I comandi stanno in una
-    barra in basso e si leggono tutti con H (<code>js/station/commands.js</code>). Non ci sono jukebox
-    ne' espositori. Il percorso e' in stanze generate: le fasce di stanze si
-    incastrano una sotto l'altra e la porta fra due fasce sta all'estremita' opposta, quindi il percorso si
-    attraversa a zig-zag (<code>js/station/layout.js</code>, radice in <code>LAYOUT_SEED</code>). Ogni stanza prende
-    un ambiente dalla lore dei liminal spaces (<code>js/station/themes.js</code>), e ogni due fasce si esce in un
-    cortile senza soffitto, con i parapetti al posto dei muri, il cielo sopra e la nebbia piu' rada. La nebbia
-    cambia con il locale: e' quello che fa arrivare gli ambienti uno alla volta. Stessa radice, stessa pianta;
-    nessun file di livello. La versione Game Boy
-    (<code>gbc.html</code>, moduli in <code>js/</code>) resta accessibile: stessa pianta concettuale, grafica a tile,
-    stesso catalogo <code>data/catalog.json</code>. Nessuno dei due e' una demo: entrambi sono giocabili per intero,
-    e i contenuti si leggono anche senza canvas.</p>
+  <h2>Two games, one catalogue</h2>
+  <p>The main game is a first-person walk (<code>index.html</code>, modules in <code>js/station/</code>): you hold a
+    yellow iPod Classic with the headphones plugged in, the discography of the site plays in shuffle, E saves the
+    track you like and at the end the list is downloaded as an <code>.m3u</code> file
+    (<code>js/station/playlist.js</code>, <code>js/station/ipod.js</code>). In the other hand there is a torch: the
+    battery drains while the light is on and recharges while it is off, and in the dark a still silhouette appears
+    that disappears in the light (<code>js/station/torch.js</code>, <code>js/station/presence.js</code>). Holding C
+    the music drops and the room can be heard (<code>js/station/listen.js</code>). The commands live in a bar at the
+    bottom and all of them are read with H (<code>js/station/commands.js</code>). There are no jukeboxes and no
+    display racks. The path runs through generated rooms: bands of rooms interlock one under the other and the door
+    between two bands sits at the opposite end, so the walk goes in a zig-zag (<code>js/station/layout.js</code>,
+    root in <code>LAYOUT_SEED</code>). Every room takes an environment from the lore of liminal spaces
+    (<code>js/station/themes.js</code>), and every two bands you step out into a courtyard with no ceiling,
+    parapets instead of walls, the sky above and thinner fog. The fog changes with the place: that is what makes the
+    environments arrive one at a time. Same root, same floor plan; no level files. The Game Boy version
+    (<code>gbc.html</code>, modules in <code>js/</code>) stays reachable: same conceptual plan, tile graphics, same
+    <code>data/catalog.json</code> catalogue. Neither of them is a demo: both are playable in full, and the contents
+    can also be read without a canvas.</p>
 
-  <h2>Riferimenti dichiarati</h2>
-  <p>Nessun codice e nessun asset di questi progetti e' dentro il gioco; sono riferimenti di metodo, dichiarati
-    perche' e' utile sapere da dove vengono le scelte. <a href="https://github.com/aedmark/level0engine" rel="noopener"
-    target="_blank">level0engine</a> (un generatore di spazi liminali in three.js, di genere horror: qui non c'e'
-    niente di horror, ne' entita', ne' inseguimenti) per gli archetipi di stanza con il loro kit di arredi, le
-    collisioni in una funzione sola e il rapporto fra soffitto e lato corto.
-    <a href="https://github.com/idanhacm/tokyo-walk" rel="noopener" target="_blank">tokyo-walk</a> per la camminata
-    continua in prima persona dal chiuso all'aperto senza stacchi, e
-    <a href="https://metavert.io/3dweb/daedala-garden" rel="noopener" target="_blank">daedala-garden</a> per
-    l'esterno procedurale attraversabile a piedi.</p>
+  <h2>Declared references</h2>
+  <p>No code and no asset from these projects is inside the game; they are references of method, declared because
+    it helps to know where the choices came from. <a href="https://github.com/aedmark/level0engine" rel="noopener"
+    target="_blank">level0engine</a> (a generator of liminal spaces in three.js, horror in genre: there is nothing
+    horror here, no entities, no chases) for the room archetypes with their furniture kit, the collisions in a single
+    function and the ratio between ceiling and short side.
+    <a href="https://github.com/idanhacm/tokyo-walk" rel="noopener" target="_blank">tokyo-walk</a> for the continuous
+    first-person walk from indoors to outdoors with no cuts, and
+    <a href="https://metavert.io/3dweb/daedala-garden" rel="noopener" target="_blank">daedala-garden</a> for the
+    procedural outdoors you can walk across.</p>
 
-  <h2>Come sono fatti i disegni</h2>
-  <p>La versione Game Boy genera tile e sprite a runtime da pattern testuali di quattro colori
-    (<code>js/tiles.js</code>, <code>js/sprites.js</code>) e li converte in due texture per three.js. La camminata
-    disegna tutto su canvas 2D alla prima esecuzione: intonaco, moquette, piastrelle, cielo, insegne al neon
-    (<code>js/station/scene.js</code>). L'iPod, lo schermo con la copertina, la mano e il cavo delle cuffie sono
-    geometria e canvas, non fotografie; la sagoma che si vede al buio e' una texture di 48x96 disegnata con un
-    cerchio, un poligono e due rettangoli.
-    Non c'e' nessun file immagine nel repository, quindi non c'e' nessun pacchetto grafico di terzi da attribuire.
-    Se in futuro entra un tileset esterno, va dichiarato nel manifest con la sua licenza, altrimenti i test di
-    licenza falliscono.</p>
+  <h2>How the drawings are made</h2>
+  <p>The Game Boy version generates tiles and sprites at runtime from text patterns in four colours
+    (<code>js/tiles.js</code>, <code>js/sprites.js</code>) and turns them into two textures for three.js. The walk
+    draws everything on a 2D canvas at first run: plaster, carpet, tiles, sky, neon signs
+    (<code>js/station/scene.js</code>). The iPod, the screen with the cover, the hand and the headphone cable are
+    geometry and canvas, not photographs; the silhouette seen in the dark is a 48x96 texture drawn with a circle, a
+    polygon and two rectangles. There is no image file in the repository, so there is no third-party graphics
+    package to attribute. If an external tileset ever comes in, it has to be declared in the manifest with its
+    licence, otherwise the licence tests fail.</p>
 
-  <h2>Perche' alcune licenze sono escluse</h2>
-  <p>Il progetto e' distribuito con licenza MIT. Le licenze con copyleft forte (GPL, AGPL, LGPL) o con clausola
-    share-alike (CC BY-SA) imporrebbero obblighi di ridistribuzione su tutto il gioco o sugli adattamenti; le licenze
-    non commerciali (CC BY-NC) sono incompatibili con un sito che accetta donazioni; le licenze no-derivati (CC BY-ND)
-    vietano la conversione a palette GBC, che e' un adattamento. La politica completa e' in
-    <code>js/licenses.js</code> e viene applicata dai test.</p>
+  <h2>Why some licences are excluded</h2>
+  <p>The project is distributed under the MIT licence. Licences with strong copyleft (GPL, AGPL, LGPL) or with a
+    share-alike clause (CC BY-SA) would impose redistribution duties on the whole game or on its adaptations;
+    non-commercial licences (CC BY-NC) are incompatible with a site that accepts donations; no-derivatives licences
+    (CC BY-ND) forbid the conversion to GBC palettes, which is an adaptation. The full policy is in
+    <code>js/licenses.js</code> and it is enforced by the tests.</p>
 
-  <h2>Musica</h2>
-  <p>I brani sono di Tommaso Croce. Questa pagina non li ridistribuisce: se il catalogo contiene URL di stream,
-    il gioco riproduce quelli pubblicati da Faircamp sul sito, e ogni release ha la sua licenza sulla propria pagina.
-    Le pagine delle release restano la fonte autorevole.</p>
+  <h2>Music</h2>
+  <p>The tracks are by Tommaso Croce. This page does not redistribute them: if the catalogue contains stream URLs,
+    the game plays the ones published by Faircamp on the site, and every release carries its own licence on its own
+    page. The release pages remain the authoritative source.</p>
 
-  <h2>Contatti e codice</h2>
-  <p>Codice su <a href="https://github.com/toctocduck/fc-gbc">github.com/toctocduck/fc-gbc</a>, licenza MIT.
-    Sito e musica su <a href="https://tommasocroce.it">tommasocroce.it</a>.</p>
+  <h2>Contacts and code</h2>
+  <p>Code on <a href="https://github.com/toctocduck/fc-gbc">github.com/toctocduck/fc-gbc</a>, MIT licence.
+    Site and music on <a href="https://tommasocroce.it">tommasocroce.it</a>.</p>
 </main>
 
 <script type="module">
 import { validateManifest, creditsByKind, describeLicense, attributionLines, creditLine } from './js/licenses.js';
 
-const KIND_LABELS = { code: 'Codice e motore', art: 'Grafica', audio: 'Audio', font: 'Font', data: 'Dati' };
+const KIND_LABELS = { code: 'Code and engine', art: 'Graphics', audio: 'Audio', font: 'Fonts', data: 'Data' };
 const statusNode = document.getElementById('manifest-status');
 const root = document.getElementById('credits');
 
@@ -101,7 +99,7 @@ function el(tag, className, text) {
 function renderTable(assets) {
   const table = el('table', 'credits');
   const head = el('tr');
-  ['Componente', 'Autore', 'Licenza', 'Stato', 'Fonte'].forEach((label) => head.append(el('th', null, label)));
+  ['Component', 'Author', 'Licence', 'State', 'Source'].forEach((label) => head.append(el('th', null, label)));
   table.append(head);
 
   assets.forEach((asset) => {
@@ -127,7 +125,7 @@ function renderTable(assets) {
     licenseCell.append(el('span', 'note', asset.license));
     row.append(licenseCell);
 
-    row.append(el('td', 'note', asset.modified ? `modificato: ${asset.changes || 'si'}` : 'non modificato'));
+    row.append(el('td', 'note', asset.modified ? `modified: ${asset.changes || 'yes'}` : 'unmodified'));
 
     const source = el('td');
     if (asset.source) {
@@ -151,10 +149,10 @@ try {
 
   if (problems.length) {
     statusNode.className = 'status-block bad';
-    statusNode.textContent = `manifest non valido: ${problems.length} problemi. ${problems.join(' | ')}`;
+    statusNode.textContent = `manifest not valid: ${problems.length} problems. ${problems.join(' | ')}`;
   } else {
     statusNode.className = 'status-block good';
-    statusNode.textContent = `manifest valido: ${manifest.assets.length} componenti dichiarati, tutti con licenza ammessa.`;
+    statusNode.textContent = `manifest valid: ${manifest.assets.length} declared components, all with an allowed licence.`;
   }
 
   const groups = creditsByKind(manifest);
@@ -169,7 +167,7 @@ try {
   const attributions = attributionLines(manifest);
   if (attributions.length) {
     const section = el('section');
-    section.append(el('h2', null, 'Attribuzioni obbligatorie'));
+    section.append(el('h2', null, 'Required attributions'));
     const list = el('ul', 'attributions');
     attributions.forEach((entry) => {
       const item = el('li');
@@ -188,7 +186,7 @@ try {
   root.append(el('p', 'note', manifest.assets.map(creditLine).join(' | ')));
 } catch (error) {
   statusNode.className = 'status-block bad';
-  statusNode.textContent = `manifest non leggibile (${error.message}). Se stai aprendo il file con file://, servi la cartella con un server statico.`;
+  statusNode.textContent = `manifest unreadable (${error.message}). If you are opening the file with file://, serve the folder with a static server.`;
 }
 </script>
 </body>
