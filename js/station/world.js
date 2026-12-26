@@ -3,8 +3,9 @@
 // possono percorrerlo davvero senza browser.
 import { CELL, DOOR_WIDTH, FOG_DENSITY, LAYOUT_SEED, RADIUS, SHOP, WALL_H } from './config.js';
 import { ROUTE } from './plan.js';
-import { CORRIDOR_THEMES, HALL_THEMES, LIMINAL_THEMES, OUTDOOR_THEMES, THEME_BY_ID } from './themes.js';
+import { CORRIDOR_THEMES, HALL_THEMES, OUTDOOR_THEMES, THEME_BY_ID } from './themes.js';
 import { generateStation, mulberry32 } from './layout.js';
+import { SAND as SHORE_SAND, WATER as SHORE_WATER, PROPS as SHORE_PROPS, FOG as SHORE_FOG } from './shore.js';
 
 export const WALL_HEIGHT = WALL_H;
 
@@ -21,9 +22,22 @@ export const GRID_H = LAYOUT.gridH;
 const gridW = GRID_W;
 const gridH = GRID_H;
 
-// Le tre porte che riportano all'inizio, e le celle di muro che occupano.
+// Le tre porte di fondo, e le celle di muro che occupano.
 const EXIT_CELLS = new Set(LAYOUT.exits.map((exit) => `${exit.cell.x},${exit.cell.y}`));
 const EXIT_BY_ROOM = new Map(LAYOUT.exits.map((exit) => [exit.room, exit]));
+
+// Il braccio che dà sul mare. E' quello di mezzo: e' quello che si prende per
+// primo quando non si sa dove andare, ed e' giusto che il mare stia li'.
+export const SHORE_ARM = Math.min(1, LAYOUT.arms.length - 1);
+const SHORE_EXIT = LAYOUT.exits[SHORE_ARM];
+
+// Il passaggio verso la sabbia. La porta di quel braccio e' l'unica che non e'
+// murata: la sua cella e le due file di muro che stanno fra lei e la facciata
+// sono aperte, e formano un budello di 3,2 metri per 9,6 che finisce sulla
+// sabbia. Senza, la porta darebbe su un muro: la sabbia sarebbe li' e non ci si
+// potrebbe arrivare.
+const SHORE_PASSAGE = [];
+for (let y = SHORE_EXIT.cell.y; y < gridH; y += 1) SHORE_PASSAGE.push({ x: SHORE_EXIT.cell.x, y });
 
 // ------------------------------------------------------------------ griglia
 const OPEN = new Set();
@@ -38,6 +52,7 @@ LAYOUT.rooms.forEach((room) => {
   }
 });
 LAYOUT.doors.forEach((door) => OPEN.add(`${door.x},${door.y}`));
+SHORE_PASSAGE.forEach((cell) => OPEN.add(`${cell.x},${cell.y}`));
 
 export const DOORS = LAYOUT.doors.map((door) => ({
   ...door,
@@ -52,15 +67,6 @@ export function isOpenCell(cx, cy) {
 
 export function cellCenter(cx, cy) {
   return { x: (cx + 0.5) * CELL, z: (cy + 0.5) * CELL };
-}
-
-// Bordo in metri di un lato di cella. side: 'n' | 's' | 'e' | 'w'
-export function cellEdge(cx, cy, side) {
-  const center = cellCenter(cx, cy);
-  if (side === 'n') return { x: center.x, z: cy * CELL };
-  if (side === 's') return { x: center.x, z: (cy + 1) * CELL };
-  if (side === 'w') return { x: cx * CELL, z: center.z };
-  return { x: (cx + 1) * CELL, z: center.z };
 }
 
 export function roomRect(room) {
@@ -563,18 +569,13 @@ function buildExit(exit) {
 
 const EXIT_INFO = LAYOUT.exits.map((exit) => buildExit(exit));
 
-// Una sola porta non riporta all'inizio: e' quella che dara' sulla spiaggia.
-// Il braccio di mezzo, perche' e' quello che si prende per primo quando non si
-// sa dove andare, ed e' giusto che il premio stia li'.
-const BEACH_ARM = Math.min(1, LAYOUT.arms.length - 1);
-
 // Le porte di fondo: la targa lontana dice EXIT? su tutte e tre, perche' nessuna
 // promette niente. Da vicino due si smentiscono (NO EXIT), una sola diventa una
 // promessa vera (EXIT) e si apre sul mare. Le prime due riportano comunque al
 // negozio: mentono, ma non bloccano.
 export const EXITS = EXIT_INFO.map((info, index) => ({
   id: `uscita${index}`,
-  label: index === BEACH_ARM ? 'EXIT' : 'EXIT?',
+  label: index === SHORE_ARM ? 'EXIT' : 'EXIT?',
   arm: info.arm,
   room: ROOMS[info.room].id,
   side: info.side,
@@ -584,23 +585,115 @@ export const EXITS = EXIT_INFO.map((info, index) => ({
   n: info.n,
   standX: info.stand.x,
   standZ: info.stand.z,
-  target: index === BEACH_ARM ? 'beach' : 'shop',
-  plate: { far: 'EXIT?', near: index === BEACH_ARM ? 'EXIT' : 'NO EXIT' },
+  target: index === SHORE_ARM ? 'shore' : 'shop',
+  plate: { far: 'EXIT?', near: index === SHORE_ARM ? 'EXIT' : 'NO EXIT' },
 }));
 
 // Quante volte si e' passati da una porta che diceva di no: la scena lo scrive
 // sotto la targa, il gioco non lo spiega.
-export const BEACH_EXIT_ID = EXITS[BEACH_ARM].id;
+export const SHORE_EXIT_ID = EXITS[SHORE_ARM].id;
 
 // La prima uscita resta raggiungibile con il nome storico: i test che ne
 // provano una sola usano questa.
 export const EXIT = EXITS[0];
 
-// Le celle di muro occupate dalle porte: la validazione ci tiene il conto.
-export const SEALED = EXITS.map((exit) => ({ room: exit.room, side: exit.side, cell: exit.cell }));
+// Le porte che restano murate: sono quelle che dicono NO EXIT, e lo dicono sul
+// serio, perche' non si aprono, si usano, e riportano dentro.
+export const SEALED = EXITS.filter((exit) => exit.target !== 'shore')
+  .map((exit) => ({ room: exit.room, side: exit.side, cell: exit.cell }));
 
-export function exitInRoom(roomId) {
-  return EXITS.find((exit) => exit.room === roomId) || null;
+// ---------------------------------------------------------------- la riva
+// La spiaggia non e' un mondo a parte: comincia al filo esterno della facciata
+// sud e arriva all'acqua in quarantasei metri. E' terreno del mondo come il
+// pavimento di una stanza, con le sue coordinate assolute, e `pointFree` la
+// conosce: ci si arriva a piedi dal passaggio della porta vera, e si torna
+// indietro dalla stessa parte.
+const SHORE_FACE_Z = gridH * CELL;
+const SHORE_MOUTH_Z = (SHORE_EXIT.cell.y + 1) * CELL;
+const SHORE_DOOR_X = EXITS[SHORE_ARM].x;
+
+// shore.js ragiona in coordinate locali (x dalla porta, z dalla facciata):
+// qui si sposta tutto nel mondo, una volta sola.
+const shoreShift = (prop) => ({
+  ...prop,
+  x0: SHORE_DOOR_X + prop.x0,
+  x1: SHORE_DOOR_X + prop.x1,
+  z0: SHORE_FACE_Z + prop.z0,
+  z1: SHORE_FACE_Z + prop.z1,
+});
+
+const SHORE_SAND_RECT = {
+  // La sabbia copre tutta la facciata e venti metri per lato: se finisse prima
+  // del palazzo, dal bordo ovest si vedrebbe il vuoto oltre il bordo del mondo.
+  x0: -20,
+  x1: gridW * CELL + 20,
+  z0: SHORE_FACE_Z,
+  z1: SHORE_FACE_Z + SHORE_SAND.z1,
+};
+
+export const SHORE = {
+  arm: SHORE_ARM,
+  // L'origine delle coordinate locali di shore.js.
+  origin: { x: SHORE_DOOR_X, z: SHORE_FACE_Z },
+  // La lingua di sabbia che risale nel passaggio: l'unico pezzo di spiaggia che
+  // sta dentro la griglia, e l'unico punto in cui il muro di fondo e' aperto.
+  passage: { x0: SHORE_DOOR_X - CELL / 2, x1: SHORE_DOOR_X + CELL / 2, z0: SHORE_MOUTH_Z, z1: SHORE_FACE_Z },
+  sand: SHORE_SAND_RECT,
+  water: {
+    x0: SHORE_SAND_RECT.x0,
+    x1: SHORE_SAND_RECT.x1,
+    z0: SHORE_FACE_Z + SHORE_WATER.z0,
+    z1: SHORE_FACE_Z + SHORE_WATER.z1,
+  },
+  waterline: SHORE_FACE_Z + SHORE_SAND.z1,
+  props: SHORE_PROPS.map(shoreShift),
+  solids: SHORE_PROPS.filter((prop) => prop.solid).map(shoreShift),
+  fog: SHORE_FOG,
+  // Uscire e rientrare: due passi, non un'altra parte del mondo. `out` e' dove
+  // si mettono i piedi passata la soglia, `inside` dove si torna a stare dentro.
+  doorway: {
+    x: SHORE_DOOR_X,
+    cell: { x: SHORE_EXIT.cell.x, y: SHORE_EXIT.cell.y },
+    threshold: SHORE_MOUTH_Z,
+    out: { x: SHORE_DOOR_X, z: SHORE_MOUTH_Z + 0.8 },
+    inside: { x: SHORE_DOOR_X, z: SHORE_MOUTH_Z - 0.8 },
+  },
+};
+
+// Si e' sulla riva quando si e' fuori dalla griglia, a sud, dentro la sabbia.
+export function inShore(x, z) {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  const { sand, passage } = SHORE;
+  if (z >= sand.z0 - 0.001) return x > sand.x0 && x < sand.x1 && z < sand.z1;
+  return x > passage.x0 && x < passage.x1 && z > passage.z0 && z <= passage.z1 + 0.001;
+}
+
+// Sulla sabbia asciutta si sta in piedi; nell'acqua no. L'acqua e' solida come
+// una vasca, e per la stessa ragione: non e' un piano di appoggio.
+export function shoreFree(x, z, radius = RADIUS) {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  const { sand, passage } = SHORE;
+  if (x < sand.x0 + radius || x > sand.x1 - radius) return false;
+  if (z > SHORE.waterline - radius - 0.5) return false;
+  // Contro la facciata non ci si passa, tranne che davanti al budello: li' il
+  // muro e' aperto, e la sabbia comincia dove comincia il passaggio.
+  const inMouth = x > passage.x0 + radius && x < passage.x1 - radius;
+  const north = inMouth ? passage.z0 : sand.z0 + radius;
+  if (z < north) return false;
+  for (const box of SHORE.solids) {
+    const nx = Math.min(Math.max(x, box.x0), box.x1);
+    const nz = Math.min(Math.max(z, box.z0), box.z1);
+    const dx = x - nx;
+    const dz = z - nz;
+    if (dx * dx + dz * dz < radius * radius) return false;
+  }
+  return true;
+}
+
+// Quanto e' lontana l'acqua, in metri: la scena la usa per la schiuma, i test
+// per verificare che la battigia sia dove il disegno dice che e'.
+export function distanceToWater(x, z) {
+  return SHORE.waterline - z;
 }
 
 const shopRoom = ROOM_BY_ID.get(shopChoice.room.id);
@@ -816,7 +909,21 @@ export function skylineBlocks(count = SKYLINE_COUNT) {
       yaw: rng() * Math.PI,
     });
   }
-  return blocks;
+  // La spiaggia non e' un quartiere: un casamento in mezzo alla sabbia sarebbe
+  // una lastra nera alta trenta metri in riva al mare. Si tengono solo i blocchi
+  // che stanno a nord della facciata, cioe' dietro al palazzo.
+  const shoreBand = {
+    x0: SHORE.sand.x0 - 40,
+    x1: SHORE.sand.x1 + 40,
+    z0: SHORE.sand.z0 - 1,
+    z1: SHORE.water.z1,
+  };
+  return blocks.filter((block) => {
+    const half = Math.hypot(block.width, block.depth) / 2;
+    const inBand = block.x + half > shoreBand.x0 && block.x - half < shoreBand.x1
+      && block.z + half > shoreBand.z0 && block.z - half < shoreBand.z1;
+    return !inBand;
+  });
 }
 
 // --------------------------------------------------------------------- arredi
@@ -1501,10 +1608,19 @@ export const SKIRTS = ROOMS.filter((room) => !room.outdoor).flatMap((room) => {
 // che un mobile e' solido e il test dice di no.
 export function pointFree(x, z, radius = RADIUS) {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
-  const minX = Math.floor((x - radius) / CELL);
-  const maxX = Math.floor((x + radius) / CELL);
-  const minZ = Math.floor((z - radius) / CELL);
-  const maxZ = Math.floor((z + radius) / CELL);
+  // Fuori dalla griglia c'e' la riva: una regola sola per tutto il mondo, cosi'
+  // il passo non cambia attraversando la porta, e non c'e' nessun punto in cui
+  // una collisione dice si' e l'altra dice no.
+  const inGrid = x > 0 && z > 0 && x < gridW * CELL && z < gridH * CELL;
+  if (!inGrid) return shoreFree(x, z, radius);
+  // Le celle fuori dalla griglia non sono muri: a sud c'e' la sabbia. Il ciclo
+  // si ferma al bordo, e il pezzo di corpo che sporge lo valuta la riva.
+  const minX = Math.max(0, Math.floor((x - radius) / CELL));
+  const maxX = Math.min(gridW - 1, Math.floor((x + radius) / CELL));
+  const minZ = Math.max(0, Math.floor((z - radius) / CELL));
+  const maxZ = Math.min(gridH - 1, Math.floor((z + radius) / CELL));
+  if (z + radius > gridH * CELL && !shoreFree(x, z, radius)) return false;
+  if (z - radius < 0 || x - radius < 0 || x + radius > gridW * CELL) return false;
   for (let cy = minZ; cy <= maxZ; cy += 1) {
     for (let cx = minX; cx <= maxX; cx += 1) {
       if (isOpenCell(cx, cy)) continue;
@@ -1599,13 +1715,16 @@ export function validateStation() {
     }
   });
 
-  // Le uscite: una per braccio, una cella chiusa (la porta e' muro) sul fondo
-  // dell'ultima stanza, con davanti un punto calpestabile. E nessun braccio
-  // senza porta: un braccio che non si chiude e' un vicolo cieco.
+  // Le uscite: una per braccio, sul fondo dell'ultima stanza, con davanti un
+  // punto calpestabile. Due sono murate e riportano dentro; quella del braccio
+  // di mezzo e' aperta, perche' da li' si esce davvero. E nessun braccio senza
+  // porta: un braccio che non si chiude e' un vicolo cieco.
   if (EXITS.length !== ARMS) problems.push(`uscite: ${EXITS.length} per ${ARMS} bracci`);
   EXITS.forEach((exit) => {
     const tag = `uscita ${exit.id}`;
-    if (isOpenCell(exit.cell.x, exit.cell.y)) problems.push(`${tag}: la porta e aperta`);
+    const open = isOpenCell(exit.cell.x, exit.cell.y);
+    if (exit.target === 'shore' && !open) problems.push(`${tag}: la porta sul mare e murata`);
+    if (exit.target !== 'shore' && open) problems.push(`${tag}: la porta e aperta`);
     if (!isOpenCell(exit.cell.x + exit.n.x, exit.cell.y + exit.n.z)) problems.push(`${tag}: davanti non c e una cella aperta`);
     if (!pointFree(exit.standX, exit.standZ)) problems.push(`${tag}: davanti non ci si sta in piedi`);
     const armRooms = ROOMS.filter((room) => room.arm === exit.arm);
@@ -1614,6 +1733,30 @@ export function validateStation() {
     // La porta e' l'unica cosa murata del braccio: intorno deve restare un muro,
     // altrimenti si esce dal mondo invece di tornare al negozio.
     if (exit.cell.x <= 0 || exit.cell.x >= gridW - 1) problems.push(`${tag}: la porta e sul bordo della griglia`);
+  });
+
+  // Il passaggio e la riva: dal fondo della stanza all'acqua si deve poter
+  // camminare senza salti, la sabbia deve cominciare dove finisce la griglia, e
+  // l'acqua deve fermare il passo. Sono le quattro cose che rendono la spiaggia
+  // un posto invece di un fondale.
+  SHORE_PASSAGE.forEach((cell) => {
+    if (!isOpenCell(cell.x, cell.y)) problems.push(`passaggio ${cell.x},${cell.y} chiuso`);
+  });
+  if (Math.abs(SHORE.sand.z0 - gridH * CELL) > 1e-6) problems.push('la sabbia non comincia dalla facciata');
+  if (!pointFree(SHORE.doorway.out.x, SHORE.doorway.out.z)) problems.push('passata la porta sul mare non ci si sta');
+  if (!pointFree(SHORE.doorway.inside.x, SHORE.doorway.inside.z)) problems.push('dal mare non si rientra');
+  if (!pointFree(SHORE.doorway.x, SHORE.waterline - 1.2)) problems.push('la battigia non e calpestabile');
+  if (pointFree(SHORE.doorway.x, SHORE.waterline + 1)) problems.push('si cammina sull acqua');
+  if (pointFree(SHORE.sand.x0 - 1, SHORE.sand.z0 + 10)) problems.push('si esce dal bordo ovest della sabbia');
+  if (pointFree(SHORE.sand.x1 + 1, SHORE.sand.z0 + 10)) problems.push('si esce dal bordo est della sabbia');
+  SHORE.props.forEach((prop) => {
+    if (prop.x0 < SHORE.sand.x0 || prop.x1 > SHORE.sand.x1) problems.push(`sulla sabbia ${prop.kind} esce di lato`);
+    if (prop.z1 > SHORE.waterline) problems.push(`sulla sabbia ${prop.kind} sta nell acqua`);
+  });
+  SHORE.solids.forEach((prop) => {
+    const cx = (prop.x0 + prop.x1) / 2;
+    const cz = (prop.z0 + prop.z1) / 2;
+    if (pointFree(cx, cz)) problems.push(`sulla sabbia si passa dentro ${prop.kind}`);
   });
 
   // Arredi: dentro la stanza e non addosso a chi legge.
@@ -1869,6 +2012,9 @@ export const STATS = {
   armMinutes: ARM_STATS.map((arm) => arm.minutes),
   sealed: SEALED.length,
   exits: EXITS.length,
+  shoreProps: SHORE.props.length,
+  shoreSolids: SHORE.solids.length,
+  waterline: SHORE.waterline,
   outdoor: ROOMS.filter((room) => room.outdoor).length,
   lowWalls: LOW_WALLS.length,
   themes: new Set(ROOMS.map((room) => room.theme.id)).size,

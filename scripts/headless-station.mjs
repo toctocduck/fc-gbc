@@ -5,15 +5,11 @@
 // porte, vasca): se un mobile chiude il passaggio, questo script lo scopre.
 import {
   SPAWN, EXITS, WINGS, ARMS, ROOMS, SEALED, SOLIDS, ARM_STATS, roomRect, pointFree,
+  SHORE, inShore, roomAt,
 } from '../js/station/world.js';
 import {
-  createViewer, stepViewer, focusExit, backToStart, canStand,
-  goToBeach, currentWorld, activeDoors,
+  createViewer, stepViewer, focusExit, backToStart, canStand, activeDoors,
 } from '../js/station/sim.js';
-import {
-  OFFSET as BEACH_OFFSET, STAGE as BEACH_STAGE, SPAWN as BEACH_LOCAL_SPAWN,
-  DOOR as BEACH_RETURN, beachFree, beachSpawn, beachDoor,
-} from '../js/station/beach.js';
 
 const failures = [];
 let checks = 0;
@@ -148,7 +144,8 @@ function approach(viewer, target, tolerance = 0.3, limit = 600) {
 const viewer = createViewer(SPAWN);
 assert(canStand(viewer.x, viewer.z), 'lo spawn non e calpestabile');
 assert(WINGS > 0, 'il percorso non ha ali');
-assert(SEALED && SEALED.length === ARMS, 'una porta chiusa per braccio');
+// Il braccio di mezzo non finisce su una porta murata: finisce sulla sabbia.
+assert(SEALED.length === ARMS - 1, `${SEALED.length} porte murate invece di ${ARMS - 1}`);
 assert(EXITS.length === ARMS, `uscite: ${EXITS.length} per ${ARMS} bracci`);
 EXITS.forEach((exit) => {
   assert(exit.room && ROOMS.some((room) => room.id === exit.room), `${exit.id}: non appartiene a una stanza`);
@@ -208,7 +205,14 @@ EXITS.forEach((exit) => {
   viewer.pitch = 0;
   viewer.yaw = Math.atan2(-(exit.x - viewer.x), -(exit.z - viewer.z));
   const focus = focusExit(viewer);
-  assert(focus?.id === exit.id, `${exit.id}: non entra in focus da ${viewer.x.toFixed(1)},${viewer.z.toFixed(1)}`);
+  if (exit.target === 'shore') {
+    // La porta sul mare non si usa: non c'e' niente da premere, c'e' un buco
+    // nel muro e la sabbia dall'altra parte.
+    assert(focus === null, `${exit.id}: la porta sul mare entra in focus`);
+    assert(pointFree(exit.x, exit.z + 1.6), `${exit.id}: dietro la porta c e un muro`);
+  } else {
+    assert(focus?.id === exit.id, `${exit.id}: non entra in focus da ${viewer.x.toFixed(1)},${viewer.z.toFixed(1)}`);
+  }
 
   // La porta riporta al negozio: niente schermata finale, il giro riparte.
   backToStart(viewer);
@@ -219,8 +223,7 @@ EXITS.forEach((exit) => {
 });
 
 // Il ritorno a piedi resta percorribile: dalla porta del primo braccio si deve
-// poter tornare allo spawn senza vicoli ciechi (il teletrasporto non e' una
-// scorciatoia obbligata).
+// poter tornare allo spawn senza vicoli ciechi.
 {
   const exit = EXITS[0];
   const viewer = createViewer(SPAWN);
@@ -257,92 +260,48 @@ SOLIDS.slice(0, 40).forEach((solid) => {
   assert(!pointFree(cx, cz, 0.34), `ingombro ${solid.kind} attraversabile al centro`);
 });
 
-// --------------------------------------------------------------- la spiaggia
-// La porta che non mente apre su un mondo a parte: qui la mappa dei punti
-// calpestabili si rifa' con le collisioni della sabbia, non con quelle della
-// stazione. Il bot deve poterci arrivare, attraversarla, fermarsi davanti
-// all'acqua e tornare al negozio dalla porta del bagno.
+// ------------------------------------------------------------------- la riva
+// La sabbia comincia dove finisce il muro sud, quindi non serve nessuna mappa
+// a parte: e' lo stesso flood fill, la stessa collisione, lo stesso passo. Il
+// bot deve poter uscire dal passaggio del braccio di mezzo, attraversare la
+// spiaggia, fermarsi prima dell'acqua e rientrare a piedi.
 {
-  const beachMap = new Map();
-  const startBeach = { i: index(beachSpawn.x), j: index(beachSpawn.z) };
-  beachMap.set(key(startBeach.i, startBeach.j), null);
-  const beachQueue = [startBeach];
-  while (beachQueue.length) {
-    const node = beachQueue.shift();
-    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([di, dj]) => {
-      const i = node.i + di;
-      const j = node.j + dj;
-      const k = key(i, j);
-      if (beachMap.has(k)) return;
-      if (!beachFree(i * STEP, j * STEP)) return;
-      beachMap.set(k, node);
-      beachQueue.push({ i, j });
-    });
-  }
-  const beachPathTo = (target) => {
-    const goal = { i: index(target.x), j: index(target.z) };
-    if (!beachMap.has(key(goal.i, goal.j))) return null;
-    const path = [];
-    let cursor = goal;
-    while (cursor) {
-      path.unshift({ x: cursor.i * STEP, z: cursor.j * STEP });
-      cursor = beachMap.get(key(cursor.i, cursor.j));
-    }
-    return path;
-  };
-
-  assert(beachFree(beachSpawn.x, beachSpawn.z), 'sulla sabbia non ci si sta');
-  assert(beachFree(beachDoor.standX, beachDoor.standZ), 'davanti alla porta del ritorno non ci si sta');
-  assert(beachMap.size > 800, `la sabbia calpestabile e troppo poca: ${beachMap.size} nodi`);
+  assert(pointFree(SHORE.doorway.out.x, SHORE.doorway.out.z), 'passata la porta si finisce in un muro');
+  assert(pointFree(SHORE.doorway.inside.x, SHORE.doorway.inside.z), 'dal mare non si rientra');
+  assert(activeDoors().length === EXITS.length - 1, 'la porta sul mare non deve essere una porta da usare');
 
   const viewer = createViewer(SPAWN);
-  assert(goToBeach(viewer), 'la porta della spiaggia non lascia passare');
-  assert(currentWorld() === 'beach', 'la porta non ha cambiato mondo');
-  assert(activeDoors().length === 1, 'sulla spiaggia le porte devono essere una sola');
-  assert(
-    Math.hypot(viewer.x - beachSpawn.x, viewer.z - beachSpawn.z) < 0.6,
-    'non si arriva dove dice la spiaggia',
-  );
-
-  // Prima il mare: si cammina verso l'acqua e ci si deve fermare sulla sabbia
-  // bagnata, senza entrare.
-  const shorePath = beachPathTo({ x: BEACH_OFFSET.x + BEACH_LOCAL_SPAWN.x, z: BEACH_OFFSET.z + BEACH_STAGE.waterline - 2 });
-  assert(shorePath !== null, 'la battigia non e raggiungibile a piedi');
-  if (shorePath) {
-    const shoreWalk = walkPath(viewer, shorePath);
-    assert(shoreWalk.ok, `verso il mare il cammino si interrompe al nodo ${shoreWalk.node}/${shorePath.length}`);
-    assert(
-      viewer.z < BEACH_OFFSET.z + BEACH_STAGE.waterline,
-      'il bot e entrato in acqua',
-    );
-    const shoreMetres = distanceOf(shorePath);
-    assert(shoreMetres > 25, `troppa poca sabbia da attraversare: ${Math.round(shoreMetres)} m`);
+  const sandPath = pathTo({ x: SHORE.doorway.x, z: SHORE.waterline - 1.6 });
+  assert(sandPath !== null, 'la battigia non e raggiungibile a piedi dal negozio');
+  if (sandPath) {
+    const sandWalk = walkPath(viewer, sandPath);
+    assert(sandWalk.ok, `verso il mare il cammino si interrompe al nodo ${sandWalk.node}/${sandPath.length}`);
+    assert(inShore(viewer.x, viewer.z), 'il bot non e arrivato sulla sabbia');
+    assert(viewer.z < SHORE.waterline, 'il bot e entrato in acqua');
+    const metres = distanceOf(sandPath);
+    assert(metres > 25, `troppa poca sabbia da attraversare: ${Math.round(metres)} m`);
+    // Sulla riva non c'e' niente da usare con Enter: si torna indietro a piedi.
+    viewer.pitch = 0;
+    viewer.yaw = Math.PI;
+    assert(focusExit(viewer) === null, 'sulla riva c e una porta da usare con Enter');
   }
 
-  // Poi il ritorno: dalla battigia alla porta del bagno, e da li' al negozio.
-  const backPath = beachPathTo({ x: beachDoor.standX, z: beachDoor.standZ });
-  assert(backPath !== null, 'dalla battigia non si torna alla porta');
+  // Il rientro: dal punto in cui ci si e' fermati al negozio, passando per il
+  // budello. Se il passaggio fosse chiuso, questa catena non esisterebbe.
+  const backPath = pathBack(viewer);
+  assert(backPath !== null, 'dalla sabbia non si torna indietro');
   if (backPath) {
     const backWalk = walkPath(viewer, backPath);
-    assert(backWalk.ok, `ritorno alla porta interrotto al nodo ${backWalk.node}/${backPath.length}`);
-    assert(approach(viewer, { x: beachDoor.standX, z: beachDoor.standZ }, 0.3), 'non mi avvicino alla porta del bagno');
-    viewer.pitch = 0;
-    viewer.yaw = Math.atan2(-(beachDoor.x - viewer.x), -(beachDoor.z - viewer.z));
-    const focus = focusExit(viewer);
-    assert(focus && focus.id === BEACH_RETURN.id, 'la porta del bagno non entra in focus');
-    assert(focus && focus.target === 'shop', 'la porta del bagno non riporta al negozio');
-    assert(backToStart(viewer), 'tornando dal mare si finisce in un muro');
-    assert(currentWorld() === 'station', 'dal mare non si torna in stazione');
+    assert(backWalk.ok, `rientrando il cammino si interrompe al nodo ${backWalk.node}/${backPath.length}`);
+    assert(!inShore(viewer.x, viewer.z), 'rientrando si resta sulla sabbia');
     assert(
-      Math.hypot(viewer.x - SPAWN.x, viewer.z - SPAWN.z) < 0.6,
-      'dal mare non si torna al negozio',
+      Math.hypot(viewer.x - SPAWN.x, viewer.z - SPAWN.z) < 1.2,
+      `dal mare non si torna al negozio: ${Math.round(Math.hypot(viewer.x - SPAWN.x, viewer.z - SPAWN.z))} m`,
     );
+    assert(roomAt(viewer.x, viewer.z) !== null, 'rientrando non si e dentro una stanza');
   }
 }
 
-// Il percorso deve durare almeno un quarto d'ora a passo d'uomo. La misura e'
-// quella vera, fatta camminare al bot: i metri in linea d'aria fra una stanza e
-// l'altra non contano i giri intorno alla vasca.
 if (failures.length) {
   console.error(`headless-station: ${checks - failures.length}/${checks} checks passed`);
   failures.forEach((failure) => console.error(`  x ${failure}`));
@@ -351,4 +310,4 @@ if (failures.length) {
 const summary = measured
   .map((arm) => `${arm.id.slice(-1)}: ${Math.round(arm.metres)} m (${arm.minutes.toFixed(1)} min)`)
   .join(', ');
-console.error(`headless-station: ${checks} checks passed, ${ROOMS.length} rooms reachable on foot, ${measured.length} wings: ${summary}, and one door that opens on the beach`);
+console.error(`headless-station: ${checks} checks passed, ${ROOMS.length} rooms reachable on foot, ${measured.length} wings: ${summary}, and one passage that opens on the sand`);

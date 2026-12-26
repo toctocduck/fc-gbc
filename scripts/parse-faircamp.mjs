@@ -4,7 +4,6 @@
 // versioni: cerca testo e durate, non selettori CSS.
 // See docs/INTEGRATION.md for the whole flow.
 
-const AUDIO_EXT = /\.(mp3|flac|opus|wav|m4a|ogg)$/i;
 
 function stripTags(html) {
   return html
@@ -86,6 +85,3 @@ export function permalinkFor(rootPrefix, filePath) {
   return `/${relative.replace(/^\/+|\/+$/g, '')}/`;
 }
 
-export function looksLikeAudio(url) {
-  return typeof url === 'string' && AUDIO_EXT.test(url);
-}

@@ -185,19 +185,20 @@ const back = scene.fog().density;
 const shopFog = world.fogDensityFor(world.ROOMS[0]);
 if (Math.abs(back - shopFog) > 0.002) problems.push(`tornando dentro la nebbia e ${back.toFixed(4)} invece di ${shopFog.toFixed(4)}`);
 
-// La spiaggia. E' un mondo a parte, quindi si controlla tre volte: che gli
-// oggetti esistano, che le targhe dicano il vero avvicinandosi, e che passando
-// di livello nebbia e ambiente cambino davvero invece di restare quelli della
-// stazione (una spiaggia dentro la nebbia di un sotterraneo non e' una spiaggia).
-const beach = scene.info().beach || {};
-const beachModule = await import('../js/station/beach.js');
-if (!(beach.props >= 13)) problems.push(`la spiaggia ha ${beach.props} oggetti`);
-if (beach.gulls !== 3) problems.push(`gabbiani: ${beach.gulls}`);
-if (!(beach.horizon >= 20)) problems.push(`orizzonte: ${beach.horizon} barre`);
-if (beach.waves !== 5) problems.push(`onde: ${beach.waves}`);
-if (!(beach.waveHeight > 0.3 && beach.waveHeight < 1)) problems.push(`onde alte ${beach.waveHeight} m`);
-if (!(beach.x > 1000)) problems.push('la spiaggia sta addosso alla stazione');
-if (beach.sand < 100) problems.push(`sabbia lunga ${beach.sand} m`);
+// La riva. Non e' un mondo a parte, quindi si controlla che il gruppo stia
+// davvero sul filo della facciata sud e non a cinquemila di distanza, che gli
+// oggetti esistano, e che camminandoci la nebbia sia quella degli esterni.
+const shoreInfo = scene.info().shore || {};
+if (!(shoreInfo.props >= 13)) problems.push(`la riva ha ${shoreInfo.props} oggetti`);
+if (shoreInfo.gulls !== 3) problems.push(`gabbiani: ${shoreInfo.gulls}`);
+if (!(shoreInfo.horizon >= 20)) problems.push(`orizzonte: ${shoreInfo.horizon} barre`);
+if (shoreInfo.waves !== 5) problems.push(`onde: ${shoreInfo.waves}`);
+if (!(shoreInfo.waveHeight > 0.3 && shoreInfo.waveHeight < 1)) problems.push(`onde alte ${shoreInfo.waveHeight} m`);
+if (Math.abs(shoreInfo.group.x - world.SHORE.origin.x) > 0.001 || Math.abs(shoreInfo.group.z - world.SHORE.origin.z) > 0.001) {
+  problems.push(`la riva e disegnata a ${shoreInfo.group.x},${shoreInfo.group.z} invece che sull origine`);
+}
+if (Math.abs(shoreInfo.sand.z0 - world.GRID_H * CELL) > 0.001) problems.push('la sabbia non comincia dalla facciata');
+if (!(shoreInfo.sand.x1 - shoreInfo.sand.x0 > 100)) problems.push(`sabbia larga ${shoreInfo.sand.x1 - shoreInfo.sand.x0} m`);
 
 const plates = scene.info().plates || {};
 if (plates.exits !== world.EXITS.length) problems.push(`targhe: ${plates.exits} per ${world.EXITS.length} porte`);
@@ -259,31 +260,32 @@ if (honest !== 1) problems.push(`${honest} porte dicono EXIT invece di una`);
   });
 }
 
-// Il passaggio di livello: sulla sabbia la nebbia si apre e la luce sale.
-scene.setLevel('beach');
-const onBeach = { x: beachModule.beachSpawn.x, z: beachModule.beachSpawn.z, yaw: beachModule.beachSpawn.yaw, pitch: 0, speed: 0, bob: 0, eyeY: 1.62 };
+// Sulla sabbia: nessun cambio di livello, nessuna chiamata, si mette il corpo
+// sul posto e la nebbia deve essere quella degli esterni, come nei cortili.
+const onShore = {
+  x: world.SHORE.doorway.out.x, z: world.SHORE.doorway.out.z + 12, yaw: Math.PI, pitch: 0, speed: 0, bob: 0, eyeY: 1.62,
+};
 for (let frame = 0; frame < 120; frame += 1) {
   try {
-    scene.render(onBeach, 33);
+    scene.render(onShore, 33);
   } catch (error) {
-    problems.push(`spiaggia, frame ${frame}: ${error.message}`);
+    problems.push(`riva, frame ${frame}: ${error.message}`);
     break;
   }
 }
 const seaFog = scene.fog().density;
-if (!(Math.abs(seaFog - beachModule.STAGE.fog.density) < 0.004)) {
-  problems.push(`nebbia della spiaggia ${seaFog.toFixed(4)} invece di ${beachModule.STAGE.fog.density}`);
+if (!(Math.abs(seaFog - world.SHORE.fog.density) < 0.004)) {
+  problems.push(`nebbia della riva ${seaFog.toFixed(4)} invece di ${world.SHORE.fog.density}`);
 }
-if ((scene.info().beach || {}).level !== 'beach') problems.push('la scena non sa di essere sulla spiaggia');
-// Sulla spiaggia non ci sono targhe da ridisegnare e nessuno da incontrare.
-const beachPresence = scene.presence();
-if (beachPresence.alpha > 0.05) problems.push('sulla spiaggia c e ancora la sagoma');
-scene.setLevel('station');
+// Sulla sabbia non c'e' nessuno da incontrare, e le targhe restano quelle che
+// erano: il mare non ha porte.
+const shorePresence = scene.presence();
+if (shorePresence.alpha > 0.05) problems.push('sulla riva c e ancora la sagoma');
 for (let frame = 0; frame < 120; frame += 1) {
   scene.render({ x: world.SPAWN.x, z: world.SPAWN.z, yaw: 0, pitch: 0, speed: 0, bob: 0, eyeY: 1.62 }, 33);
 }
 if (Math.abs(scene.fog().density - shopFog) > 0.002) problems.push(`tornando dal mare la nebbia resta ${scene.fog().density.toFixed(4)} invece di ${shopFog.toFixed(4)}`);
-if ((scene.info().beach || {}).level !== 'station') problems.push('la scena non torna in stazione');
+if ('setLevel' in scene) problems.push('la scena ha ancora setLevel: il mondo e uno solo');
 
 // Con meno movimento richiesto la scena si costruisce e disegna lo stesso: il
 // dondolio sparisce, la camminata no.
@@ -650,4 +652,4 @@ if (problems.length) {
   problems.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${beach.props} beach props with ${beach.waves} waves at ${beach.x} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the beach, less motion ok, ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows, ${drapes.length} drapes in ${blackLodges.length} black lodges and ${bowls.length} basins in ${whiteLodges.length} white ones`);
+console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${shoreInfo.props} shore props with ${shoreInfo.waves} waves starting at ${shoreInfo.group.z} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the shore, less motion ok, ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows, ${drapes.length} drapes in ${blackLodges.length} black lodges and ${bowls.length} basins in ${whiteLodges.length} white ones`);

@@ -15,39 +15,38 @@ import { parseM3U, applyStreams, playlistUrl } from './parse-m3u.mjs';
 import { parsePlaylist, buildCatalog, parseInfo } from './catalog-from-m3u.mjs';
 import {
   SPAWN as STATION_SPAWN, ROOMS as STATION_ROOMS,
-  WALL_CELLS, LIGHTS, PROPS as STATION_PROPS, DOORS as STATION_DOORS, validateStation,
-  isOpenCell as stationOpenCell, roomRect, roomAt as stationRoomAt,
-  STATS as STATION_STATS, SEALED as STATION_SEALED, WINGS as STATION_WINGS,
+  PROPS as STATION_PROPS, DOORS as STATION_DOORS, validateStation,
+  isOpenCell as stationOpenCell, roomAt as stationRoomAt,
+  STATS as STATION_STATS,
   ARMS as STATION_ARMS, ARM_STATS as STATION_ARMS_STATS, GRID_W as STATION_GRID_W,
   DOOR_CHEEKS as STATION_CHEEKS, SOLIDS as STATION_SOLIDS, pointFree,
   LOW_WALLS, wallHeightAt, WALL_HEIGHT, EXITS as STATION_EXITS,
   CANALS as STATION_CANALS, CANAL_CELLS as STATION_CANAL_CELLS, ZONES as STATION_ZONES,
-  zoneAt as stationZoneAt, PROP_SIZES as STATION_SIZES,
+  PROP_SIZES as STATION_SIZES,
   ABSURD_PROPS as STATION_ABSURD, STATUE_PROPS as STATION_STATUE, STATUE_SCALE,
-  BEACH_EXIT_ID, fogDensityFor, fogAt, FOG_SIGHT, FOG_MIN_INDOOR,
+  SHORE_EXIT_ID, SHORE, inShore, shoreFree, distanceToWater, GRID_H as STATION_GRID_H,
+  fogDensityFor, fogAt, FOG_SIGHT, FOG_MIN_INDOOR,
   skylineBlocks, stationBounds, SKYLINE_COUNT, SKYLINE_MARGIN,
-  NAVES, NAVE_HALF, NAVE_BAY, NAVE_SPRING, NAVE_CHANCEL, NAVE_PEW, NAVE_PIER,
+  NAVES, NAVE_HALF, NAVE_BAY, NAVE_CHANCEL, NAVE_PIER,
   navePoint,
 } from '../js/station/world.js';
 import {
-  OFFSET as BEACH_OFFSET, STAGE as BEACH_STAGE, PROPS as BEACH_PROPS, GULLS as BEACH_GULLS,
-  HORIZON as BEACH_HORIZON, DOOR as BEACH_RETURN, beachFree, distanceToShore,
-  beachSpawn as BEACH_SPAWN, beachDoor as BEACH_RETURN_DOOR,
-  STATS as BEACH_STATS,
-} from '../js/station/beach.js';
+  PROPS as SHORE_PROPS, GULLS as SHORE_GULLS, HORIZON as SHORE_HORIZON,
+  WAVES as SHORE_WAVES, STATS as SHORE_STATS,
+} from '../js/station/shore.js';
 import { jonswap, peakFrequency, peakAlpha, seaWaves, seaHeight, seaSlope, foamAt } from '../js/station/sea.js';
 import { OUTDOOR_THEMES, LIMINAL_THEMES, HALL_THEMES } from '../js/station/themes.js';
 import { generateStation } from '../js/station/layout.js';
 import { ROUTE, roomsNeeded, gridWidth, stationRooms } from '../js/station/plan.js';
 import {
   createViewer, stepViewer, focusExit, standBeforeExit, backToStart, canStand, eyePosition,
-  setWorld, currentWorld, activeDoors, goToBeach,
+  activeDoors,
 } from '../js/station/sim.js';
 import { createHud } from '../js/station/hud.js';
 import { createStationAudio } from '../js/station/audio.js';
 import { createPlaylist, playableTracks, toM3U, m3uFileName, shuffle } from '../js/station/playlist.js';
 import {
-  RES as STATION_RES, CELL as STATION_CELL, SHOP, KEYS as STATION_KEYS, WALK, RUN, FOG_DENSITY, EXIT_REACH,
+  CELL as STATION_CELL, SHOP, RUN, FOG_DENSITY, EXIT_REACH,
 } from '../js/station/config.js';
 
 let passed = 0;
@@ -561,7 +560,13 @@ test('the floor plan is generated, not drawn by hand', () => {
   assertEqual(STATION_EXITS.length, STATION_ARMS, 'una uscita per braccio');
   STATION_EXITS.forEach((exit) => {
     assert(exit.id.startsWith('uscita'), `l uscita ${exit.id} ha un id`);
-    assert(!stationOpenCell(exit.cell.x, exit.cell.y), `${exit.id}: la porta e muro, non passaggio`);
+    // La porta del braccio di mezzo e' un passaggio aperto, le altre due sono
+    // muro con una targa: e' l'unica differenza che conta.
+    assertEqual(
+      stationOpenCell(exit.cell.x, exit.cell.y),
+      exit.target === 'shore',
+      `${exit.id}: la cella della porta e ${stationOpenCell(exit.cell.x, exit.cell.y) ? 'aperta' : 'muro'}`,
+    );
     assert(pointFree(exit.standX, exit.standZ), `${exit.id}: davanti alla porta ci si sta in piedi`);
     assertEqual(wallHeightAt(exit.cell.x, exit.cell.y), WALL_HEIGHT, `${exit.id}: la porta sta su un muro vero`);
     const owner = STATION_ROOMS.find((room) => room.id === exit.room);
@@ -944,11 +949,15 @@ await testAsync('the panel buttons are drawn by the stylesheet, not by the brows
 });
 
 test('every exit is used from the front, and takes you back to the shop', () => {
-  setWorld('station');
   STATION_EXITS.forEach((exit) => {
     const viewer = createViewer(STATION_SPAWN);
     assert(standBeforeExit(viewer, exit), `${exit.id}: davanti ci si sta`);
     const focus = focusExit(viewer);
+    if (exit.target === 'shore') {
+      // Questa non si usa: si attraversa. Davanti non c'e' niente da premere.
+      assertEqual(focus, null, `${exit.id}: la porta sul mare entra in focus`);
+      return;
+    }
     assert(focus, `${exit.id}: la porta entra in focus`);
     assertEqual(focus.id, exit.id, `${exit.id}: il focus e la porta, non altro`);
     assert(focus.distance < EXIT_REACH, `${exit.id}: distanza entro il limite`);
@@ -1348,10 +1357,10 @@ test('only one door tells the truth, and it says EXIT', () => {
   });
   const honest = STATION_EXITS.filter((exit) => exit.plate.near === 'EXIT');
   assertEqual(honest.length, 1, 'le porte che non mentono devono essere una sola');
-  assertEqual(honest[0].id, BEACH_EXIT_ID, 'la porta vera non e quella che il mondo segnala');
-  assertEqual(honest[0].target, 'beach', 'la porta vera non porta al mare');
+  assertEqual(honest[0].id, SHORE_EXIT_ID, 'la porta vera non e quella che il mondo segnala');
+  assertEqual(honest[0].target, 'shore', 'la porta vera non porta sulla sabbia');
   assertEqual(honest[0].label, 'EXIT', 'la porta vera non si chiama EXIT');
-  STATION_EXITS.filter((exit) => exit.id !== BEACH_EXIT_ID).forEach((exit) => {
+  STATION_EXITS.filter((exit) => exit.id !== SHORE_EXIT_ID).forEach((exit) => {
     assertEqual(exit.plate.near, 'NO EXIT', `${exit.id}: da vicino non smentisce la targa`);
     assertEqual(exit.target, 'shop', `${exit.id}: non riporta al negozio`);
     assertEqual(exit.label, 'EXIT?', `${exit.id}: il nome della porta resta una domanda`);
@@ -1367,30 +1376,50 @@ test('only one door tells the truth, and it says EXIT', () => {
   });
 });
 
-test('the beach is a separate world, and the sand is walkable', () => {
-  assert(BEACH_OFFSET.x > 1000, 'la spiaggia deve stare lontana dalla stazione');
-  assert(beachFree(BEACH_SPAWN.x, BEACH_SPAWN.z), 'si arriva dentro un ostacolo');
-  assert(beachFree(BEACH_RETURN_DOOR.standX, BEACH_RETURN_DOOR.standZ), 'la porta del ritorno non si avvicina');
+test('the sand starts at the wall, and the passage is open', () => {
+  // La sabbia comincia al filo esterno della facciata sud: nessuna distanza da
+  // coprire, nessun mondo da caricare.
+  assert(Math.abs(SHORE.sand.z0 - STATION_GRID_H * STATION_CELL) < 1e-6, 'la sabbia non comincia dalla facciata');
+  assert(SHORE.sand.x1 - SHORE.sand.x0 > 100, `sabbia larga ${SHORE.sand.x1 - SHORE.sand.x0} m`);
+  // Il budello: la cella della porta e le due file di muro fino alla facciata
+  // devono essere aperte, altrimenti la porta darebbe su un muro.
+  for (let y = SHORE.doorway.cell.y; y < STATION_GRID_H; y += 1) {
+    assert(stationOpenCell(SHORE.doorway.cell.x, y), `la cella ${SHORE.doorway.cell.x},${y} del passaggio e chiusa`);
+  }
+  // E si passa davvero: una fila di punti a venti centimetri dal letto della
+  // stanza al mare, senza buchi. Il passo non cambia attraversando la porta.
+  for (let z = SHORE.doorway.inside.z; z <= SHORE.waterline - 1; z += 0.2) {
+    assert(pointFree(SHORE.doorway.x, z), `il passaggio si chiude a z=${z.toFixed(1)}`);
+  }
   // L'acqua e' solida come una vasca: la battigia si guarda, non si attraversa.
-  const waterline = BEACH_STAGE.waterline;
-  assert(!beachFree(BEACH_OFFSET.x, BEACH_OFFSET.z + waterline + 1), 'si cammina sull acqua');
-  assert(beachFree(BEACH_OFFSET.x, BEACH_OFFSET.z + waterline - 1.2), 'la battigia asciutta e chiusa');
-  // Fuori dai bordi non si esce.
-  assert(!beachFree(BEACH_OFFSET.x - 200, BEACH_OFFSET.z), 'si esce dal bordo ovest');
-  assert(!beachFree(BEACH_OFFSET.x + 200, BEACH_OFFSET.z), 'si esce dal bordo est');
-  assert(!beachFree(BEACH_OFFSET.x, BEACH_OFFSET.z - 40), 'si esce dietro la spiaggia');
-  // Gli oggetti solidi fermano il corpo.
-  assert(BEACH_STATS.props >= 13, `la spiaggia ha pochi oggetti: ${BEACH_STATS.props}`);
-  BEACH_PROPS.forEach((prop) => {
-    assert(typeof prop.kind === 'string' && prop.kind, 'oggetto della spiaggia senza tipo');
-    if (!prop.solid) return;
-    const cx = BEACH_OFFSET.x + (prop.x0 + prop.x1) / 2;
-    const cz = BEACH_OFFSET.z + (prop.z0 + prop.z1) / 2;
-    assert(!beachFree(cx, cz), `${prop.kind}: si passa dentro`);
+  assert(pointFree(SHORE.doorway.x, SHORE.waterline - 1.2), 'la battigia asciutta e chiusa');
+  assert(!pointFree(SHORE.doorway.x, SHORE.waterline + 1), 'si cammina sull acqua');
+  // Fuori dai bordi della sabbia non si esce, e contro la facciata nemmeno,
+  // tranne che davanti al budello.
+  assert(!pointFree(SHORE.sand.x0 - 1, SHORE.sand.z0 + 10), 'si esce dal bordo ovest');
+  assert(!pointFree(SHORE.sand.x1 + 1, SHORE.sand.z0 + 10), 'si esce dal bordo est');
+  assert(!pointFree(SHORE.doorway.x + 20, SHORE.sand.z0 - 1), 'si passa dentro la facciata');
+  // Gli oggetti solidi fermano il corpo, quelli morbidi no.
+  assert(SHORE_STATS.props >= 13, `la riva ha pochi oggetti: ${SHORE_STATS.props}`);
+  SHORE_PROPS.forEach((prop) => {
+    assert(typeof prop.kind === 'string' && prop.kind, 'oggetto della riva senza tipo');
   });
-  assertEqual(BEACH_GULLS.length, 3, 'i gabbiani d inverno sono tre');
-  assert(BEACH_HORIZON.length >= 20, 'l orizzonte e troppo vuoto');
-  assert(distanceToShore(BEACH_SPAWN.x, BEACH_SPAWN.z) > 30, 'si arriva gia con i piedi bagnati');
+  SHORE.solids.forEach((prop) => {
+    const cx = (prop.x0 + prop.x1) / 2;
+    const cz = (prop.z0 + prop.z1) / 2;
+    assert(!pointFree(cx, cz), `${prop.kind}: si passa dentro`);
+  });
+  assertEqual(SHORE_GULLS.length, 3, 'i gabbiani d inverno sono tre');
+  assert(SHORE_HORIZON.length >= 20, 'l orizzonte e troppo vuoto');
+  assert(distanceToWater(SHORE.doorway.x, SHORE.sand.z0) > 30, 'la sabbia e troppo corta');
+  // La sabbia e' una striscia: il bordo nord e' la facciata, il sud e' l'acqua.
+  assert(inShore(SHORE.doorway.x, SHORE.sand.z0 + 2), 'l uscita del budello non e sulla riva');
+  // Il budello conta come riva (e' fuori dalle stanze, senza soffitto e con la
+  // nebbia degli esterni), la stanza no.
+  const shoreExit = STATION_EXITS.find((exit) => exit.target === 'shore');
+  assert(!inShore(shoreExit.standX, shoreExit.standZ), 'la stanza dell uscita e gia riva');
+  assert(!inShore(STATION_SPAWN.x, STATION_SPAWN.z), 'il negozio e riva');
+  assert(!shoreFree(SHORE.doorway.x, SHORE.waterline + 0.2), 'la battigia arriva dentro l acqua');
 });
 
 test('the sea: a JONSWAP spectrum, chopped down to five waves', () => {
@@ -1400,53 +1429,91 @@ test('the sea: a JONSWAP spectrum, chopped down to five waves', () => {
   assert(alpha > 0 && alpha < 0.2, `alpha fuori scala: ${alpha}`);
   assert(jonswap(omegaP, omegaP, alpha, 3.3) > jonswap(omegaP * 2.5, omegaP, alpha, 3.3), 'lo spettro non cala dopo il picco');
   assertEqual(jonswap(0, omegaP, alpha), 0, 'lo spettro esplode a frequenza zero');
-  const waves = seaWaves(BEACH_STAGE.waves);
+  const waves = seaWaves(SHORE_WAVES);
   assertEqual(waves.length, 5, 'le onde non sono cinque');
   waves.forEach((wave) => {
     assert(wave.amplitude > 0 && wave.amplitude < 1, `onda di altezza assurda: ${wave.amplitude}`);
     assert(wave.length > 0.5, `onda troppo corta: ${wave.length}`);
   });
   assertEqual(
-    JSON.stringify(seaWaves(BEACH_STAGE.waves)),
+    JSON.stringify(seaWaves(SHORE_WAVES)),
     JSON.stringify(waves),
     'lo stesso seme da un mare diverso',
   );
   // Altezza significativa: 4 sigma, e `height` deve voler dire quello.
   const variance = waves.reduce((sum, wave) => sum + (wave.amplitude * wave.amplitude) / 2, 0);
   const significant = 4 * Math.sqrt(variance);
-  assert(Math.abs(significant - BEACH_STAGE.waves.height) < 0.02, `altezza significativa ${significant.toFixed(2)} invece di ${BEACH_STAGE.waves.height}`);
-  const heights = [0, 1, 2, 3].map((i) => seaHeight(waves, i * 7, BEACH_STAGE.waterline, i * 1.7));
-  heights.forEach((h) => assert(Number.isFinite(h) && Math.abs(h) <= BEACH_STAGE.waves.height, `quota impossibile: ${h}`));
+  assert(Math.abs(significant - SHORE_WAVES.height) < 0.02, `altezza significativa ${significant.toFixed(2)} invece di ${SHORE_WAVES.height}`);
+  const heights = [0, 1, 2, 3].map((i) => seaHeight(waves, i * 7, SHORE.waterline, i * 1.7));
+  heights.forEach((h) => assert(Number.isFinite(h) && Math.abs(h) <= SHORE_WAVES.height, `quota impossibile: ${h}`));
   assert(heights.some((h) => Math.abs(h) > 0.01), 'il mare e piatto');
-  const slope = seaSlope(waves, 3, BEACH_STAGE.waterline, 2);
+  const slope = seaSlope(waves, 3, SHORE.waterline, 2);
   assert(Number.isFinite(slope.dx) && Number.isFinite(slope.dz), 'pendenza non finita');
-  const foam = foamAt(waves, 0, BEACH_STAGE.waterline, 4, BEACH_STAGE.waterline);
+  const foam = foamAt(waves, 0, SHORE.waterline, 4, SHORE.waterline);
   assert(foam >= 0 && foam <= 1, `schiuma fuori scala: ${foam}`);
 });
 
-test('two worlds, one walk: the beach has its own floor and its own door', () => {
+test('one world, one walk: out on the sand and back, no teleport', () => {
   const viewer = createViewer(STATION_SPAWN);
-  // Dentro la stazione la porta del ritorno non esiste.
-  assertEqual(activeDoors().length, STATION_EXITS.length, 'in stazione le porte sono quelle dei bracci');
-  assertEqual(currentWorld(), 'station', 'si comincia in stazione');
-  assert(goToBeach(viewer), 'si arriva sulla spiaggia dentro un ostacolo');
-  assertEqual(currentWorld(), 'beach', 'la porta non ha cambiato mondo');
-  assertEqual(activeDoors().length, 1, 'sulla spiaggia c e una porta sola');
-  assertEqual(Math.round(viewer.x), Math.round(BEACH_SPAWN.x), 'non si arriva dove dice la spiaggia');
-  assertEqual(viewer.speed, 0, 'si arriva di corsa');
+  // Le porte che si usano sono solo quelle murate: la porta sul mare non entra
+  // in focus perche' non c'e' niente da premere, c'e' un buco nel muro.
+  assertEqual(activeDoors().length, STATION_EXITS.length - 1, 'la porta sul mare e ancora una porta da usare');
+  assert(!activeDoors().some((exit) => exit.target === 'shore'), 'la porta sul mare si usa con Invio');
+
+  // Si esce a piedi: si entra nella stanza dell'uscita, si punta il budello, si
+  // cammina. Il corpo deve arrivare sulla sabbia senza nessun cambio di mondo.
+  const exit = STATION_EXITS.find((item) => item.target === 'shore');
+  viewer.x = exit.standX;
+  viewer.z = exit.standZ;
+  viewer.yaw = Math.PI;
+  let frames = 0;
+  while (frames < 4000 && viewer.z <= SHORE.sand.z0) {
+    stepViewer(viewer, { forward: 1 }, 0.05);
+    frames += 1;
+  }
+  assert(inShore(viewer.x, viewer.z), `dopo ${frames} passi non si e ancora sulla sabbia`);
+  assert(Math.abs(viewer.x - SHORE.doorway.x) < 0.6, 'il passaggio porta fuori asse');
+  assert(viewer.z > SHORE.sand.z0, 'si e usciti senza attraversare la facciata');
   assert(canStand(viewer.x, viewer.z), 'sulla sabbia non ci si sta');
-  // La porta del bagno si usa da davanti, e riporta al negozio.
-  assert(standBeforeExit(viewer), 'davanti alla porta del ritorno non ci si sta');
-  const focus = focusExit(viewer);
-  assert(focus, 'la porta del ritorno non entra in focus');
-  assertEqual(focus.id, BEACH_RETURN.id, 'il focus sulla spiaggia non e la porta del ritorno');
-  assertEqual(focus.target, 'shop', 'la porta del ritorno non riporta al negozio');
+
+  // E si rientra dalla stessa parte: si gira e si cammina, fino a essere di
+  // nuovo in una stanza. Il budello non e' un locale, quindi non basta uscire
+  // dalla sabbia: bisogna tornare dentro.
+  viewer.yaw = 0;
+  frames = 0;
+  while (frames < 4000 && !stationRoomAt(viewer.x, viewer.z)) {
+    stepViewer(viewer, { forward: 1 }, 0.05);
+    frames += 1;
+  }
+  assert(frames < 4000, `dopo ${frames} passi si e ancora fuori`);
+  assert(!inShore(viewer.x, viewer.z), 'non si rientra dalla porta da cui si e usciti');
+  assert(stationRoomAt(viewer.x, viewer.z), 'rientrando non si e in una stanza');
+  assertEqual(stationRoomAt(viewer.x, viewer.z).id, exit.room, 'si rientra in un altra stanza');
+
+  // L'unica cosa che riporta al negozio dal mare resta una porta murata.
   assert(backToStart(viewer), 'tornando si finisce dentro un muro');
-  assertEqual(currentWorld(), 'station', 'non si torna in stazione');
-  assertEqual(Math.round(viewer.x), Math.round(STATION_SPAWN.x), 'non si torna alla partenza');
-  // E il braccio che porta al mare e' uno solo, sempre lo stesso.
-  assertEqual(STATION_EXITS.filter((exit) => exit.target === 'beach').length, 1, 'piu di una porta porta al mare');
+  assert(Math.abs(viewer.x - STATION_SPAWN.x) < 1e-6 && Math.abs(viewer.z - STATION_SPAWN.z) < 1e-6, 'non si torna alla partenza');
   assertEqual(activeDoors()[0].id, STATION_EXITS[0].id, 'l ordine delle porte cambia');
+});
+
+await testAsync('one world: no teleport, no second level, nowhere in the code', async () => {
+  // Il giro di ritorno e' chiuso: se un giorno qualcuno rimettesse un secondo
+  // mondo o un cambio di livello, questo test lo dice subito.
+  const names = ['main.js', 'sim.js', 'scene.js', 'world.js', 'shore.js'];
+  const code = {};
+  for (const name of names) code[name] = await readFile(`js/station/${name}`, 'utf8');
+  Object.entries(code).forEach(([name, body]) => {
+    assert(!body.includes('beach.js'), `${name} importa ancora un modulo spiaggia`);
+    assert(!body.includes('goToBeach'), `${name} sa ancora di goToBeach`);
+    assert(!body.includes('currentWorld'), `${name} sa ancora di currentWorld`);
+  });
+  assert(!code['sim.js'].includes('setWorld'), 'sim.js ha ancora setWorld');
+  // `hand.setLevel` e' la torcia, che sale e scende: qui si cerca il livello di
+  // mondo, cioe' un metodo della scena e una chiamata da main.js.
+  assert(!/^\s+setLevel\(/m.test(code['scene.js']), 'la scena ha ancora setLevel');
+  assert(!code['main.js'].includes('scene.setLevel'), 'main.js cambia ancora livello');
+  // Le coordinate della riva sono locali: world.js le sposta, e una volta sola.
+  assert(!code['shore.js'].includes('OFFSET'), 'shore.js si porta dietro un origine assoluta');
 });
 
 await testAsync('the start screen warms up, and goes still when asked', async () => {
@@ -1516,7 +1583,9 @@ test('the fog is measured on the room, so the far wall never disappears', () => 
 // dentro le stanze.
 test('the city beyond the wall stands outside the plan, and always in the same place', () => {
   const blocks = skylineBlocks();
-  assertEqual(blocks.length, SKYLINE_COUNT, 'casamenti');
+  // La riva ha tolto di mezzo i casamenti che le stavano davanti: la citta' e'
+  // rimasta dietro e di lato alla stazione, non in mezzo al mare.
+  assert(blocks.length > 20 && blocks.length <= SKYLINE_COUNT, `casamenti: ${blocks.length}`);
   const bounds = stationBounds();
   blocks.forEach((block, index) => {
     const hx = Math.abs(Math.cos(block.yaw)) * block.width / 2 + Math.abs(Math.sin(block.yaw)) * block.depth / 2;
@@ -1568,11 +1637,19 @@ test('every wall panel faces the room it is hung in', () => {
     const fz = Math.cos(prop.yaw);
     const front = stationOpenCell(Math.floor((prop.x + fx * 0.6) / STATION_CELL), Math.floor((prop.z + fz * 0.6) / STATION_CELL));
     const back = stationOpenCell(Math.floor((prop.x - fx * 0.6) / STATION_CELL), Math.floor((prop.z - fz * 0.6) / STATION_CELL));
-    assert(front && !back, `${prop.kind} in ${prop.room}: girato verso il muro (davanti ${front ? 'aperto' : 'muro'}, dietro ${back ? 'aperto' : 'muro'})`);
+    // Dietro la porta sul mare c'e' il budello, che e' aperto per costruzione:
+    // li' il dorso che da' sul passaggio e' giusto, non e' un pannello girato.
+    const backX = Math.floor((prop.x - fx * 0.6) / STATION_CELL);
+    const backY = Math.floor((prop.z - fz * 0.6) / STATION_CELL);
+    const behindPassage = backX === SHORE.doorway.cell.x && backY >= SHORE.doorway.cell.y;
+    assert(front && (!back || behindPassage), `${prop.kind} in ${prop.room}: girato verso il muro (davanti ${front ? 'aperto' : 'muro'}, dietro ${back ? 'aperto' : 'muro'})`);
   });
   // E una lastra sottile sta appesa al muro, non a mezz'aria davanti a lui.
   const thin = panels.filter((prop) => STATION_SIZES[prop.kind].depth <= 0.2);
   assert(thin.length > 150, `lastre sottili: ${thin.length}`);
+  // La stanza dell'uscita sul mare ha un buco largo quanto il budello: li' la
+  // lastra sta appesa al muro ma il muro, di fianco, e' a un metro e mezzo.
+  const shoreRoom = STATION_EXITS.find((exit) => exit.target === 'shore').room;
   thin.forEach((prop) => {
     const cx = Math.floor(prop.x / STATION_CELL);
     const cy = Math.floor(prop.z / STATION_CELL);
@@ -1585,7 +1662,8 @@ test('every wall panel faces the room it is hung in', () => {
         near = Math.min(near, Math.hypot(prop.x - nx, prop.z - nz));
       }
     }
-    assert(near <= 0.3, `${prop.kind} in ${prop.room}: staccata di ${near.toFixed(2)} m dal muro`);
+    const limit = prop.room === shoreRoom ? 1.7 : 0.3;
+    assert(near <= limit, `${prop.kind} in ${prop.room}: staccata di ${near.toFixed(2)} m dal muro`);
   });
 });
 

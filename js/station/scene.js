@@ -7,16 +7,16 @@
 // ambienti liminali che si aprono dietro, ognuno con il suo pavimento, il suo
 // soffitto, il suo colore e i suoi arredi. L'unica cosa che non appartiene a
 // nessuna stanza e' l'iPod: sta in mano, attaccato alla camera.
-import { RES, CELL, WALL_H, FOG_DENSITY, COLORS, SHOP, TORCH } from './config.js';
+import { RES, CELL, WALL_H, FOG_DENSITY, COLORS, TORCH } from './config.js';
 import {
   WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, SKIRTS, DOORS, DOOR_CHEEKS,
-  CANALS, CANAL_CELLS, ZONES, STATUE_SCALE, GRID_W, GRID_H, EXITS,
+  CANALS, CANAL_CELLS, ZONES, STATUE_SCALE, GRID_W, GRID_H, EXITS, SHORE,
   isOpenCell, roomAt, roomRect, wallHeightAt, pointFree, skylineBlocks, fogDensityFor,
-  NAVES, NAVE_PIER, navePoint,
+  inShore, NAVES, NAVE_PIER, navePoint,
 } from './world.js';
 import { eyePosition } from './sim.js';
-import { OFFSET, STAGE, PROPS as BEACH_PROPS, GULLS, HORIZON } from './beach.js';
-import { seaWaves, seaHeight, seaSlope } from './sea.js';
+import { PROPS as SHORE_PROPS, GULLS, HORIZON, WAVES, SEGMENTS } from './shore.js';
+import { seaWaves, seaHeight } from './sea.js';
 import { createIpod } from './ipod.js';
 import { createFlashlight } from './flashlight.js';
 import { placePresence } from './presence.js';
@@ -312,10 +312,6 @@ export function wallTexture() {
     for (let x = 0; x < w; x += 16) ctx.fillRect(x, 0, 1, h);
     noise(ctx, w, h, 220, 0.3);
   });
-}
-
-export function floorTexture() {
-  return patternTexture('linoleum', COLORS.floor, COLORS.neon);
 }
 
 // Vetrina sulla strada: pioggia, insegne fuori fuoco, notte.
@@ -1327,14 +1323,22 @@ export function createScene(canvas, options = {}) {
   );
   scene.add(dust);
 
-  // ------------------------------------------------------ la spiaggia d'inverno
-  // L'unica porta che non mente si apre qui: non su una stanza della stazione ma
-  // su un posto che sta a cinquemila di distanza in coordinate, perche' il mare
-  // non entra in una griglia di celle. Da qui in poi il gioco ha due mondi, e
-  // `setLevel` decide quale dei due e' quello in cui si sta camminando.
-  const beach = new THREE.Group();
-  beach.position.set(OFFSET.x, 0, OFFSET.z);
-  scene.add(beach);
+  // ------------------------------------------------------------------- la riva
+  // La sabbia comincia dove finisce il muro sud della stazione. Non e' un altro
+  // mondo e non si raggiunge con un teletrasporto: e' il terreno che sta fuori
+  // dal passaggio del braccio di mezzo, e ci si arriva a piedi. Il gruppo sta
+  // sull'origine delle coordinate locali di shore.js, cosi' gli arredi arrivano
+  // gia' al loro posto e qui si continua a disegnare in coordinate locali.
+  const shore = new THREE.Group();
+  shore.position.set(SHORE.origin.x, 0, SHORE.origin.z);
+  scene.add(shore);
+
+  const sandW = SHORE.sand.x1 - SHORE.sand.x0;
+  const sandD = SHORE.sand.z1 - SHORE.sand.z0;
+  const sandCX = (SHORE.sand.x0 + SHORE.sand.x1) / 2 - SHORE.origin.x;
+  const waterline = SHORE.waterline - SHORE.origin.z;
+  const seaW = SHORE.water.x1 - SHORE.water.x0;
+  const seaD = SHORE.water.z1 - SHORE.water.z0;
 
   // La sabbia: chiara e fredda, con le increspature lasciate dall'acqua. E' un
   // piano solo, perche' qui non ci sono muri da girare intorno.
@@ -1354,26 +1358,37 @@ export function createScene(canvas, options = {}) {
   });
   sandMap.wrapS = THREE.RepeatWrapping;
   sandMap.wrapT = THREE.RepeatWrapping;
-  sandMap.repeat.set(28, 10);
+  sandMap.repeat.set(sandW / 5, sandD / 4.5);
   const sand = new THREE.Mesh(
-    new THREE.PlaneGeometry(140, 45.2),
+    new THREE.PlaneGeometry(sandW, sandD),
     new THREE.MeshLambertMaterial({ map: sandMap }),
   );
   sand.rotation.x = -Math.PI / 2;
-  sand.position.set(0, 0, 22.8);
-  beach.add(sand);
+  sand.position.set(sandCX, 0, sandD / 2);
+  shore.add(sand);
+
+  // La lingua di sabbia che risale nel passaggio. Le celle del budello non sono
+  // stanze, quindi non hanno pavimento: senza questo pezzo, uscendo dalla porta
+  // si camminerebbe sul vuoto per sei metri e mezzo.
+  const tongue = new THREE.Mesh(
+    new THREE.PlaneGeometry(CELL, 9.6),
+    new THREE.MeshLambertMaterial({ map: sandMap }),
+  );
+  tongue.rotation.x = -Math.PI / 2;
+  tongue.position.set(0, 0.002, -4.8);
+  shore.add(tongue);
 
   // La battigia: la stessa sabbia ma bagnata, piu' scura, dove arriva la schiuma.
   const wetSand = new THREE.Mesh(
-    new THREE.PlaneGeometry(140, 6.4),
+    new THREE.PlaneGeometry(sandW, 6.4),
     new THREE.MeshLambertMaterial({ color: 0x9c8b70 }),
   );
   wetSand.rotation.x = -Math.PI / 2;
-  wetSand.position.set(0, 0.006, 42.4);
-  beach.add(wetSand);
+  wetSand.position.set(sandCX, 0.006, waterline - 3.2);
+  shore.add(wetSand);
 
-  // La passerella di legno: dritta verso l'acqua, come nelle foto. E' il segno
-  // che questo posto d'estate e' pieno e d'inverno no.
+  // La passerella di legno: dalla porta all'acqua, dritta sul budello. E' il
+  // segno che questo posto d'estate e' pieno e d'inverno no.
   const plankMap = makeTexture(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#8a7359';
     ctx.fillRect(0, 0, w, h);
@@ -1388,27 +1403,26 @@ export function createScene(canvas, options = {}) {
   });
   plankMap.wrapS = THREE.RepeatWrapping;
   plankMap.wrapT = THREE.RepeatWrapping;
-  plankMap.repeat.set(1, 30);
+  plankMap.repeat.set(1, sandD / 1.5);
   const walkway = new THREE.Mesh(
-    new THREE.BoxGeometry(2.6, 0.09, 45),
+    new THREE.BoxGeometry(2.6, 0.09, sandD - 0.6),
     new THREE.MeshLambertMaterial({ map: plankMap }),
   );
-  walkway.position.set(0, 0.045, 23.1);
-  beach.add(walkway);
+  walkway.position.set(0, 0.045, (sandD - 0.6) / 2);
+  shore.add(walkway);
 
   // Il mare. Un piano con i vertici spostati da cinque onde: la luce radente
-  // d'inverno accende i fianchi e lascia il resto grigio.
-  const waves = seaWaves(STAGE.waves);
-  const seaWidth = STAGE.sea.x1 - STAGE.sea.x0;
-  const seaDepth = 120;
-  const seaGeo = new THREE.PlaneGeometry(seaWidth, seaDepth, STAGE.segments.x, STAGE.segments.z);
+  // accende i fianchi e lascia il resto nero. Di notte e' un muro, e va bene:
+  // e' quello che si vede da una spiaggia d'inverno.
+  const waves = seaWaves(WAVES);
+  const seaGeo = new THREE.PlaneGeometry(seaW, seaD, SEGMENTS.x, SEGMENTS.z);
   const seaMaterial = new THREE.MeshPhongMaterial({
-    color: 0x4e6069, specular: 0x9fb3bf, shininess: 42, flatShading: false,
+    color: 0x243038, specular: 0x8ea4b0, shininess: 52, flatShading: false,
   });
   const sea = new THREE.Mesh(seaGeo, seaMaterial);
   sea.rotation.x = -Math.PI / 2;
-  sea.position.set(0, 0, STAGE.waterline + seaDepth / 2);
-  beach.add(sea);
+  sea.position.set(sandCX, 0, waterline + seaD / 2);
+  shore.add(sea);
 
   // La schiuma: due righe bianche che scorrono verso riva, e una texture di
   // strappi. Non e' simulata: e' disegnata, come tutto il resto.
@@ -1427,16 +1441,18 @@ export function createScene(canvas, options = {}) {
   });
   foamMap.wrapS = THREE.RepeatWrapping;
   foamMap.wrapT = THREE.RepeatWrapping;
-  foamMap.repeat.set(6, 1);
+  foamMap.repeat.set(seaW / 60, 1);
   const foamMaterial = new THREE.MeshBasicMaterial({
-    map: foamMap, transparent: true, opacity: 0.55, depthWrite: false,
+    map: foamMap, transparent: true, opacity: 0.4, depthWrite: false,
   });
-  const foam = new THREE.Mesh(new THREE.PlaneGeometry(seaWidth, 7), foamMaterial);
+  const foam = new THREE.Mesh(new THREE.PlaneGeometry(seaW, 7), foamMaterial);
   foam.rotation.x = -Math.PI / 2;
-  foam.position.set(0, 0.03, STAGE.waterline + 3.2);
-  beach.add(foam);
+  foam.position.set(sandCX, 0.03, waterline + 3.2);
+  shore.add(foam);
 
-  // L'orizzonte: gli alberghi e le gru del porto, piatti e lontanissimi.
+  // L'orizzonte: gli alberghi e le gru del porto, piatti e lontanissimi. Stanno
+  // dentro la nebbia della riva: si vedono come una fila di denti neri sopra
+  // l'acqua, e non si raggiungono.
   HORIZON.forEach((bar) => {
     const width = bar.x1 - bar.x0;
     const depth = bar.z1 - bar.z0;
@@ -1445,13 +1461,13 @@ export function createScene(canvas, options = {}) {
       new THREE.MeshBasicMaterial({ color: bar.color }),
     );
     box.position.set((bar.x0 + bar.x1) / 2, bar.height / 2 - 0.4, (bar.z0 + bar.z1) / 2);
-    beach.add(box);
+    shore.add(box);
   });
 
-  // Gli oggetti della spiaggia, uno per `kind`: pochi, e chiusi.
-  const beachMat = (color) => new THREE.MeshLambertMaterial({ color });
+  // Gli oggetti della riva, uno per `kind`: pochi, e chiusi.
+  const shoreMat = (color) => new THREE.MeshLambertMaterial({ color });
   const snowCover = new THREE.MeshLambertMaterial({ color: 0xd7dee2 });
-  BEACH_PROPS.forEach((prop) => {
+  SHORE_PROPS.forEach((prop) => {
     const width = prop.x1 - prop.x0;
     const depth = prop.z1 - prop.z0;
     const cx = (prop.x0 + prop.x1) / 2;
@@ -1460,101 +1476,84 @@ export function createScene(canvas, options = {}) {
     if (prop.kind === 'puddle') {
       const puddle = new THREE.Mesh(
         new THREE.PlaneGeometry(width, depth),
-        new THREE.MeshBasicMaterial({ color: STAGE.sky.horizon, transparent: true, opacity: 0.55 }),
+        new THREE.MeshBasicMaterial({ color: 0x2b3a44, transparent: true, opacity: 0.85 }),
       );
       puddle.rotation.x = -Math.PI / 2;
       puddle.position.set(cx, 0.012, cz);
-      beach.add(puddle);
+      shore.add(puddle);
       return;
     }
     if (prop.kind === 'rock') {
-      const rock = new THREE.Mesh(new THREE.BoxGeometry(width, prop.height, depth), beachMat(prop.color));
+      const rock = new THREE.Mesh(new THREE.BoxGeometry(width, prop.height, depth), shoreMat(prop.color));
       rock.position.set(cx, prop.height / 2, cz);
       rock.rotation.y = 0.2;
-      beach.add(rock);
+      shore.add(rock);
       return;
     }
     if (prop.kind === 'umbrellas') {
       // Gli ombrelloni chiusi, legati a fascio: tre cilindri piegati e una legatura.
       for (let i = 0; i < 3; i += 1) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, prop.height, 6), beachMat(prop.color));
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, prop.height, 6), shoreMat(prop.color));
         pole.position.set(prop.x0 + 0.8 + i * 1.6, prop.height / 2, cz);
         pole.rotation.z = 0.16 - i * 0.08;
-        beach.add(pole);
-        const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.3, 6), beachMat(0x6c5b45));
+        shore.add(pole);
+        const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.3, 6), shoreMat(0x6c5b45));
         wrap.position.set(prop.x0 + 0.8 + i * 1.6, prop.height * 0.42, cz);
         wrap.rotation.z = 0.16 - i * 0.08;
-        beach.add(wrap);
+        shore.add(wrap);
       }
       return;
     }
     if (prop.kind === 'bin') {
-      const bin = new THREE.Mesh(new THREE.CylinderGeometry(width / 2, width / 2.3, prop.height, 8), beachMat(prop.color));
+      const bin = new THREE.Mesh(new THREE.CylinderGeometry(width / 2, width / 2.3, prop.height, 8), shoreMat(prop.color));
       bin.position.set(cx, prop.height / 2, cz);
-      beach.add(bin);
+      shore.add(bin);
       return;
     }
     if (prop.kind === 'tower') {
       // La torretta del bagnino: quattro gambe, una piattaforma, una ringhiera.
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, prop.height - 1, 0.16), beachMat(0x7d6b56));
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, prop.height - 1, 0.16), shoreMat(0x7d6b56));
         leg.position.set(cx + sx * (width / 2 - 0.2), (prop.height - 1) / 2, cz + sz * (depth / 2 - 0.2));
-        beach.add(leg);
+        shore.add(leg);
       });
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(width, 0.18, depth), beachMat(prop.color));
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(width, 0.18, depth), shoreMat(prop.color));
       deck.position.set(cx, prop.height - 1, cz);
-      beach.add(deck);
+      shore.add(deck);
       const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 0.4, 0.12, depth + 0.4), snowCover);
       roof.position.set(cx, prop.height + 0.9, cz);
-      beach.add(roof);
+      shore.add(roof);
       [[-1, 0], [1, 0]].forEach(([sx]) => {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1, 0.1), beachMat(0x7d6b56));
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1, 0.1), shoreMat(0x7d6b56));
         post.position.set(cx + sx * (width / 2 - 0.15), prop.height - 0.5, cz + depth / 2 - 0.15);
-        beach.add(post);
+        shore.add(post);
       });
       return;
     }
     // Il bagno chiuso e la fila di cabine: una scatola con le serrande.
-    const box = new THREE.Mesh(new THREE.BoxGeometry(width, prop.height, depth), beachMat(prop.color));
+    const box = new THREE.Mesh(new THREE.BoxGeometry(width, prop.height, depth), shoreMat(prop.color));
     box.position.set(cx, prop.height / 2, cz);
-    beach.add(box);
+    shore.add(box);
     const shutters = Math.max(1, Math.round(width / 2.2));
     for (let i = 0; i < shutters; i += 1) {
       const shutter = new THREE.Mesh(
         new THREE.BoxGeometry(Math.min(1.8, width / shutters - 0.3), prop.height * 0.62, 0.08),
-        beachMat(0x6d7c85),
+        shoreMat(0x6d7c85),
       );
       shutter.position.set(
         prop.x0 + (i + 0.5) * (width / shutters),
         prop.height * 0.36,
         prop.z1 + 0.05,
       );
-      beach.add(shutter);
+      shore.add(shutter);
     }
     // Un filo di neve sul tetto: e' febbraio, e il vento ha portato la sabbia.
     if (prop.kind === 'bagno' || prop.kind === 'hut') {
       const cap = new THREE.Mesh(new THREE.BoxGeometry(width + 0.3, 0.1, depth + 0.3), snowCover);
       cap.position.set(cx, prop.height + 0.05, cz);
-      beach.add(cap);
+      shore.add(cap);
     }
   });
-
-  // La porta del bagno, con la targa che riporta al negozio: l'unica che si apre.
-  const beachDoorMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.1, 2.1),
-    new THREE.MeshLambertMaterial({ color: 0x2e3a42 }),
-  );
-  beachDoorMesh.position.set(-4.35, 1.05, 0.62);
-  beach.add(beachDoorMesh);
-  const beachPlate = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.7, 0.42),
-    new THREE.MeshBasicMaterial({
-      map: neonTexture('BACK', 0xa8d8e8), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
-    }),
-  );
-  beachPlate.position.set(-4.35, 2.45, 0.64);
-  beachPlate.userData.phase = 4.2;
-  beach.add(beachPlate);
 
   // I gabbiani: due ali e un corpo, fermi sulla battigia.
   const gullMaterial = new THREE.MeshLambertMaterial({ color: 0xe8ecef, side: THREE.DoubleSide });
@@ -1573,51 +1572,18 @@ export function createScene(canvas, options = {}) {
     group.add(head);
     group.position.set(gull.x, 0.14, gull.z);
     group.rotation.y = gull.yaw;
-    beach.add(group);
+    shore.add(group);
     return group;
   });
 
-  // Il sole d'inverno: basso, freddo, di traverso. Una direzionale sola, perche'
-  // le ombre non si proiettano comunque e il resto lo fa l'ambiente.
-  const sun = new THREE.DirectionalLight(STAGE.sun.color, STAGE.sun.intensity);
-  sun.position.set(STAGE.sun.from.x, STAGE.sun.from.y, STAGE.sun.from.z);
-  beach.add(sun);
-
-  // Il cielo della spiaggia: grigio basso, con le nuvole a strisce. E' una
-  // calotta a parte perche' quello della stazione e' notturno, e due cieli nello
-  // stesso posto sarebbero uno di troppo.
-  const beachSkyMap = makeTexture(8, 128, (ctx, w, h) => {
-    const gradient = ctx.createLinearGradient(0, 0, 0, h);
-    gradient.addColorStop(0, hex(STAGE.sky.top));
-    gradient.addColorStop(0.62, hex(STAGE.sky.horizon));
-    gradient.addColorStop(1, '#b3bcc2');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(120,130,140,0.35)';
-    for (let i = 0; i < 7; i += 1) {
-      const y = 10 + i * 7;
-      ctx.fillRect(0, y, w, 1.6);
-    }
-  });
-  const beachSky = new THREE.Mesh(
-    new THREE.SphereGeometry(SKY_RADIUS, 16, 12),
-    new THREE.MeshBasicMaterial({ map: beachSkyMap, side: THREE.BackSide, fog: false, depthWrite: false }),
-  );
-  beachSky.visible = false;
-  beachSky.renderOrder = -3;
-  scene.add(beachSky);
-
-  // Il livello in cui si sta: la stazione o il mare. Cambia solo quello che
-  // dipende dal posto (nebbia, ambiente, cielo, onde); la geometria resta al suo
-  // posto, a cinquemila di distanza.
-  let level = 'station';
+  // Le onde e la schiuma si muovono solo quando si possono vedere: da dentro la
+  // stazione il mare e' dietro il muro. Sono comunque 65x31 vertici, non una
+  // simulazione: e' la stessa somma di seni che il test controlla in Node.
   let seaClock = 0;
   const seaPosition = seaGeo.attributes && seaGeo.attributes.position ? seaGeo.attributes.position : null;
   const seaRest = seaPosition && seaPosition.array ? Float32Array.from(seaPosition.array) : null;
-  const beachFog = { density: STAGE.fog.density, color: new THREE.Color(STAGE.fog.color) };
+  const shoreFog = { density: SHORE.fog.density, color: new THREE.Color(SHORE.fog.color) };
 
-  // Un fotogramma di mare: 49x31 vertici spostati da cinque onde. Non e' una
-  // simulazione, e' la stessa somma di seni che il test controlla in Node.
   function seaTick(dt) {
     if (!seaPosition || !seaRest || !seaPosition.array) return;
     seaClock += dt;
@@ -1625,31 +1591,15 @@ export function createScene(canvas, options = {}) {
     for (let i = 0; i < array.length; i += 3) {
       const x = seaRest[i];
       const z = seaRest[i + 1];
-      array[i + 2] = seaHeight(waves, x, z + seaDepth / 2 + STAGE.waterline, seaClock);
+      array[i + 2] = seaHeight(waves, x + sandCX, z + seaD / 2 + waterline, seaClock);
     }
     seaPosition.needsUpdate = true;
     if (seaGeo.computeVertexNormals && Math.round(seaClock * 12) % 3 === 0) seaGeo.computeVertexNormals();
     foamMap.offset.x = (seaClock * 0.05) % 1;
-    foamMaterial.opacity = 0.42 + 0.18 * Math.sin(seaClock * 0.8);
+    foamMaterial.opacity = 0.3 + 0.14 * Math.sin(seaClock * 0.8);
     gulls.forEach((gull, index) => {
       gull.position.y = 0.14 + Math.sin(seaClock * 1.1 + index) * 0.012;
     });
-  }
-
-  function setLevel(name) {
-    level = name === 'beach' ? 'beach' : 'station';
-    sky.visible = level === 'station';
-    stars.visible = level === 'station';
-    skyline.visible = level === 'station';
-    beachSky.visible = level === 'beach';
-    // La nebbia cambia subito all'ingresso, non in un secondo e mezzo: si e'
-    // appena passati da una porta, e la porta e' un taglio.
-    if (level === 'beach') {
-      scene.fog.density = beachFog.density;
-      scene.fog.color.lerp(beachFog.color, 1);
-      renderer.setClearColor(scene.fog.color, 1);
-    }
-    return level;
   }
 
   // Le targhe delle porte: da lontano dicono tutte EXIT?, da vicino una sola
@@ -1712,11 +1662,6 @@ export function createScene(canvas, options = {}) {
   let elapsed = 0;
 
   return {
-    // Il mondo in cui si sta camminando: `station` o `beach`. La geometria non
-    // si sposta, cambiano nebbia, ambiente, cielo e la macchina delle onde.
-    setLevel(name) {
-      return setLevel(name);
-    },
     // La torcia: main.js dice se e' accesa e quanto, la scena accende l'alone
     // sulla lente e alza la mano. L'interruttore (`on`) e la carica sono due cose
     // diverse: con la batteria agli sgoccioli la luce manca a tratti e la mano
@@ -1750,19 +1695,18 @@ export function createScene(canvas, options = {}) {
         camera.updateProjectionMatrix();
       }
 
-      // Il cielo segue la testa invece di stare al centro della pianta: la
-      // spiaggia e' a cinquemila di distanza e una calotta ferma la lascerebbe
-      // sotto un cielo che non c'e'.
+      // Il cielo segue la testa invece di stare al centro della pianta: la riva
+      // sta fuori dalla griglia, e una calotta ferma la lascerebbe sotto un cielo
+      // che non c'e'. E' lo stesso cielo della stazione, perche' il mondo e' uno.
       sky.position.set(eye.x, 0, eye.z);
       stars.position.set(eye.x, 0, eye.z);
-      beachSky.position.set(eye.x, 0, eye.z);
 
       // Le targhe delle porte: EXIT? da lontano, NO EXIT da vicino, tranne una.
-      if (level === 'station') updatePlates(eye, elapsed);
+      updatePlates(eye, elapsed);
 
       // Le diciotto lampade accese seguono chi cammina: si ricalcola l'elenco
       // solo quando ci si e' spostati di quattro metri, non a ogni fotogramma.
-      if (level === 'station' && !(Math.hypot(eye.x - poolAt.x, eye.z - poolAt.z) < 4)) aimLights(eye.x, eye.z);
+      if (!(Math.hypot(eye.x - poolAt.x, eye.z - poolAt.z) < 4)) aimLights(eye.x, eye.z);
       lights.forEach((light) => {
         if (!light.userData.base) return;
         const flicker = 0.92 + 0.08 * Math.sin(elapsed * 2.1 + light.userData.phase) + 0.02 * Math.sin(elapsed * 13.3);
@@ -1788,29 +1732,32 @@ export function createScene(canvas, options = {}) {
       // cortile si apre un pezzo per volta invece di comparire tutto insieme
       // appena si apre la porta. Il passaggio dura un secondo e mezzo, il tempo
       // di attraversare la soglia.
-      const here = level === 'beach' ? null : roomAt(eye.x, eye.z);
-      if (level === 'beach') {
-        seaTick(dt);
-      }
+      const here = roomAt(eye.x, eye.z);
+      // Sulla riva non c'e' stanza: e' sabbia fuori dalla griglia, e la nebbia
+      // e' quella degli esterni. Una regola sola, nessun cambio di livello.
+      const onShore = !here && inShore(eye.x, eye.z);
+      // Il mare si anima solo quando lo si puo' vedere: dalla stanza in fondo al
+      // braccio di mezzo si vede il budello, non l'acqua.
+      if (onShore || Math.hypot(eye.x - SHORE.doorway.x, eye.z - SHORE.waterline) < 30) seaTick(dt);
       // Sulla soglia non c'e' una stanza (la porta e' una cella aperta senza
       // locale): li' la nebbia resta quella che c'era, invece di saltare alla
       // densita' di default e tornare indietro due passi dopo. Era quello il
       // respiro che si vedeva attraversando ogni porta.
-      const target = level === 'beach' ? beachFog : (here ? FOG_BY_ROOM.get(here.id) : null);
-      const blend = level === 'beach' ? 0.35 : Math.min(0.6, 1 - Math.exp(-dt * 2.2));
+      const target = onShore ? shoreFog : (here ? FOG_BY_ROOM.get(here.id) : null);
+      const blend = Math.min(0.6, 1 - Math.exp(-dt * 2.2));
       if (target) {
         scene.fog.density += (target.density - scene.fog.density) * blend;
         scene.fog.color.lerp(target.color, blend);
         renderer.setClearColor(scene.fog.color, 1);
       }
       // Senza soffitto non c'e' niente che rimandi la luce in basso: fuori
-      // l'ambiente si alza, altrimenti il selciato resta nero. Sulla spiaggia e'
-      // pieno giorno d'inverno: la luce e' alta e piatta, e la torcia non serve.
-      const outdoors = level === 'beach' || !!(here && here.outdoor);
+      // l'ambiente si alza, altrimenti il selciato resta nero. Anche sulla riva:
+      // e' notte, e la luna e' l'unica cosa che illumina la sabbia.
+      const outdoors = onShore || !!(here && here.outdoor);
       // Con la torcia spenta la stanza e' piu' scura, ma non nera: il posto
       // resta attraversabile, solo meno leggibile.
-      const gloom = level === 'beach' ? 1 : 0.78 + 0.22 * torchLevel;
-      const ambientWanted = level === 'beach' ? STAGE.ambient : (outdoors ? 0.95 : 0.55) * gloom;
+      const gloom = 0.78 + 0.22 * torchLevel;
+      const ambientWanted = (outdoors ? 0.95 : 0.55) * gloom;
       ambient.intensity += (ambientWanted - ambient.intensity) * blend;
 
       // La sagoma: il posto lo si sceglie una volta, quando compare, e poi resta
@@ -1819,11 +1766,6 @@ export function createScene(canvas, options = {}) {
       // a dove si guardava: sembrava un'ombra proiettata, non una presenza. Si
       // vede solo con la torcia spenta, e compare e sparisce con una dissolvenza
       // breve, cosi' non appare di colpo.
-      if (level === 'beach') {
-        // Sulla spiaggia non c'e' nessuno: la sagoma resta a casa.
-        figureAlpha += (0 - figureAlpha) * Math.min(1, dt * 6);
-        figure.visible = figureAlpha > 0.02;
-      }
       if (!here || here.id !== presenceRoom) {
         presenceRoom = here ? here.id : null;
         presenceAnchor = null;
@@ -1949,18 +1891,18 @@ export function createScene(canvas, options = {}) {
         on: torchLight.visible === true,
       },
       torchGlow: hand.glowOpacity(),
-      // La spiaggia: quanti oggetti, quante onde, dove sta (lontanissima), e se
-      // le targhe delle porte si sono davvero potute ridisegnare.
-      beach: {
-        props: BEACH_PROPS.length,
+      // La riva: quanti oggetti, quante onde, dove comincia, e se le targhe
+      // delle porte si sono davvero potute ridisegnare.
+      shore: {
+        props: SHORE_PROPS.length,
         gulls: gulls.length,
         horizon: HORIZON.length,
         waves: waves.length,
         waveHeight: Math.round(waves.reduce((sum, wave) => sum + wave.amplitude * 2, 0) * 100) / 100,
-        x: OFFSET.x,
-        sand: STAGE.sand.x1 - STAGE.sand.x0,
-        waterline: STAGE.waterline,
-        level,
+        group: { x: shore.position.x, z: shore.position.z },
+        sand: { x0: SHORE.sand.x0, x1: SHORE.sand.x1, z0: SHORE.sand.z0, z1: SHORE.sand.z1 },
+        waterline: SHORE.waterline,
+        fog: { density: shoreFog.density, color: `#${shoreFog.color.getHexString()}` },
       },
       plates: {
         exits: exitSigns.length,
