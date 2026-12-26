@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "La discografia completa di tommasocroce.it come camminata in prima persona con un iPod Classic in mano: shuffle dei 289 brani, preferiti salvati e scaletta esportata in m3u. Torcia con la batteria che si consuma, una sagoma che si vede solo al buio, ambienti generati resi con three.js in stile prima PlayStation.",
+  "description": "The whole tommasocroce.it discography as a first-person walk with an iPod Classic in hand: 289 tracks in shuffle, favourites saved on the device and the list exported as an m3u file. A torch with a battery that drains, a silhouette you only see in the dark, generated rooms drawn with three.js in an early PlayStation style.",
   "homepage": "https://toctocduck.github.io/fc-gbc/",
   "repository": {
     "type": "git",
@@ -16,14 +16,12 @@
   },
   "scripts": {
     "test": "node scripts/smoke.mjs",
-    "test:headless": "node scripts/headless.mjs",
     "licences": "node scripts/check-licences.mjs",
-    "check": "node scripts/smoke.mjs && node scripts/smoke-keys.mjs && node scripts/smoke-mechanics.mjs && node scripts/smoke-help.mjs && node scripts/check-licences.mjs && node scripts/headless.mjs && node scripts/headless-station.mjs && node harness/run-scene.mjs",
+    "check": "node scripts/smoke.mjs && node scripts/smoke-mechanics.mjs && node scripts/smoke-help.mjs && node scripts/check-licences.mjs && node scripts/headless-station.mjs && node harness/run-scene.mjs",
     "catalog": "node scripts/catalog-from-m3u.mjs",
     "serve": "node scripts/serve.mjs",
     "test:station": "node scripts/headless-station.mjs",
     "test:scene": "node harness/run-scene.mjs",
-    "test:keys": "node scripts/smoke-keys.mjs",
     "test:mechanics": "node scripts/smoke-mechanics.mjs",
     "test:help": "node scripts/smoke-help.mjs"
   },

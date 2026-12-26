@@ -60,22 +60,11 @@ export function parseCatalog(raw) {
   };
 }
 
-export function emptyCatalog() {
-  return { schema: SCHEMA_VERSION, site: '', generated: '', releases: [] };
-}
-
 export async function loadCatalog(url = CATALOG_URL, fetchImpl = globalThis.fetch) {
   if (typeof fetchImpl !== 'function') throw new Error('fetch not available');
   const response = await fetchImpl(url, { cache: 'no-cache' });
-  if (!response.ok) throw new Error(`catalogo ${url}: HTTP ${response.status}`);
+  if (!response.ok) throw new Error(`catalogue ${url}: HTTP ${response.status}`);
   return parseCatalog(await response.json());
-}
-
-// Le porte 1-4 sono le prime quattro release del catalogo, in ordine.
-export function releaseForDoor(catalog, door) {
-  const slot = Number(door) - 1;
-  if (!Number.isInteger(slot) || slot < 0) return null;
-  return catalog.releases[slot] || null;
 }
 
 export function releaseTotal(release) {
@@ -90,24 +79,7 @@ export function findRelease(catalog, permalink) {
   return catalog.releases.find((release) => release.permalink === permalink) || null;
 }
 
-// Un brano per release: e' il disco del jukebox. Deterministico, quindi testabile.
-export function jukeboxQueue(catalog) {
-  const queue = [];
-  catalog.releases.forEach((release) => {
-    const track = release.tracks[0];
-    if (!track) return;
-    queue.push({
-      releaseTitle: release.title,
-      permalink: release.permalink,
-      title: track.title,
-      duration: track.duration,
-      stream: track.stream || release.stream,
-    });
-  });
-  return queue;
-}
-
-// L'URL della pagina Faircamp di una release: e' la via d'uscita verso l'HTML.
+// The URL of the Faircamp page of a release: the way out towards the HTML.
 export function releasePageUrl(catalog, permalink) {
   const base = catalog.site || 'https://tommasocroce.it';
   return `${base.replace(/\/$/, '')}${permalink}`;

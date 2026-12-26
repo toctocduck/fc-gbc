@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Componenti ridistribuiti con questo gioco. La musica non e qui: non viene ridistribuita, si riproduce dal sito. Politica delle licenze in js/licenses.js.",
+  "note": "Components redistributed with this walk. The music is not here: it is not redistributed, it is streamed from the site. Licence policy in js/licenses.js.",
   "assets": [
     {
       "id": "three",
@@ -11,7 +11,7 @@
       "license": "MIT",
       "file": null,
       "modified": false,
-      "usedFor": "renderer WebGL con camera ortografica in pixel: una unita tre = un pixel dello schermo"
+      "usedFor": "WebGL renderer for the first-person walk: rooms, courtyard, iPod, torch light"
     },
     {
       "id": "fc-gbc-code",
@@ -22,18 +22,7 @@
       "license": "MIT",
       "file": null,
       "modified": false,
-      "usedFor": "logica di gioco, catalogo, input, audio, interfaccia HTML"
-    },
-    {
-      "id": "tile-and-sprite-art",
-      "name": "Tile 8x8 e sprite 8x16",
-      "kind": "art",
-      "author": "Tommaso Croce",
-      "source": "https://github.com/toctocduck/fc-gbc/blob/main/js/tiles.js",
-      "license": "MIT",
-      "file": null,
-      "modified": false,
-      "usedFor": "pattern testuali convertiti a runtime in due texture: nessun file immagine nel repository"
+      "usedFor": "walk logic, generated floor plan, catalogue, iPod, torch, HTML layer"
     }
   ]
 }

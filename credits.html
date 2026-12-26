@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Credits and licences - Night Records</title>
-<meta name="description" content="Who made what in Night Records and in the Game Boy version, with the licence, author and source of every component.">
+<meta name="description" content="Who made what in Night Records, with the licence, author and source of every component.">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-mode="credits" class="credits-page">
 <main class="sheet">
-  <p class="kicker"><a href="index.html">back to the shop</a> / <a href="gbc.html">game boy version</a></p>
+  <p class="kicker"><a href="index.html">back to the shop</a></p>
   <h1>Credits and licences</h1>
   <p class="lede">Every component of this page declares its author, source and licence. The list is generated from
     <code>assets/manifest.json</code>, the same file that <code>npm run licences</code> checks: if an asset has no
@@ -25,7 +25,7 @@
     <code>data/catalog.json</code> file generated from the site sources. three.js (MIT) is instead redistributed by
     the CDN, and for that reason it appears in the table above.</p>
 
-  <h2>Two games, one catalogue</h2>
+  <h2>One game, one catalogue</h2>
   <p>The main game is a first-person walk (<code>index.html</code>, modules in <code>js/station/</code>): you hold a
     yellow iPod Classic with the headphones plugged in, the discography of the site plays in shuffle, E saves the
     track you like and at the end the list is downloaded as an <code>.m3u</code> file
@@ -33,16 +33,13 @@
     battery drains while the light is on and recharges while it is off, and in the dark a still silhouette appears
     that disappears in the light (<code>js/station/torch.js</code>, <code>js/station/presence.js</code>). Holding C
     the music drops and the room can be heard (<code>js/station/listen.js</code>). The commands live in a bar at the
-    bottom and all of them are read with H (<code>js/station/commands.js</code>). There are no jukeboxes and no
-    display racks. The path runs through generated rooms: bands of rooms interlock one under the other and the door
+    bottom and all of them are read with H (<code>js/station/commands.js</code>). The path runs through generated
+    rooms: bands of rooms interlock one under the other and the door
     between two bands sits at the opposite end, so the walk goes in a zig-zag (<code>js/station/layout.js</code>,
     root in <code>LAYOUT_SEED</code>). Every room takes an environment from the lore of liminal spaces
     (<code>js/station/themes.js</code>), and every two bands you step out into a courtyard with no ceiling,
     parapets instead of walls, the sky above and thinner fog. The fog changes with the place: that is what makes the
-    environments arrive one at a time. Same root, same floor plan; no level files. The Game Boy version
-    (<code>gbc.html</code>, modules in <code>js/</code>) stays reachable: same conceptual plan, tile graphics, same
-    <code>data/catalog.json</code> catalogue. Neither of them is a demo: both are playable in full, and the contents
-    can also be read without a canvas.</p>
+    environments arrive one at a time. Same root, same floor plan; no level files. It is not a demo: it is playable in full, and the contents can also be read without a canvas.</p>
 
   <h2>Declared references</h2>
   <p>No code and no asset from these projects is inside the game; they are references of method, declared because
@@ -56,9 +53,7 @@
     procedural outdoors you can walk across.</p>
 
   <h2>How the drawings are made</h2>
-  <p>The Game Boy version generates tiles and sprites at runtime from text patterns in four colours
-    (<code>js/tiles.js</code>, <code>js/sprites.js</code>) and turns them into two textures for three.js. The walk
-    draws everything on a 2D canvas at first run: plaster, carpet, tiles, sky, neon signs
+  <p>The walk draws everything on a 2D canvas at first run: plaster, carpet, tiles, sky, neon signs
     (<code>js/station/scene.js</code>). The iPod, the screen with the cover, the hand and the headphone cable are
     geometry and canvas, not photographs; the silhouette seen in the dark is a 48x96 texture drawn with a circle, a
     polygon and two rectangles. There is no image file in the repository, so there is no third-party graphics
@@ -69,7 +64,7 @@
   <p>The project is distributed under the MIT licence. Licences with strong copyleft (GPL, AGPL, LGPL) or with a
     share-alike clause (CC BY-SA) would impose redistribution duties on the whole game or on its adaptations;
     non-commercial licences (CC BY-NC) are incompatible with a site that accepts donations; no-derivatives licences
-    (CC BY-ND) forbid the conversion to GBC palettes, which is an adaptation. The full policy is in
+    (CC BY-ND) would allow only a verbatim copy, which rules out the kind of reuse this page makes of a component. The full policy is in
     <code>js/licenses.js</code> and it is enforced by the tests.</p>
 
   <h2>Music</h2>

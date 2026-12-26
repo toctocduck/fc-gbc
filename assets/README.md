@@ -1,46 +1,36 @@
 # assets
 
-Qui vive quello che il gioco carica come file, e il manifest che ne dichiara la licenza.
+Here lives whatever the walk loads as a file, and the manifest that declares its licence.
 
-## Regola unica
+## One rule
 
-Ogni file in questa cartella deve comparire in `manifest.json` con `id`, `name`, `kind`, `author`,
-`source`, `license`, `modified` e, se e' un file, `file`. `npm run licences` fallisce se:
+Every file in this folder has to appear in `manifest.json` with `id`, `name`, `kind`, `author`, `source`,
+`license`, `modified` and, when it is a file, `file`. `npm run licences` fails if:
 
-- manca uno di quei campi;
-- la licenza non e' nella lista ammessa (`js/licenses.js`);
-- la licenza richiede attribuzione (CC BY, OFL) e la riga `attribution` e' vuota;
-- un file nella cartella non e' dichiarato nel manifest;
-- `modified` e' `true` senza `changes` che descrive l'adattamento.
+- one of those fields is missing;
+- the licence is not in the allowed list (`js/licenses.js`);
+- the licence requires attribution (CC BY, OFL) and the `attribution` line is empty;
+- a file in the folder is not declared in the manifest;
+- `modified` is `true` without a `changes` field describing the adaptation.
 
-## Licenze ammesse
+## Allowed licences
 
 MIT, ISC, BSD-3-Clause, Apache-2.0, CC0-1.0, Unlicense, CC BY 3.0, CC BY 4.0, OFL 1.1.
 
-Escluse, con motivo scritto in `js/licenses.js`: GPL, AGPL, LGPL (copyleft forte), CC BY-SA (share-alike),
-CC BY-NC (non commerciale, e il sito accetta donazioni), CC BY-ND (vieta gli adattamenti, e convertire i
-colori in palette GBC e' un adattamento).
+Excluded, with the reason written in `js/licenses.js`: GPL, AGPL, LGPL (strong copyleft), CC BY-SA (share-alike),
+CC BY-NC (non commercial, and the site accepts donations), CC BY-ND (allows a verbatim copy only, which rules
+out the kind of reuse a component of this page gets).
 
-## Aggiungere un tileset esterno
+## Bringing in an external asset
 
-1. Metti l'immagine qui, per esempio `assets/tileset.png`, piu' un `assets/tileset.json`:
+1. Put the file here, for example `assets/texture.png`, plus any sidecar JSON describing how it is cut.
+2. Declare it in the manifest with its real author, source and licence. CC0 needs no attribution, CC BY needs
+   the attribution line.
+3. Wire it where the procedural texture is built, in `js/station/scene.js`. Until then the scene keeps drawing
+   its own textures and the file sits unused.
 
-```json
-{
-  "image": "assets/tileset.png",
-  "tileWidth": 16,
-  "columns": 16,
-  "mapping": { ".": 0, "#": 1, "~": 2, "=": 3, "1": 4, "2": 4, "3": 4, "4": 4 }
-}
-```
+## Why no third-party graphics, for now
 
-2. Dichiara il pacchetto nel manifest, con autore, fonte e licenza veri. Se e' CC0 non serve attribuzione,
-   se e' CC BY devi scrivere la riga di attribuzione.
-3. Il renderer dei tile esterni non e' ancora cablato in `js/render3d.js`: il posto giusto e' la funzione
-   che genera l'atlante. Finche' non lo fai, il gioco usa i pattern procedurali e il tileset resta inattivo.
-
-## Perche' nessun asset grafico di terzi, per ora
-
-Tile e sprite sono generati da pattern testuali (`js/tiles.js`, `js/sprites.js`) e convertiti in texture a
-runtime. E' la scelta piu' sicura sulle licenze e la piu' facile da versionare: un pacchetto CC0 puo' entrare
-in qualsiasi momento passando dai controlli qui sopra, ma finche' non c'e' non c'e' nulla da attribuire.
+Plaster, carpet, tiles, sky, neon signs, the iPod, its screen and the hand are all drawn on a 2D canvas at first
+run. It is the safest choice on licences and the easiest to version: a CC0 package can come in at any time
+through the checks above, but as long as there is none there is nothing to attribute.

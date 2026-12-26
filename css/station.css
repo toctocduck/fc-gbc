@@ -1,6 +1,6 @@
-/* Dischi Notturni. Una pagina sola, occupata dal gioco: il canvas sta al centro
-   in formato 4:3, il resto e' testo leggibile. Niente font remoti, niente immagini.
-   Palette: viola notte, neon magenta, ciano da vetrina, tungsteno al banco. */
+/* Night Records. One page, taken up by the walk: the canvas sits in the middle in
+   4:3, the rest is readable text. No remote fonts, no images.
+   Palette: night violet, neon magenta, shop-window cyan, tungsten at the counter. */
 :root {
   --ink: #ece1f7;
   --dim: #9284ab;
