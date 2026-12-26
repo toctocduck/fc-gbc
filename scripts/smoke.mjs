@@ -1105,6 +1105,51 @@ test('one absurd object per environment, each with its plaque', () => {
   assert(sizes.statue.tall === true, 'la statua si fa tagliare dal soffitto');
 });
 
+await testAsync('a plate that lies cannot hold its letters', async () => {
+  // La targa si disegna lettera per lettera: e' l'unico modo perche' una sola
+  // possa cadere nel buio senza spostare le altre. Qui si guarda il disegno, non
+  // la scena: un finto contesto 2D registra cosa viene scritto e con che alfa.
+  const { paintNeon } = await import('../js/station/neon.js');
+  const draw = (fault) => {
+    const calls = [];
+    const ctx = {
+      font: '',
+      fillStyle: '',
+      shadowColor: '',
+      shadowBlur: 0,
+      textAlign: 'left',
+      textBaseline: 'top',
+      globalAlpha: 1,
+      clearRect() {},
+      fillRect() {},
+      measureText: (text) => ({ width: String(text).length * 10 }),
+      fillText(text, x, y) { calls.push({ text, x, y, alpha: this.globalAlpha, blur: this.shadowBlur }); },
+    };
+    paintNeon(ctx, 256, 64, 'NO EXIT', 0x53e8ff, fault);
+    return calls;
+  };
+  const steady = draw(-1);
+  assertEqual(steady.length, 14, 'sette lettere per due passate');
+  assert(steady.every((call) => call.alpha === 1), 'senza guasto nessuna lettera deve essere trasparente');
+  const xs = steady.slice(0, 7).map((call) => Math.round(call.x));
+  assert(xs.every((x, index) => index === 0 || x > xs[index - 1]), 'le lettere non stanno in fila');
+  assert(xs[0] < 128 && xs[xs.length - 1] > 128, 'la scritta non e centrata');
+  const faulty = draw(3);
+  assertEqual(faulty.length, 14, 'con il guasto il numero di lettere non cambia');
+  const dimmed = faulty.filter((call) => call.alpha < 1);
+  assertEqual(dimmed.length, 2, 'la lettera che cade deve cadere in tutte e due le passate');
+  dimmed.forEach((call) => {
+    assertEqual(call.text, 'E', 'cade la lettera sbagliata');
+    assertEqual(Math.round(call.x), xs[3], 'la lettera che cade si e spostata');
+  });
+  // La targa che dice la verita' non ha guasti: la scena lo decide, non il disegno.
+  const scene = await readFile('js/station/scene.js', 'utf8');
+  assert(scene.includes("from './neon.js'"), 'la scena non usa il modulo del neon');
+  assert(scene.includes("text === 'EXIT'"), 'la targa che dice la verita puo sfarfallare');
+  assert(scene.includes('plateFault'), 'manca il calcolo di quale lettera cade');
+  assert(scene.includes('updatePlates(eye, elapsed)'), 'lo sfarfallio non ha un orologio');
+});
+
 await testAsync('the scene builds the iPod and holds it in hand', async () => {
   const scene = await readFile('js/station/scene.js', 'utf8');
   assert(scene.includes('ipod.js'), 'la scena non importa l iPod');
@@ -1334,6 +1379,25 @@ test('two worlds, one walk: the beach has its own floor and its own door', () =>
   // E il braccio che porta al mare e' uno solo, sempre lo stesso.
   assertEqual(STATION_EXITS.filter((exit) => exit.target === 'beach').length, 1, 'piu di una porta porta al mare');
   assertEqual(activeDoors()[0].id, STATION_EXITS[0].id, 'l ordine delle porte cambia');
+});
+
+await testAsync('the start screen warms up, and goes still when asked', async () => {
+  const css = await readFile('css/station.css', 'utf8');
+  assert(css.includes('@keyframes kicker-warm'), 'manca il riscaldamento della prima riga');
+  const kicker = css.slice(css.indexOf('.start-kicker {'), css.indexOf('@keyframes kicker-warm'));
+  assert(kicker.includes('animation: kicker-warm'), 'la prima riga non si accende');
+  // Il bottone: ombra a riposo, alone quando lo si punta, e una transizione che
+  // non e' un salto. L'alone si accende solo nell'hover.
+  const rest = css.slice(css.indexOf('.start-go {'), css.indexOf('.start-go:hover'));
+  const hover = css.slice(css.indexOf('.start-go:hover'), css.indexOf('.start-note'));
+  assert(rest.includes('box-shadow'), 'il bottone non appoggia su niente');
+  assert(rest.includes('transition'), 'l alone non ha una transizione');
+  assert(!rest.includes('rgba(83, 232, 255'), 'il bottone e gia acceso a riposo');
+  assert(hover.includes('rgba(83, 232, 255'), 'il bottone non si accende quando lo si punta');
+  // Chi ha chiesto meno movimento non deve vedere ne il riscaldamento ne l'alone.
+  const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert(reduced.includes('animation: none !important'), 'il riscaldamento sopravvive a prefers-reduced-motion');
+  assert(reduced.includes('transition: none !important'), 'l alone sopravvive a prefers-reduced-motion');
 });
 
 // --------------------------------------------------------------------- fine

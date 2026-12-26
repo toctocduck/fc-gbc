@@ -127,7 +127,10 @@ make no sense, a hotel in a twenty-metre hall neither. Listening rooms only sit 
 Every theme carries two names and they never swap places. `label` is the name of the place and goes to the status
 line of the HUD, where it tells you where you are. `sign` is the technical name of the sensation the place produces,
 and it is the only text that reaches the walls: `world.js` gives the neon `room.theme.sign`, never `room.label`.
-`scripts/smoke.mjs` fails if a sign repeats its own label, so the didactic version cannot come back. The terms are
+The lettering of a sign is drawn glyph by glyph in `js/station/neon.js`, outside `scene.js` and without three, so a
+test can read the canvas calls: it is what lets one letter go dark without moving the others, and it is why the plate
+which lies stutters while the plate which says `EXIT` stays still. `scripts/smoke.mjs` fails if a sign repeats its own
+label, so the didactic version cannot come back. The terms are
 the existing ones, not invented: xanthopsia (vision tinted yellow), jamais vu (the familiar turned unfamiliar),
 dyschronometria (distorted time estimation), hypoesthesia (dulled touch), dromomania (compulsion to travel),
 derealization,

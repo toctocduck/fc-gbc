@@ -82,6 +82,27 @@
     here; the formulas were rewritten by hand and fed to five waves. The adaptation is declared in
     <code>assets/manifest.json</code> as a modified component, with the list of changes.</p>
 
+  <h2>Inspiration, and nothing else</h2>
+  <p>One project was looked at for the mood of a screen and for one idea about signs:
+    <a href="https://www.sandrinewij.be/WNDR/" rel="noopener" target="_blank">WNDR</a> by Sandrine Wij, a first-person
+    walk through liminal rooms built around human phobias with three.js and React Three Fiber. It is published, not
+    open source: the page is public and its bundle is readable, and that is the whole of the permission. Nothing of it
+    is inside this game. No code, no shader, no model, no texture, no CSS declaration and no colour was copied, and
+    none of its files were opened as a source to adapt. What came from it are two ideas, each implemented from
+    scratch, and the acknowledgement that the author got there first.</p>
+  <p>The first is a first line that stutters while it warms up: in <code>css/station.css</code> the line above the
+    title of the start screen misses its first two ignitions and then stays on, on a rhythm I wrote. The second is
+    that a sign which lies should look like a sign with a fault rather than a sign with a different word: the plate on
+    the doors of the wings says <code>NO EXIT</code> up close, and every few seconds one of its letters goes dark for
+    a tenth of a second, in a different place each time, while the single plate that says <code>EXIT</code> never
+    does (<code>js/station/neon.js</code>, where the text is drawn glyph by glyph on the canvas texture, so a letter
+    can vanish without pushing the others around). The test in <code>scripts/smoke.mjs</code> reads what the pen
+    writes and with what alpha, and the harness walks up to a lying plate and to the honest one and counts the
+    stutters.</p>
+  <p>Everything else about WNDR is its own and is not here: no rooms, no phobia wall, no Blender models, no React, no
+    fullscreen welcome overlay, and the palette of this game stayed violet and black. The project belongs to its
+    author; this page thanks her for the two ideas and claims nothing more.</p>
+
   <h2>How the drawings are made</h2>
   <p>The walk draws everything on a 2D canvas at first run: plaster, carpet, tiles, sky, neon signs
     (<code>js/station/scene.js</code>). The furniture is a module of its own, one case per kind, absurd

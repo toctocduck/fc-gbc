@@ -356,12 +356,12 @@ stays quiet for the rest of the walk.
 
 | command | what it does |
 | --- | --- |
-| `npm test` | 45 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, three independent wings, each lasting at least ten minutes, the six requested places present in every wing, a canal per wing spanning at least two rooms, a ball pit per wing that slows the step and lowers the head, one absurd object per environment with its plaque, a golden statue of Grisbino at twice the size of the cat, the three plates that say `EXIT?` from afar and lie when you get close except one, the beach as a world of its own with solid water and a door that brings you back, the JONSWAP spectrum behind its five waves, and every exit taking you back to the shop instead of ending the game |
+| `npm test` | 47 tests without a browser: generated route, low corridors, proportions, courtyards with no ceiling, parapets and thinner fog, full catalogue 59/289 with the moniker of every release, shuffle without immediate repeats, favourites, m3u format, playlist panel, door focus, solid furniture, iPod attached to the camera, the torch in the left hand with its beam leaving from the lens, head bob off with less motion, no dead local link in the pages, no hidden panel left on screen by a CSS rule, no panel button left to the browser defaults, a start screen with one button that calls the same `beginWalk()` as the canvas and the movement keys, and that CSS hides once the walk begins, three independent wings, each lasting at least ten minutes, the six requested places present in every wing, a canal per wing spanning at least two rooms, a ball pit per wing that slows the step and lowers the head, one absurd object per environment with its plaque, a golden statue of Grisbino at twice the size of the cat, the three plates that say `EXIT?` from afar and lie when you get close except one, the beach as a world of its own with solid water and a door that brings you back, the JONSWAP spectrum behind its five waves, and every exit taking you back to the shop instead of ending the game, a plate that loses one letter when it lies and a start screen that warms up without ignoring a request for less motion |
 | `npm run test:station` | simulated run: flood fill on a half-metre grid with the real collisions, every room reachable, and one full lap per wing: walk to the exit, look at it, use it, and check that it puts you back in the shop. Length checked in minutes per wing (1805, 1655 and 1685 metres, 17.7, 16.2 and 16.5). Then the beach: a second flood fill on the sand, a walk to the waterline that has to stop short of it, the way back to the door of the bathing establishment, and the return to the shop |
 | `npm run test:keys` | the keys without a browser: Shift pressed and released in the order that used to leave the key stuck inside, running, overlapping commands, and the clearing when the page loses the focus |
 | `npm run test:help` | the command bar and the help with H over a fake DOM: every key of `KEYS` has its row, the bar shows only the chosen rows and does not answer a click, no HUD element takes a tap, the page holds exactly one `<button>` (the start screen), the panel opens and closes, and every id the HUD looks for exists in the page |
 | `npm run test:mechanics` | torch, silhouette and listening without a browser: ninety seconds of light, recharge walking and standing, flicker below the threshold, silhouette inside the limits of every room and still in its place when the head turns, wait and cooldown of the listening |
-| `npm run test:scene` | builds the real scene with a fake three.js, draws it for twelve frames and measures the two hands: the iPod bottom right, the torch bottom left with the beam leaving from its lens, the lens glow following the battery. It catches code and geometry errors, not rendering ones |
+| `npm run test:scene` | builds the real scene with a fake three.js, draws it for twelve frames and measures the two hands: the iPod bottom right, the torch bottom left with the beam leaving from its lens, the lens glow following the battery. It catches code and geometry errors, not rendering ones. It also stands in front of each door plate for ten seconds and counts the stutters: the lying ones must lose a letter a few times, in different places, and the honest one never |
 | `npm run licences` | validates `assets/manifest.json` and refuses licences that are not allowed or files that are not declared |
 | `npm run check` | all seven, in order |
 | `npm run catalog` | regenerates `data/catalog.json` from `data/playlist.m3u` |
@@ -385,7 +385,6 @@ js/station/themes.js    environments: colours, heights, fog, furniture kit
 js/station/world.js     grid, rooms, furniture, lights, closed door, exit; route validation
 js/station/beach.js     the beach: sand, props, gulls, horizon, the door back, its collisions
 js/station/sea.js       the JONSWAP spectrum and the five waves summed on the CPU
-js/station/sim.js       the two worlds, the step, the door focus, the way back
 js/station/playlist.js  shuffle deck, favourites, m3u text (no DOM, testable)
 js/station/ipod.js      the iPod: body, canvas screen, cover, heart, cable, hand
 js/station/flashlight.js the torch in the left hand: barrel, head, glow, fingers, and the lens the beam starts from
@@ -393,8 +392,9 @@ js/station/torch.js     the torch battery: drain, recharge, flicker (no DOM)
 js/station/presence.js  where the silhouette stands, and when there is no room for it
 js/station/listen.js    wait and cooldown of the listening
 js/station/commands.js  the command table: bottom bar and help with H
-js/station/sim.js       movement, circle collisions, bob, focus by distance and cone
+js/station/sim.js       the two worlds, movement, circle collisions, bob, focus by distance and cone, the way back
 js/station/scene.js     three.js: geometry, procedural textures, sky, per-room fog, torch, silhouette, hand
+js/station/neon.js      the neon lettering, drawn letter by letter, with the one that can go dark
 js/station/decor.js     the furniture, one case per kind: forty-odd objects, absurd ones included, each with a plaque
 js/station/hud.js       HTML layer: status, prompt, list, toast, fallback
 js/station/audio.js     oscillator hum, blips, one audio element for the streams, mute
@@ -431,6 +431,17 @@ AGPL, LGPL, CC BY-SA, CC BY-NC, CC BY-ND and proprietary licences are refused, e
 
 The music is not redistributed: the streams published by the site are played, and the release pages stay the
 authoritative source. The list the user downloads contains URLs, not files.
+
+## One inspiration, declared and not imported
+
+<a href="https://www.sandrinewij.be/WNDR/">WNDR</a> by Sandrine Wij is a first-person walk through liminal rooms built
+around human phobias with three.js and React Three Fiber. It is published, not open source, and nothing of it is
+inside this repository: no code, no shader, no model, no texture, no stylesheet rule and no colour. What was taken is
+the mood of one screen and one idea about signs. The line above the title of the start screen stutters while it warms
+up (`css/station.css`, my own keyframes), and a plate that is lying cannot hold one of its letters: walk close to
+`NO EXIT` and one glyph goes dark for a tenth of a second, on an irregular beat, while the one plate that says
+`EXIT` stays steady (`js/station/neon.js`, redrawn glyph by glyph on the canvas texture). Both are written from
+scratch here, and the credits page says so.
 
 ## Known limits
 
