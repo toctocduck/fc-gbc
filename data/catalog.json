@@ -1,70 +1,87 @@
 {
   "schema": 1,
   "site": "https://tommasocroce.it",
-  "generated": "2026-12-25",
-  "note": "Stream letti dalle playlist M3U pubblicate dal sito con scripts/m3u-streams.mjs.",
+  "generated": "2026-12-26",
+  "note": "Generato da scripts/catalog-from-m3u.mjs leggendo data/playlist.m3u (la playlist pubblicata dal sito).",
+  "counts": {
+    "releases": 59,
+    "tracks": 289,
+    "seconds": 86192,
+    "withCover": 59
+  },
   "releases": [
     {
       "title": "Voyages",
       "artist": "Tommaso Croce",
       "year": 2026,
       "permalink": "/voyages/",
-      "cover": null,
+      "cover": "https://tommasocroce.it/voyages/release_NwvuDdUdViE_480.jpg",
       "stream": "https://tommasocroce.it/voyages-nature-design/opus-96/C2CrSqTupSs/01%20Tommaso%20Croce%20-%20Nature%20Design.opus",
       "description": "Album elettronico campionato, registrato dal vivo su Teenage Engineering EP-133 KO II.",
       "tracks": [
         {
           "title": "Nature Design",
+          "artist": "Tommaso Croce",
           "duration": 318,
           "stream": "https://tommasocroce.it/voyages-nature-design/opus-96/C2CrSqTupSs/01%20Tommaso%20Croce%20-%20Nature%20Design.opus"
         },
         {
           "title": "Blip Blop Blues",
+          "artist": "Tommaso Croce",
           "duration": 326,
           "stream": "https://tommasocroce.it/voyages-blip-blop-blues/opus-96/1R2MMNopGR0/02%20Tommaso%20Croce%20-%20Blip%20Blop%20Blues.opus"
         },
         {
           "title": "Summertime Forever",
+          "artist": "Tommaso Croce",
           "duration": 584,
           "stream": "https://tommasocroce.it/voyages-summertime-forever/opus-96/01qCbwcFA4k/03%20Tommaso%20Croce%20-%20Summertime%20Forever.opus"
         },
         {
           "title": "Salami",
+          "artist": "Tommaso Croce",
           "duration": 417,
           "stream": "https://tommasocroce.it/voyages-salami/opus-96/53GgWvELoGI/04%20Tommaso%20Croce%20-%20Salami.opus"
         },
         {
           "title": "sand potato",
+          "artist": "Tommaso Croce",
           "duration": 366,
           "stream": "https://tommasocroce.it/voyages-sand-potato/opus-96/-qcCpdP2kE4/05%20Tommaso%20Croce%20-%20sand%20potato.opus"
         },
         {
           "title": "Ragazzetta Beach",
+          "artist": "Tommaso Croce",
           "duration": 558,
           "stream": "https://tommasocroce.it/voyages-ragazzetta-beach/opus-96/51dl-Zke7i4/06%20Tommaso%20Croce%20-%20Ragazzetta%20Beach.opus"
         },
         {
           "title": "Calculator Stomp",
+          "artist": "Tommaso Croce",
           "duration": 295,
           "stream": "https://tommasocroce.it/voyages-calculator-stomp/opus-96/_mFCPIcfs5g/07%20Tommaso%20Croce%20-%20Calculator%20Stomp.opus"
         },
         {
           "title": "Generic Sloppy Dub",
+          "artist": "Tommaso Croce",
           "duration": 316,
           "stream": "https://tommasocroce.it/voyages-generic-sloppy-dub/opus-96/fFNnd0v_Im4/08%20Tommaso%20Croce%20-%20Generic%20Sloppy%20Dub.opus"
         },
         {
           "title": "Sleep Deprivation",
+          "artist": "Tommaso Croce",
           "duration": 452,
           "stream": "https://tommasocroce.it/voyages-sleep-deprivation/opus-96/IFBHxedt60M/09%20Tommaso%20Croce%20-%20Sleep%20Deprivation.opus"
         },
         {
           "title": "Hybrid",
+          "artist": "Tommaso Croce",
           "duration": 308,
           "stream": "https://tommasocroce.it/voyages-hybrid/opus-96/mg9u2izs6Ps/10%20Tommaso%20Croce%20-%20Hybrid.opus"
         },
         {
           "title": "Street Fairies",
+          "artist": "Tommaso Croce",
           "duration": 319,
           "stream": "https://tommasocroce.it/voyages-street-fairies/opus-96/Z_7AuJqiN8Q/11%20Tommaso%20Croce%20-%20Street%20Fairies.opus"
         }
@@ -75,128 +92,1532 @@
       "artist": "Tommaso Croce",
       "year": 2026,
       "permalink": "/backwards/",
-      "cover": null,
+      "cover": "https://tommasocroce.it/backwards/release_xt29K_pKWpY_480.jpg",
       "stream": "https://tommasocroce.it/backwards-paper-tide/opus-96/PIRKLUH4-aI/01%20Tommaso%20Croce%20-%20Paper%20Tide.opus",
       "description": "Quattro brani ambient registrati dal vivo su Korg Volca Sample e M-VAVE FM-1 con firmware alternativo.",
       "tracks": [
         {
           "title": "Paper Tide",
+          "artist": "Tommaso Croce",
           "duration": 284,
           "stream": "https://tommasocroce.it/backwards-paper-tide/opus-96/PIRKLUH4-aI/01%20Tommaso%20Croce%20-%20Paper%20Tide.opus"
         },
         {
           "title": "Sampledelic",
+          "artist": "Tommaso Croce",
           "duration": 182,
           "stream": "https://tommasocroce.it/backwards-sampledelic/opus-96/BrUTOcKG3II/02%20Tommaso%20Croce%20-%20Sampledelic.opus"
         },
         {
           "title": "Dissonant Memories",
+          "artist": "Tommaso Croce",
           "duration": 607,
           "stream": "https://tommasocroce.it/backwards-dissonant-memories/opus-96/cjjSfJH55bg/03%20Tommaso%20Croce%20-%20Dissonant%20Memories.opus"
         },
         {
           "title": "Empty Theater",
+          "artist": "Tommaso Croce",
           "duration": 855,
           "stream": "https://tommasocroce.it/backwards-empty-theater/opus-96/yNGe-zW9rU8/04%20Tommaso%20Croce%20-%20Empty%20Theater.opus"
         }
       ]
     },
     {
-      "title": "teenage furious",
+      "title": "Cycles Trax vol. 10 - Colossus?",
       "artist": "Tommaso Croce",
       "year": null,
+      "permalink": "/ct10-colossus/",
+      "cover": "https://tommasocroce.it/ct10-colossus/release_S_yI0K8TYis_480.jpg",
+      "stream": "https://tommasocroce.it/ct10-colossus-clade-industries/opus-96/-_BE_PDTVZ8/01%20Tommaso%20Croce%20-%20CLADE%20Industries.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "CLADE Industries",
+          "artist": "Tommaso Croce",
+          "duration": 285,
+          "stream": "https://tommasocroce.it/ct10-colossus-clade-industries/opus-96/-_BE_PDTVZ8/01%20Tommaso%20Croce%20-%20CLADE%20Industries.opus"
+        },
+        {
+          "title": "Supercharged",
+          "artist": "Tommaso Croce",
+          "duration": 191,
+          "stream": "https://tommasocroce.it/ct10-colossus-supercharged/opus-96/1rxTmgE-pVc/02%20Tommaso%20Croce%20-%20Supercharged.opus"
+        },
+        {
+          "title": "t0nio cart0nio is dead",
+          "artist": "Tommaso Croce",
+          "duration": 458,
+          "stream": "https://tommasocroce.it/ct10-colossus-t0nio-cart0nio-is-dead/opus-96/xjXS5eFQJcc/03%20Tommaso%20Croce%20-%20t0nio%20cart0nio%20is%20dead.opus"
+        },
+        {
+          "title": "Acid Test",
+          "artist": "Tommaso Croce",
+          "duration": 429,
+          "stream": "https://tommasocroce.it/ct10-colossus-acid-test/opus-96/k05Y14OtS_0/04%20Tommaso%20Croce%20-%20Acid%20Test.opus"
+        },
+        {
+          "title": "Alkaline Autumn",
+          "artist": "Tommaso Croce",
+          "duration": 302,
+          "stream": "https://tommasocroce.it/ct10-colossus-alkaline-autumn/opus-96/zqeueVJaXww/05%20Tommaso%20Croce%20-%20Alkaline%20Autumn.opus"
+        },
+        {
+          "title": "Don't Snooze",
+          "artist": "Tommaso Croce",
+          "duration": 254,
+          "stream": "https://tommasocroce.it/ct10-colossus-don-t-snooze/opus-96/jmcOVtr08h0/06%20Tommaso%20Croce%20-%20Don%27t%20Snooze.opus"
+        },
+        {
+          "title": "Rombo Di Tuono",
+          "artist": "Tommaso Croce",
+          "duration": 396,
+          "stream": "https://tommasocroce.it/ct10-colossus-rombo-di-tuono/opus-96/hyJp69Y7hho/07%20Tommaso%20Croce%20-%20Rombo%20Di%20Tuono.opus"
+        },
+        {
+          "title": "All Saints' Afternoon Rain",
+          "artist": "Tommaso Croce",
+          "duration": 500,
+          "stream": "https://tommasocroce.it/ct10-colossus-all-saints-afternoon-rain/opus-96/o_Ya7sQnh3U/08%20Tommaso%20Croce%20-%20All%20Saints%27%20Afternoon%20Rain.opus"
+        },
+        {
+          "title": "Supercharged (alt take)",
+          "artist": "Tommaso Croce",
+          "duration": 211,
+          "stream": "https://tommasocroce.it/ct10-colossus-supercharged-alt-take/opus-96/CMfCGBV4OHs/09%20Tommaso%20Croce%20-%20Supercharged%20%28alt%20take%29.opus"
+        },
+        {
+          "title": "Cuore D'Uomo",
+          "artist": "Tommaso Croce",
+          "duration": 313,
+          "stream": "https://tommasocroce.it/ct10-colossus-cuore-d-uomo/opus-96/Jv9KrdLslBs/10%20Tommaso%20Croce%20-%20Cuore%20D%27Uomo.opus"
+        },
+        {
+          "title": "All Saints' Afternoon Rain (Dilating Times take)",
+          "artist": "Tommaso Croce",
+          "duration": 267,
+          "stream": "https://tommasocroce.it/ct10-colossus-all-saints-afternoon-rain-dilating-times-take/opus-96/MVK917CO_q4/11%20All%20Saints%27%20Afternoon%20Rain%20%28Dilating%20Times%20take%29.opus"
+        }
+      ]
+    },
+    {
+      "title": "K:O=EM:C",
+      "artist": "Tommaso Croce",
+      "year": null,
+      "permalink": "/koemc/",
+      "cover": "https://tommasocroce.it/koemc/release_d4d4pL35KC4_480.jpg",
+      "stream": "https://tommasocroce.it/koemc-isola-bella/opus-96/AwhyKkk6Gxg/01%20Tommaso%20Croce%20-%20Isola%20Bella.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Isola Bella",
+          "artist": "Tommaso Croce",
+          "duration": 1312,
+          "stream": "https://tommasocroce.it/koemc-isola-bella/opus-96/AwhyKkk6Gxg/01%20Tommaso%20Croce%20-%20Isola%20Bella.opus"
+        },
+        {
+          "title": "ferraghost",
+          "artist": "Tommaso Croce",
+          "duration": 341,
+          "stream": "https://tommasocroce.it/koemc-ferraghost/opus-96/y1u3R9zT8as/02%20Tommaso%20Croce%20-%20ferraghost.opus"
+        },
+        {
+          "title": "Untitled #3",
+          "artist": "Tommaso Croce",
+          "duration": 253,
+          "stream": "https://tommasocroce.it/koemc-untitled-3/opus-96/ps1_yN7ClAU/03%20Tommaso%20Croce%20-%20Untitled%20%233.opus"
+        },
+        {
+          "title": "untitled #4",
+          "artist": "Tommaso Croce",
+          "duration": 324,
+          "stream": "https://tommasocroce.it/koemc-untitled-4/opus-96/o6q0I2ESqkU/04%20Tommaso%20Croce%20-%20untitled%20%234.opus"
+        },
+        {
+          "title": "K:O=EM:C2",
+          "artist": "Tommaso Croce",
+          "duration": 268,
+          "stream": "https://tommasocroce.it/koemc-k-o-em-c2/opus-96/DKtPRIpxa7o/05%20Tommaso%20Croce%20-%20KO%3DEMC2.opus"
+        },
+        {
+          "title": "Go To Sleep",
+          "artist": "Tommaso Croce",
+          "duration": 938,
+          "stream": "https://tommasocroce.it/koemc-go-to-sleep/opus-96/cQz8vHqtEVA/06%20Tommaso%20Croce%20-%20Go%20To%20Sleep.opus"
+        },
+        {
+          "title": "Isola Bella (Rough Mix)",
+          "artist": "Tommaso Croce",
+          "duration": 1548,
+          "stream": "https://tommasocroce.it/koemc-isola-bella-rough-mix/opus-96/grOKhjgU8Lg/07%20Tommaso%20Croce%20-%20Isola%20Bella%20%28Rough%20Mix%29.opus"
+        }
+      ]
+    },
+    {
+      "title": "Cycles Trax vol. 9 - Scenes",
+      "artist": "Tommaso Croce",
+      "year": null,
+      "permalink": "/ct9/",
+      "cover": "https://tommasocroce.it/ct9/release_pt_bEm2xAlA_480.jpg",
+      "stream": "https://tommasocroce.it/ct9-vjosa-narta/opus-96/6dg_Z-EB9tk/01%20Tommaso%20Croce%20-%20Vjosa-Narta.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Vjosa-Narta",
+          "artist": "Tommaso Croce",
+          "duration": 373,
+          "stream": "https://tommasocroce.it/ct9-vjosa-narta/opus-96/6dg_Z-EB9tk/01%20Tommaso%20Croce%20-%20Vjosa-Narta.opus"
+        },
+        {
+          "title": "An Unusual Night",
+          "artist": "Tommaso Croce",
+          "duration": 502,
+          "stream": "https://tommasocroce.it/ct9-an-unusual-night/opus-96/ah8inOT7vdA/02%20Tommaso%20Croce%20-%20An%20Unusual%20Night.opus"
+        },
+        {
+          "title": "Fighting For Your Love",
+          "artist": "Tommaso Croce",
+          "duration": 252,
+          "stream": "https://tommasocroce.it/ct9-fighting-for-your-love/opus-96/UtFCsoC-_yg/03%20Tommaso%20Croce%20-%20Fighting%20For%20Your%20Love.opus"
+        },
+        {
+          "title": "Zerba",
+          "artist": "Tommaso Croce",
+          "duration": 305,
+          "stream": "https://tommasocroce.it/ct9-zerba/opus-96/KwVEXQGfKV8/04%20Tommaso%20Croce%20-%20Zerba.opus"
+        },
+        {
+          "title": "Sestri",
+          "artist": "Tommaso Croce",
+          "duration": 359,
+          "stream": "https://tommasocroce.it/ct9-sestri/opus-96/O2p32u8kXvU/05%20Tommaso%20Croce%20-%20Sestri.opus"
+        },
+        {
+          "title": "Retorto",
+          "artist": "Tommaso Croce",
+          "duration": 303,
+          "stream": "https://tommasocroce.it/ct9-retorto/opus-96/mgU7FlJKjC8/06%20Tommaso%20Croce%20-%20Retorto.opus"
+        },
+        {
+          "title": "Monte Ragola",
+          "artist": "Tommaso Croce",
+          "duration": 424,
+          "stream": "https://tommasocroce.it/ct9-monte-ragola/opus-96/EZQia-APnOU/07%20Tommaso%20Croce%20-%20Monte%20Ragola.opus"
+        },
+        {
+          "title": "Zadina",
+          "artist": "Tommaso Croce",
+          "duration": 370,
+          "stream": "https://tommasocroce.it/ct9-zadina/opus-96/yqZIpuvEdE0/08%20Tommaso%20Croce%20-%20Zadina.opus"
+        },
+        {
+          "title": "Losing Weight",
+          "artist": "Tommaso Croce",
+          "duration": 378,
+          "stream": "https://tommasocroce.it/ct9-losing-weight/opus-96/f3c2ICMm-RY/09%20Tommaso%20Croce%20-%20Losing%20Weight.opus"
+        }
+      ]
+    },
+    {
+      "title": "Chinese Sushi",
+      "artist": "Tommaso Croce",
+      "year": null,
+      "permalink": "/chinese-sushi/",
+      "cover": "https://tommasocroce.it/chinese-sushi/release_c-sD-F3yXH0_480.jpg",
+      "stream": "https://tommasocroce.it/chinese-sushi/opus-96/790YD5Hc6DM/Tommaso%20Croce%20-%20Chinese%20Sushi.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Chinese Sushi",
+          "artist": "Tommaso Croce",
+          "duration": 537,
+          "stream": "https://tommasocroce.it/chinese-sushi/opus-96/790YD5Hc6DM/Tommaso%20Croce%20-%20Chinese%20Sushi.opus"
+        }
+      ]
+    },
+    {
+      "title": "these last months",
+      "artist": "Tommaso Croce",
+      "year": null,
+      "permalink": "/these-last-months/",
+      "cover": "https://tommasocroce.it/these-last-months/release_XqaLKbz_XiU_480.jpg",
+      "stream": "https://tommasocroce.it/these-last-months/opus-96/WZGt32MLny4/Tommaso%20Croce%20-%20these%20last%20months.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "these last months",
+          "artist": "Tommaso Croce",
+          "duration": 229,
+          "stream": "https://tommasocroce.it/these-last-months/opus-96/WZGt32MLny4/Tommaso%20Croce%20-%20these%20last%20months.opus"
+        }
+      ]
+    },
+    {
+      "title": "K.O. Live in Piacenza",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/kolp/",
+      "cover": "https://tommasocroce.it/kolp/release_bPZ7U_KMJPg_480.jpg",
+      "stream": "https://tommasocroce.it/kolp-subatomic-bonfire/opus-96/EiSKNaieIhQ/01%20Jangwa%20-%20Subatomic%20Bonfire.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Subatomic Bonfire",
+          "artist": "Jangwa",
+          "duration": 191,
+          "stream": "https://tommasocroce.it/kolp-subatomic-bonfire/opus-96/EiSKNaieIhQ/01%20Jangwa%20-%20Subatomic%20Bonfire.opus"
+        },
+        {
+          "title": "Schizoid Baton",
+          "artist": "Jangwa",
+          "duration": 337,
+          "stream": "https://tommasocroce.it/kolp-schizoid-baton/opus-96/b5azeimxdHA/02%20Jangwa%20-%20Schizoid%20Baton.opus"
+        },
+        {
+          "title": "Grounded Teeth",
+          "artist": "Jangwa",
+          "duration": 357,
+          "stream": "https://tommasocroce.it/kolp-grounded-teeth/opus-96/Y1IfHAbyXUA/03%20Jangwa%20-%20Grounded%20Teeth.opus"
+        },
+        {
+          "title": "Night In Eastside Piacenza",
+          "artist": "Jangwa",
+          "duration": 698,
+          "stream": "https://tommasocroce.it/kolp-night-in-eastside-piacenza/opus-96/H3pF9RNecd8/04%20Jangwa%20-%20Night%20In%20Eastside%20Piacenza.opus"
+        }
+      ]
+    },
+    {
+      "title": "Quests: Music for Roleplaying",
+      "artist": "Tommaso Croce",
+      "year": null,
+      "permalink": "/quests-mfr/",
+      "cover": "https://tommasocroce.it/quests-mfr/release_uSyUaQLiLWQ_480.jpg",
+      "stream": "https://tommasocroce.it/quests-mfr-enter-the-castle/opus-96/udwFT7IDvPU/01%20Tommaso%20Croce%20-%20enter%20the%20castle.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "enter the castle",
+          "artist": "Tommaso Croce",
+          "duration": 177,
+          "stream": "https://tommasocroce.it/quests-mfr-enter-the-castle/opus-96/udwFT7IDvPU/01%20Tommaso%20Croce%20-%20enter%20the%20castle.opus"
+        },
+        {
+          "title": "dark alley",
+          "artist": "Tommaso Croce",
+          "duration": 125,
+          "stream": "https://tommasocroce.it/quests-mfr-dark-alley/opus-96/ZyInPpHVNmM/02%20Tommaso%20Croce%20-%20dark%20alley.opus"
+        },
+        {
+          "title": "dark alley II",
+          "artist": "Tommaso Croce",
+          "duration": 109,
+          "stream": "https://tommasocroce.it/quests-mfr-dark-alley-ii/opus-96/wdU23bXW210/03%20Tommaso%20Croce%20-%20dark%20alley%20II.opus"
+        },
+        {
+          "title": "serene village",
+          "artist": "Tommaso Croce",
+          "duration": 111,
+          "stream": "https://tommasocroce.it/quests-mfr-serene-village/opus-96/Gr0byWMPEAY/04%20Tommaso%20Croce%20-%20serene%20village.opus"
+        },
+        {
+          "title": "arena",
+          "artist": "Tommaso Croce",
+          "duration": 96,
+          "stream": "https://tommasocroce.it/quests-mfr-arena/opus-96/cvQ4ecAYaGA/05%20Tommaso%20Croce%20-%20arena.opus"
+        },
+        {
+          "title": "the quest for clues",
+          "artist": "Tommaso Croce",
+          "duration": 102,
+          "stream": "https://tommasocroce.it/quests-mfr-the-quest-for-clues/opus-96/C3x0mVNmnpI/06%20Tommaso%20Croce%20-%20the%20quest%20for%20clues.opus"
+        },
+        {
+          "title": "roaming around",
+          "artist": "Tommaso Croce",
+          "duration": 140,
+          "stream": "https://tommasocroce.it/quests-mfr-roaming-around/opus-96/9uxaFjns9NE/07%20Tommaso%20Croce%20-%20roaming%20around.opus"
+        },
+        {
+          "title": "hurry up",
+          "artist": "Tommaso Croce",
+          "duration": 86,
+          "stream": "https://tommasocroce.it/quests-mfr-hurry-up/opus-96/EqX7i2oYmgA/08%20Tommaso%20Croce%20-%20hurry%20up.opus"
+        },
+        {
+          "title": "another dimension",
+          "artist": "Tommaso Croce",
+          "duration": 167,
+          "stream": "https://tommasocroce.it/quests-mfr-another-dimension/opus-96/xmYsYvbfYjk/09%20Tommaso%20Croce%20-%20another%20dimension.opus"
+        },
+        {
+          "title": "cool mystery",
+          "artist": "Tommaso Croce",
+          "duration": 174,
+          "stream": "https://tommasocroce.it/quests-mfr-cool-mystery/opus-96/p8OVoO3nT9Q/10%20Tommaso%20Croce%20-%20cool%20mystery.opus"
+        },
+        {
+          "title": "make the road",
+          "artist": "Tommaso Croce",
+          "duration": 63,
+          "stream": "https://tommasocroce.it/quests-mfr-make-the-road/opus-96/R9bmJ9R-LGM/11%20Tommaso%20Croce%20-%20make%20the%20road.opus"
+        },
+        {
+          "title": "tread carefully",
+          "artist": "Tommaso Croce",
+          "duration": 100,
+          "stream": "https://tommasocroce.it/quests-mfr-tread-carefully/opus-96/mFTdFIoJODY/12%20Tommaso%20Croce%20-%20tread%20carefully.opus"
+        }
+      ]
+    },
+    {
+      "title": "Goat Of Shetland",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/g-o-s/",
+      "cover": "https://tommasocroce.it/g-o-s/release_nPzhEL4UaVw_480.jpg",
+      "stream": "https://tommasocroce.it/g-o-s-goats-of-shetland/opus-96/-poBkKAtjA0/01%20Jangwa%20-%20Goats%20Of%20Shetland.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Goats Of Shetland",
+          "artist": "Jangwa",
+          "duration": 194,
+          "stream": "https://tommasocroce.it/g-o-s-goats-of-shetland/opus-96/-poBkKAtjA0/01%20Jangwa%20-%20Goats%20Of%20Shetland.opus"
+        },
+        {
+          "title": "Pre-Test Haze",
+          "artist": "Jangwa",
+          "duration": 386,
+          "stream": "https://tommasocroce.it/g-o-s-pre-test-haze/opus-96/-v91ete0hcw/02%20Jangwa%20-%20Pre-Test%20Haze.opus"
+        },
+        {
+          "title": "War Pig",
+          "artist": "Jangwa",
+          "duration": 335,
+          "stream": "https://tommasocroce.it/g-o-s-war-pig/opus-96/dmPmAFptU94/03%20Jangwa%20-%20War%20Pig.opus"
+        }
+      ]
+    },
+    {
+      "title": "teenage furious",
+      "artist": "Jangwa",
+      "year": null,
       "permalink": "/teenage-furious/",
-      "cover": null,
+      "cover": "https://tommasocroce.it/teenage-furious/release_G1kcekCFV20_480.jpg",
       "stream": "https://tommasocroce.it/teenage-furious-i-need-to-declutter/opus-96/NbkChDODUr8/01%20Jangwa%20-%20i%20need%20to%20declutter.opus",
       "description": "Jam improvvisate sul campionatore EP-133: techno, house e hip-hop lo-fi.",
       "tracks": [
         {
           "title": "i need to declutter",
+          "artist": "Jangwa",
           "duration": 105,
           "stream": "https://tommasocroce.it/teenage-furious-i-need-to-declutter/opus-96/NbkChDODUr8/01%20Jangwa%20-%20i%20need%20to%20declutter.opus"
         },
         {
           "title": "rush-hour pigeon",
+          "artist": "Jangwa",
           "duration": 189,
           "stream": "https://tommasocroce.it/teenage-furious-rush-hour-pigeon/opus-96/GYnjooA1djk/02%20Jangwa%20-%20rush-hour%20pigeon.opus"
         },
         {
           "title": "slop is the norm",
+          "artist": "Jangwa",
           "duration": 316,
           "stream": "https://tommasocroce.it/teenage-furious-slop-is-the-norm/opus-96/bkNV9SlQ7M4/03%20Jangwa%20-%20slop%20is%20the%20norm.opus"
         },
         {
           "title": "stock beat",
+          "artist": "Jangwa",
           "duration": 148,
           "stream": "https://tommasocroce.it/teenage-furious-stock-beat/opus-96/49p8vuiWtVw/04%20Jangwa%20-%20stock%20beat.opus"
         },
         {
           "title": "the infinite flu",
+          "artist": "Jangwa",
           "duration": 254,
           "stream": "https://tommasocroce.it/teenage-furious-the-infinite-flu/opus-96/nAPY2FA3s0I/05%20Jangwa%20-%20the%20infinite%20flu.opus"
         }
       ]
     },
     {
-      "title": "Ambients",
+      "title": "celle EP",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/celle/",
+      "cover": "https://tommasocroce.it/celle/release_OcxOtTzQnjo_480.jpg",
+      "stream": "https://tommasocroce.it/celle-got-12-brand-new-notebooks-on-my-shelf/opus-96/mXwEDZpoKTo/01%20Jangwa%20-%20got%2012%20brand%20new%20notebooks%20on%20my%20shelf.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "got 12 brand new notebooks on my shelf",
+          "artist": "Jangwa",
+          "duration": 417,
+          "stream": "https://tommasocroce.it/celle-got-12-brand-new-notebooks-on-my-shelf/opus-96/mXwEDZpoKTo/01%20Jangwa%20-%20got%2012%20brand%20new%20notebooks%20on%20my%20shelf.opus"
+        },
+        {
+          "title": "winter blooming v2",
+          "artist": "Jangwa",
+          "duration": 280,
+          "stream": "https://tommasocroce.it/celle-winter-blooming-v2/opus-96/iI2ngxjgIao/02%20Jangwa%20-%20winter%20blooming%20v2.opus"
+        },
+        {
+          "title": "Antibes",
+          "artist": "Jangwa",
+          "duration": 356,
+          "stream": "https://tommasocroce.it/celle-antibes/opus-96/5wJljaKApU8/03%20Jangwa%20-%20Antibes.opus"
+        },
+        {
+          "title": "time to resume work",
+          "artist": "Jangwa",
+          "duration": 462,
+          "stream": "https://tommasocroce.it/celle-time-to-resume-work/opus-96/FzTq-mgwwPc/04%20Jangwa%20-%20time%20to%20resume%20work.opus"
+        }
+      ]
+    },
+    {
+      "title": "Brute Patrol",
+      "artist": "PCxTC",
+      "year": null,
+      "permalink": "/brute-patrol/",
+      "cover": "https://tommasocroce.it/brute-patrol/release_CVVAdVwiAZ8_480.jpg",
+      "stream": "https://tommasocroce.it/brute-patrol/opus-96/vdpsUhHrCNQ/PCxTC%20-%20Brute%20Patrol.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Brute Patrol",
+          "artist": "PCxTC",
+          "duration": 215,
+          "stream": "https://tommasocroce.it/brute-patrol/opus-96/vdpsUhHrCNQ/PCxTC%20-%20Brute%20Patrol.opus"
+        }
+      ]
+    },
+    {
+      "title": "Heavy Light",
+      "artist": "Jangwa, Tommaso Croce",
+      "year": null,
+      "permalink": "/heavylight/",
+      "cover": "https://tommasocroce.it/heavylight/release_yFF1NqNxYEc_480.jpg",
+      "stream": "https://tommasocroce.it/heavylight/opus-96/jb2oYSOJXnQ/Jangwa%2C%20Tommaso%20Croce%20-%20Heavy%20Light.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Heavy Light",
+          "artist": "Jangwa, Tommaso Croce",
+          "duration": 304,
+          "stream": "https://tommasocroce.it/heavylight/opus-96/jb2oYSOJXnQ/Jangwa%2C%20Tommaso%20Croce%20-%20Heavy%20Light.opus"
+        }
+      ]
+    },
+    {
+      "title": "Shutting Down The House",
       "artist": "Tommaso Croce",
       "year": null,
+      "permalink": "/sdth/",
+      "cover": "https://tommasocroce.it/sdth/release_0b6e_fooVrM_480.jpg",
+      "stream": "https://tommasocroce.it/sdth/opus-96/so-myOdQvuE/Tommaso%20Croce%20-%20Shutting%20Down%20The%20House.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Shutting Down The House",
+          "artist": "Tommaso Croce",
+          "duration": 307,
+          "stream": "https://tommasocroce.it/sdth/opus-96/so-myOdQvuE/Tommaso%20Croce%20-%20Shutting%20Down%20The%20House.opus"
+        }
+      ]
+    },
+    {
+      "title": "Cycles Trax vol. 8 - 2025 World Music",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/ct8-2025wm/",
+      "cover": "https://tommasocroce.it/ct8-2025wm/release_TeqRmUFybk4_480.jpg",
+      "stream": "https://tommasocroce.it/ct8-2025wm-dumb-dance-music/opus-96/LSG2zawDs60/01%20Jangwa%20-%20Dumb%20Dance%20Music.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Dumb Dance Music",
+          "artist": "Jangwa",
+          "duration": 278,
+          "stream": "https://tommasocroce.it/ct8-2025wm-dumb-dance-music/opus-96/LSG2zawDs60/01%20Jangwa%20-%20Dumb%20Dance%20Music.opus"
+        },
+        {
+          "title": "Bug Bread",
+          "artist": "Jangwa",
+          "duration": 251,
+          "stream": "https://tommasocroce.it/ct8-2025wm-bug-bread/opus-96/givzqL184wk/02%20Jangwa%20-%20Bug%20Bread.opus"
+        },
+        {
+          "title": "Crawling Seeds",
+          "artist": "Jangwa",
+          "duration": 218,
+          "stream": "https://tommasocroce.it/ct8-2025wm-crawling-seeds/opus-96/cZAcmloXseo/03%20Jangwa%20-%20Crawling%20Seeds.opus"
+        },
+        {
+          "title": "Selling The Strip By The Pound",
+          "artist": "Jangwa",
+          "duration": 721,
+          "stream": "https://tommasocroce.it/ct8-2025wm-selling-the-strip-by-the-pound/opus-96/vXiN1663mpM/04%20Jangwa%20-%20Selling%20The%20Strip%20By%20The%20Pound.opus"
+        }
+      ]
+    },
+    {
+      "title": "Candles on the river",
+      "artist": "Tommaso Croce",
+      "year": null,
+      "permalink": "/cotr/",
+      "cover": "https://tommasocroce.it/cotr/release_WAmTMBmFvIk_480.jpg",
+      "stream": "https://tommasocroce.it/cotr/opus-96/_aPQ3tZo_CM/Tommaso%20Croce%20-%20Candles%20on%20the%20river.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Candles on the river",
+          "artist": "Tommaso Croce",
+          "duration": 465,
+          "stream": "https://tommasocroce.it/cotr/opus-96/_aPQ3tZo_CM/Tommaso%20Croce%20-%20Candles%20on%20the%20river.opus"
+        }
+      ]
+    },
+    {
+      "title": "boreday",
+      "artist": "Tommaso Croce",
+      "year": null,
+      "permalink": "/boreday/",
+      "cover": "https://tommasocroce.it/boreday/release_AarMR6pNLuo_480.jpg",
+      "stream": "https://tommasocroce.it/boreday/opus-96/cNbyPWBtyB0/Tommaso%20Croce%20-%20boreday.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "boreday",
+          "artist": "Tommaso Croce",
+          "duration": 815,
+          "stream": "https://tommasocroce.it/boreday/opus-96/cNbyPWBtyB0/Tommaso%20Croce%20-%20boreday.opus"
+        }
+      ]
+    },
+    {
+      "title": "Incoming Rain",
+      "artist": "Tommaso Croce",
+      "year": null,
+      "permalink": "/incomingrain/",
+      "cover": "https://tommasocroce.it/incomingrain/release_uYrcG_Zu88k_480.jpg",
+      "stream": "https://tommasocroce.it/incomingrain/opus-96/v8PfYZ_CT6g/Tommaso%20Croce%20-%20Incoming%20Rain.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Incoming Rain",
+          "artist": "Tommaso Croce",
+          "duration": 427,
+          "stream": "https://tommasocroce.it/incomingrain/opus-96/v8PfYZ_CT6g/Tommaso%20Croce%20-%20Incoming%20Rain.opus"
+        }
+      ]
+    },
+    {
+      "title": "Cycles Trax vol. 7 - Loosening Bounds",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/ct7-lb/",
+      "cover": "https://tommasocroce.it/ct7-lb/release_0hLSSnQQ4Qs_480.jpg",
+      "stream": "https://tommasocroce.it/ct7-lb-early-birds/opus-96/bj3ExF24zBE/01%20Jangwa%20-%20Early%20Birds.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Early Birds",
+          "artist": "Jangwa",
+          "duration": 512,
+          "stream": "https://tommasocroce.it/ct7-lb-early-birds/opus-96/bj3ExF24zBE/01%20Jangwa%20-%20Early%20Birds.opus"
+        },
+        {
+          "title": "Coriandoli",
+          "artist": "Jangwa",
+          "duration": 1032,
+          "stream": "https://tommasocroce.it/ct7-lb-coriandoli/opus-96/CKFr3NPF2uQ/02%20Jangwa%20-%20Coriandoli.opus"
+        },
+        {
+          "title": "Amber Triangle Dusk",
+          "artist": "Jangwa",
+          "duration": 397,
+          "stream": "https://tommasocroce.it/ct7-lb-amber-triangle-dusk/opus-96/eI2RfhA00KY/03%20Jangwa%20-%20Amber%20Triangle%20Dusk.opus"
+        },
+        {
+          "title": "Cavalcavia",
+          "artist": "Jangwa",
+          "duration": 490,
+          "stream": "https://tommasocroce.it/ct7-lb-cavalcavia/opus-96/QCgPN2QttoM/04%20Jangwa%20-%20Cavalcavia.opus"
+        },
+        {
+          "title": "Falena",
+          "artist": "Jangwa",
+          "duration": 703,
+          "stream": "https://tommasocroce.it/ct7-lb-falena/opus-96/5Qq9BXTbP9I/05%20Jangwa%20-%20Falena.opus"
+        }
+      ]
+    },
+    {
+      "title": "Ambient Generation",
+      "artist": "PCxTC",
+      "year": null,
+      "permalink": "/ambient-generation/",
+      "cover": "https://tommasocroce.it/ambient-generation/release_bfw_x2kbfQI_480.jpg",
+      "stream": "https://tommasocroce.it/ambient-generation-ambient-generation/opus-96/sp1mer2-e0Y/01%20PCxTC%20-%20Ambient%20Generation.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Ambient Generation",
+          "artist": "PCxTC",
+          "duration": 550,
+          "stream": "https://tommasocroce.it/ambient-generation-ambient-generation/opus-96/sp1mer2-e0Y/01%20PCxTC%20-%20Ambient%20Generation.opus"
+        },
+        {
+          "title": "Sant'Antonino",
+          "artist": "PCxTC",
+          "duration": 471,
+          "stream": "https://tommasocroce.it/ambient-generation-sant-antonino/opus-96/HiAOe0BEM7c/02%20PCxTC%20-%20Sant%27Antonino.opus"
+        },
+        {
+          "title": "Shattering Liquid Glass",
+          "artist": "PCxTC",
+          "duration": 339,
+          "stream": "https://tommasocroce.it/ambient-generation-shattering-liquid-glass/opus-96/KGJ9DGLMzmU/03%20PCxTC%20-%20Shattering%20Liquid%20Glass.opus"
+        },
+        {
+          "title": "Feature",
+          "artist": "PCxTC",
+          "duration": 115,
+          "stream": "https://tommasocroce.it/ambient-generation-feature/opus-96/DomE7EwqIb0/04%20PCxTC%20-%20Feature.opus"
+        },
+        {
+          "title": "Anxiety Drops",
+          "artist": "PCxTC",
+          "duration": 639,
+          "stream": "https://tommasocroce.it/ambient-generation-anxiety-drops/opus-96/9-PB7D-ek-4/05%20PCxTC%20-%20Anxiety%20Drops.opus"
+        },
+        {
+          "title": "Jammer",
+          "artist": "PCxTC",
+          "duration": 349,
+          "stream": "https://tommasocroce.it/ambient-generation-jammer/opus-96/EcHCJ82M-pQ/06%20PCxTC%20-%20Jammer.opus"
+        }
+      ]
+    },
+    {
+      "title": "Time Cracks",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/time-cracks/",
+      "cover": "https://tommasocroce.it/time-cracks/release_49O4Vz334z8_480.jpg",
+      "stream": "https://tommasocroce.it/time-cracks-mud/opus-96/RzlZYfsC7EE/01%20Jangwa%20-%20Mud.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Mud",
+          "artist": "Jangwa",
+          "duration": 363,
+          "stream": "https://tommasocroce.it/time-cracks-mud/opus-96/RzlZYfsC7EE/01%20Jangwa%20-%20Mud.opus"
+        },
+        {
+          "title": "Senility",
+          "artist": "Jangwa",
+          "duration": 378,
+          "stream": "https://tommasocroce.it/time-cracks-senility/opus-96/75lTVDTNQtA/02%20Senility.opus"
+        },
+        {
+          "title": "Sweeping",
+          "artist": "Jangwa",
+          "duration": 346,
+          "stream": "https://tommasocroce.it/time-cracks-sweeping/opus-96/1PCiy2j2-JU/03%20Sweeping.opus"
+        },
+        {
+          "title": "Urban Dungeon",
+          "artist": "Jangwa",
+          "duration": 107,
+          "stream": "https://tommasocroce.it/time-cracks-urban-dungeon/opus-96/xoqRLN8-7fE/04%20Jangwa%20-%20Urban%20Dungeon.opus"
+        },
+        {
+          "title": "Stream Of Unconsciousness",
+          "artist": "Jangwa",
+          "duration": 773,
+          "stream": "https://tommasocroce.it/time-cracks-stream-of-unconsciousness/opus-96/PzXiU5Jso_k/05%20Jangwa%20-%20Stream%20Of%20Unconsciousness.opus"
+        },
+        {
+          "title": "Time Cracks",
+          "artist": "Jangwa",
+          "duration": 223,
+          "stream": "https://tommasocroce.it/time-cracks-time-cracks/opus-96/eFTX7zDpV1Q/06%20Jangwa%20-%20Time%20Cracks.opus"
+        },
+        {
+          "title": "Water",
+          "artist": "Jangwa",
+          "duration": 267,
+          "stream": "https://tommasocroce.it/time-cracks-water/opus-96/24j2RpfTIss/07%20Water.opus"
+        },
+        {
+          "title": "Music for Asphalt Potholes (Bonus Track)",
+          "artist": "Jangwa",
+          "duration": 240,
+          "stream": "https://tommasocroce.it/time-cracks-music-for-asphalt-potholes-bonus-track/opus-96/etiSEdJj3nM/08%20Music%20for%20Asphalt%20Potholes%20%28Bonus%20Track%29.opus"
+        }
+      ]
+    },
+    {
+      "title": "Novo Dia",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/novo-dia/",
+      "cover": "https://tommasocroce.it/novo-dia/release_E-4Q7flsObg_480.jpg",
+      "stream": "https://tommasocroce.it/novo-dia-era-i/opus-96/A-gsD5NkYkM/01%20Jangwa%20-%20Era%20I.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Era I",
+          "artist": "Jangwa",
+          "duration": 76,
+          "stream": "https://tommasocroce.it/novo-dia-era-i/opus-96/A-gsD5NkYkM/01%20Jangwa%20-%20Era%20I.opus"
+        },
+        {
+          "title": "Existing",
+          "artist": "Jangwa",
+          "duration": 508,
+          "stream": "https://tommasocroce.it/novo-dia-existing/opus-96/i1MUyz_bx08/02%20Existing.opus"
+        },
+        {
+          "title": "Mystic Crayon",
+          "artist": "Jangwa",
+          "duration": 319,
+          "stream": "https://tommasocroce.it/novo-dia-mystic-crayon/opus-96/LUhu6_2mvM0/03%20Jangwa%20-%20Mystic%20Crayon.opus"
+        },
+        {
+          "title": "Era II",
+          "artist": "Jangwa",
+          "duration": 76,
+          "stream": "https://tommasocroce.it/novo-dia-era-ii/opus-96/GEQvSFGIuks/04%20Era%20II.opus"
+        },
+        {
+          "title": "Amicizia",
+          "artist": "Jangwa",
+          "duration": 280,
+          "stream": "https://tommasocroce.it/novo-dia-amicizia/opus-96/hLGNEiRtZQU/05%20Jangwa%20-%20Amicizia.opus"
+        },
+        {
+          "title": "Novo Dia",
+          "artist": "Jangwa",
+          "duration": 280,
+          "stream": "https://tommasocroce.it/novo-dia-novo-dia/opus-96/o_MCI2KzR90/06%20Jangwa%20-%20Novo%20Dia.opus"
+        },
+        {
+          "title": "Era III",
+          "artist": "Jangwa",
+          "duration": 76,
+          "stream": "https://tommasocroce.it/novo-dia-era-iii/opus-96/xpKgK048GDc/07%20Era%20III.opus"
+        }
+      ]
+    },
+    {
+      "title": "Closed Gates",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/closed-gates/",
+      "cover": "https://tommasocroce.it/closed-gates/release_R3RVCKB5h5Q_480.jpg",
+      "stream": "https://tommasocroce.it/closed-gates-cloudy-horizon/opus-96/L88miQQ0-5k/01%20Jangwa%20-%20Cloudy%20Horizon.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Cloudy Horizon",
+          "artist": "Jangwa",
+          "duration": 176,
+          "stream": "https://tommasocroce.it/closed-gates-cloudy-horizon/opus-96/L88miQQ0-5k/01%20Jangwa%20-%20Cloudy%20Horizon.opus"
+        },
+        {
+          "title": "Peace On",
+          "artist": "Jangwa",
+          "duration": 232,
+          "stream": "https://tommasocroce.it/closed-gates-peace-on/opus-96/2yUeudNeXCM/01%20Jangwa%20-%20Peace%20On.opus"
+        },
+        {
+          "title": "Flying Economy",
+          "artist": "Jangwa",
+          "duration": 278,
+          "stream": "https://tommasocroce.it/closed-gates-flying-economy/opus-96/UGJuh1CXdkQ/02%20Jangwa%20-%20Flying%20Economy.opus"
+        },
+        {
+          "title": "Believe",
+          "artist": "Jangwa",
+          "duration": 228,
+          "stream": "https://tommasocroce.it/closed-gates-believe/opus-96/28lASwOv5ks/03%20Jangwa%20-%20Believe.opus"
+        },
+        {
+          "title": "Coffee & Hookah",
+          "artist": "Jangwa",
+          "duration": 278,
+          "stream": "https://tommasocroce.it/closed-gates-coffee-hookah/opus-96/Lx4xXgGBXgg/04%20Jangwa%20-%20Coffee%20%26%20Hookah.opus"
+        }
+      ]
+    },
+    {
+      "title": "Stone Of Stumbling",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/stone-of-stumbling/",
+      "cover": "https://tommasocroce.it/stone-of-stumbling/release_Spf61r883Sc_480.jpg",
+      "stream": "https://tommasocroce.it/stone-of-stumbling/opus-96/Cj42HNkWRD4/Jangwa%20-%20Stone%20Of%20Stumbling.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Stone Of Stumbling",
+          "artist": "Jangwa",
+          "duration": 364,
+          "stream": "https://tommasocroce.it/stone-of-stumbling/opus-96/Cj42HNkWRD4/Jangwa%20-%20Stone%20Of%20Stumbling.opus"
+        }
+      ]
+    },
+    {
+      "title": "Sleepless Beast",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/sleepless-beast/",
+      "cover": "https://tommasocroce.it/sleepless-beast/release_htII69EUuzE_480.jpg",
+      "stream": "https://tommasocroce.it/sleepless-beast/opus-96/mmQ_gWgSSJg/Jangwa%20-%20Sleepless%20Beast.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Sleepless Beast",
+          "artist": "Jangwa",
+          "duration": 165,
+          "stream": "https://tommasocroce.it/sleepless-beast/opus-96/mmQ_gWgSSJg/Jangwa%20-%20Sleepless%20Beast.opus"
+        }
+      ]
+    },
+    {
+      "title": "Arch, btw",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/arch-btw/",
+      "cover": "https://tommasocroce.it/arch-btw/release_6bZKYCAULVU_480.jpg",
+      "stream": "https://tommasocroce.it/arch-btw/opus-96/cwS-nBkYGOQ/Jangwa%20-%20Arch%2C%20btw.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Arch, btw",
+          "artist": "Jangwa",
+          "duration": 320,
+          "stream": "https://tommasocroce.it/arch-btw/opus-96/cwS-nBkYGOQ/Jangwa%20-%20Arch%2C%20btw.opus"
+        }
+      ]
+    },
+    {
+      "title": "Slow Me Down",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/slowmedown/",
+      "cover": "https://tommasocroce.it/slowmedown/release_E_X2726Ws9g_480.jpg",
+      "stream": "https://tommasocroce.it/slowmedown-slow-me-down-slow-version/opus-96/Ej-Y6kBYVcM/01%20Jangwa%20-%20Slow%20Me%20Down%20%28Slow%20Version%29.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Slow Me Down (Slow Version)",
+          "artist": "Jangwa",
+          "duration": 286,
+          "stream": "https://tommasocroce.it/slowmedown-slow-me-down-slow-version/opus-96/Ej-Y6kBYVcM/01%20Jangwa%20-%20Slow%20Me%20Down%20%28Slow%20Version%29.opus"
+        },
+        {
+          "title": "Slow Me Down",
+          "artist": "Jangwa",
+          "duration": 245,
+          "stream": "https://tommasocroce.it/slowmedown-slow-me-down/opus-96/wLm26qN_gq0/01%20Jangwa%20-%20Slow%20Me%20Down.opus"
+        }
+      ]
+    },
+    {
+      "title": "A",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/a-2024/",
+      "cover": "https://tommasocroce.it/a-2024/release_caMxX7ALwmY_480.jpg",
+      "stream": "https://tommasocroce.it/a-2024/opus-96/F0l39Ldlxek/Jangwa%20-%20A.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "A",
+          "artist": "Jangwa",
+          "duration": 263,
+          "stream": "https://tommasocroce.it/a-2024/opus-96/F0l39Ldlxek/Jangwa%20-%20A.opus"
+        }
+      ]
+    },
+    {
+      "title": "Sheep Of Iceland",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/sheep-of-iceland/",
+      "cover": "https://tommasocroce.it/sheep-of-iceland/release_1yLsdly6l8M_480.jpg",
+      "stream": "https://tommasocroce.it/sheep-of-iceland-sheep-of-iceland/opus-96/veZhRRlxRf4/01%20Jangwa%20-%20Sheep%20Of%20Iceland.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Sheep Of Iceland",
+          "artist": "Jangwa",
+          "duration": 295,
+          "stream": "https://tommasocroce.it/sheep-of-iceland-sheep-of-iceland/opus-96/veZhRRlxRf4/01%20Jangwa%20-%20Sheep%20Of%20Iceland.opus"
+        },
+        {
+          "title": "Sheep Of Iceland (Sleeping Lamp Edit)",
+          "artist": "Jangwa",
+          "duration": 299,
+          "stream": "https://tommasocroce.it/sheep-of-iceland-sheep-of-iceland-sleeping-lamp-edit/opus-96/PmL98Zl9KTU/02%20Jangwa%20-%20Sheep%20Of%20Iceland%20%28Sleeping%20Lamp%20Edit%29.opus"
+        }
+      ]
+    },
+    {
+      "title": "Bad Dreams EP",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/bad-dreams-ep/",
+      "cover": "https://tommasocroce.it/bad-dreams-ep/release_EfBMdot-fXs_480.jpg",
+      "stream": "https://tommasocroce.it/bad-dreams-ep-bad-dream/opus-96/_GFOKMY_Kaw/01%20Jangwa%20-%20Bad%20Dream.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Bad Dream",
+          "artist": "Jangwa",
+          "duration": 249,
+          "stream": "https://tommasocroce.it/bad-dreams-ep-bad-dream/opus-96/_GFOKMY_Kaw/01%20Jangwa%20-%20Bad%20Dream.opus"
+        },
+        {
+          "title": "The Last Steps",
+          "artist": "Jangwa",
+          "duration": 219,
+          "stream": "https://tommasocroce.it/bad-dreams-ep-the-last-steps/opus-96/eVegbAlM_dg/02%20Jangwa%20-%20The%20Last%20Steps.opus"
+        },
+        {
+          "title": "Derailer",
+          "artist": "Jangwa",
+          "duration": 216,
+          "stream": "https://tommasocroce.it/bad-dreams-ep-derailer/opus-96/bCvpyXJyqfU/03%20Jangwa%20-%20Derailer.opus"
+        },
+        {
+          "title": "Retrolution",
+          "artist": "Jangwa",
+          "duration": 200,
+          "stream": "https://tommasocroce.it/bad-dreams-ep-retrolution/opus-96/EvzdC83j344/04%20Jangwa%20-%20Retrolution.opus"
+        }
+      ]
+    },
+    {
+      "title": "mental field recordings",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/mfr/",
+      "cover": "https://tommasocroce.it/mfr/release_SOV2_puebBg_480.jpg",
+      "stream": "https://tommasocroce.it/mfr-tent/opus-96/lW8IEo2zkfc/01%20Jangwa%20-%20tent.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "tent",
+          "artist": "Jangwa",
+          "duration": 157,
+          "stream": "https://tommasocroce.it/mfr-tent/opus-96/lW8IEo2zkfc/01%20Jangwa%20-%20tent.opus"
+        },
+        {
+          "title": "black lake",
+          "artist": "Jangwa",
+          "duration": 186,
+          "stream": "https://tommasocroce.it/mfr-black-lake/opus-96/xaYK7LhC-vM/02%20Jangwa%20-%20black%20lake.opus"
+        },
+        {
+          "title": "deserted memories",
+          "artist": "Jangwa",
+          "duration": 215,
+          "stream": "https://tommasocroce.it/mfr-deserted-memories/opus-96/mG1eSUj6o1Y/03%20Jangwa%20-%20deserted%20memories.opus"
+        },
+        {
+          "title": "temptation",
+          "artist": "Jangwa",
+          "duration": 197,
+          "stream": "https://tommasocroce.it/mfr-temptation/opus-96/3m2CVez6Qu8/04%20Jangwa%20-%20temptation.opus"
+        },
+        {
+          "title": "nothing more",
+          "artist": "Jangwa",
+          "duration": 127,
+          "stream": "https://tommasocroce.it/mfr-nothing-more/opus-96/-ZeDDDStunY/05%20Jangwa%20-%20nothing%20more.opus"
+        },
+        {
+          "title": "25 keys dream",
+          "artist": "Jangwa",
+          "duration": 203,
+          "stream": "https://tommasocroce.it/mfr-25-keys-dream/opus-96/NJy-MoxKRUU/06%20Jangwa%20-%2025%20keys%20dream.opus"
+        }
+      ]
+    },
+    {
+      "title": "Cycles Trax vol. 6 - Salt Statue",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/salt-statue-ctv6/",
+      "cover": "https://tommasocroce.it/salt-statue-ctv6/release_fBADuMZoR-U_480.jpg",
+      "stream": "https://tommasocroce.it/salt-statue-ctv6-hand-sanitizer/opus-96/KcNRkysvCuE/01%20Jangwa%20-%20Hand%20Sanitizer.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Hand Sanitizer",
+          "artist": "Jangwa",
+          "duration": 204,
+          "stream": "https://tommasocroce.it/salt-statue-ctv6-hand-sanitizer/opus-96/KcNRkysvCuE/01%20Jangwa%20-%20Hand%20Sanitizer.opus"
+        },
+        {
+          "title": "Salt Statue",
+          "artist": "Jangwa",
+          "duration": 336,
+          "stream": "https://tommasocroce.it/salt-statue-ctv6-salt-statue/opus-96/nk0wBTvKpGc/02%20Jangwa%20-%20Salt%20Statue.opus"
+        },
+        {
+          "title": "Ondine's House",
+          "artist": "Jangwa",
+          "duration": 293,
+          "stream": "https://tommasocroce.it/salt-statue-ctv6-ondine-s-house/opus-96/6WZdQJ4BraE/03%20Jangwa%20-%20Ondine%27s%20House.opus"
+        },
+        {
+          "title": "Faded Flowers",
+          "artist": "Jangwa",
+          "duration": 251,
+          "stream": "https://tommasocroce.it/salt-statue-ctv6-faded-flowers/opus-96/TJaV599ZjLk/04%20Jangwa%20-%20Faded%20Flowers.opus"
+        },
+        {
+          "title": "Palus Solitaria",
+          "artist": "Jangwa",
+          "duration": 192,
+          "stream": "https://tommasocroce.it/salt-statue-ctv6-palus-solitaria/opus-96/0TR0JEndcno/05%20Jangwa%20-%20Palus%20Solitaria.opus"
+        }
+      ]
+    },
+    {
+      "title": "Flutter",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/flutter/",
+      "cover": "https://tommasocroce.it/flutter/release_2GfZnr1eBXc_480.jpg",
+      "stream": "https://tommasocroce.it/flutter/opus-96/_reJAXUvmuw/Jangwa%20-%20Flutter.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Flutter",
+          "artist": "Jangwa",
+          "duration": 190,
+          "stream": "https://tommasocroce.it/flutter/opus-96/_reJAXUvmuw/Jangwa%20-%20Flutter.opus"
+        }
+      ]
+    },
+    {
+      "title": "Volcano",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/jangwa-volcano/",
+      "cover": "https://tommasocroce.it/jangwa-volcano/release_nILaAxBfCcA_480.jpg",
+      "stream": "https://tommasocroce.it/jangwa-volcano/opus-96/OgMbcoPN7rY/Jangwa%20-%20Volcano.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Volcano",
+          "artist": "Jangwa",
+          "duration": 304,
+          "stream": "https://tommasocroce.it/jangwa-volcano/opus-96/OgMbcoPN7rY/Jangwa%20-%20Volcano.opus"
+        }
+      ]
+    },
+    {
+      "title": "Year One",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/year-one/",
+      "cover": "https://tommasocroce.it/year-one/release_449HjiWnJs8_480.jpg",
+      "stream": "https://tommasocroce.it/year-one/opus-96/8uYwVgmJDqA/Jangwa%20-%20Year%20One.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Year One",
+          "artist": "Jangwa",
+          "duration": 247,
+          "stream": "https://tommasocroce.it/year-one/opus-96/8uYwVgmJDqA/Jangwa%20-%20Year%20One.opus"
+        }
+      ]
+    },
+    {
+      "title": "Cloudy Horizon",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/cloudy-horizon/",
+      "cover": "https://tommasocroce.it/cloudy-horizon/release_4a_KNStrvDI_480.jpg",
+      "stream": "https://tommasocroce.it/cloudy-horizon/opus-96/vwUJYsfGqYM/Jangwa%20-%20Cloudy%20Horizon.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Cloudy Horizon",
+          "artist": "Jangwa",
+          "duration": 176,
+          "stream": "https://tommasocroce.it/cloudy-horizon/opus-96/vwUJYsfGqYM/Jangwa%20-%20Cloudy%20Horizon.opus"
+        }
+      ]
+    },
+    {
+      "title": "At Sea",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/at-sea/",
+      "cover": "https://tommasocroce.it/at-sea/release_QlLUHzPp32w_480.jpg",
+      "stream": "https://tommasocroce.it/at-sea/opus-96/T_En9VF78Lc/Jangwa%20-%20At%20Sea.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "At Sea",
+          "artist": "Jangwa",
+          "duration": 202,
+          "stream": "https://tommasocroce.it/at-sea/opus-96/T_En9VF78Lc/Jangwa%20-%20At%20Sea.opus"
+        }
+      ]
+    },
+    {
+      "title": "First Beach",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/first-beach/",
+      "cover": "https://tommasocroce.it/first-beach/release_qvoqMPBTSyM_480.jpg",
+      "stream": "https://tommasocroce.it/first-beach/opus-96/ejo7oF5bzjc/Jangwa%20-%20First%20Beach.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "First Beach",
+          "artist": "Jangwa",
+          "duration": 266,
+          "stream": "https://tommasocroce.it/first-beach/opus-96/ejo7oF5bzjc/Jangwa%20-%20First%20Beach.opus"
+        }
+      ]
+    },
+    {
+      "title": "Ambients",
+      "artist": "Jangwa",
+      "year": null,
       "permalink": "/ambients/",
-      "cover": null,
+      "cover": "https://tommasocroce.it/ambients/release_gGfNMKWdvC4_480.jpg",
       "stream": "https://tommasocroce.it/ambients-krasis/opus-96/B4UrpQf5O_A/01%20Jangwa%20-%20Krasis.opus",
       "description": "Collezione strumentale ispirata alla kosmische musik con elementi elettronici.",
       "tracks": [
         {
           "title": "Krasis",
+          "artist": "Jangwa",
           "duration": 131,
           "stream": "https://tommasocroce.it/ambients-krasis/opus-96/B4UrpQf5O_A/01%20Jangwa%20-%20Krasis.opus"
         },
         {
           "title": "Frumento",
+          "artist": "Jangwa",
           "duration": 107,
           "stream": "https://tommasocroce.it/ambients-frumento/opus-96/dhiqOG9WOJI/02%20Jangwa%20-%20Frumento.opus"
         },
         {
           "title": "Termination Land",
+          "artist": "Jangwa",
           "duration": 168,
           "stream": "https://tommasocroce.it/ambients-termination-land/opus-96/nEzaWlk1RuQ/03%20Jangwa%20-%20Termination%20Land.opus"
         },
         {
           "title": "Distressed",
+          "artist": "Jangwa",
           "duration": 316,
           "stream": "https://tommasocroce.it/ambients-distressed/opus-96/CD0v4FQu590/04%20Jangwa%20-%20Distressed.opus"
         },
         {
           "title": "Cosmic Breath",
+          "artist": "Jangwa",
           "duration": 367,
           "stream": "https://tommasocroce.it/ambients-cosmic-breath/opus-96/gf5IWK-Suv8/05%20Jangwa%20-%20Cosmic%20Breath.opus"
         },
         {
           "title": "Snail Summer",
+          "artist": "Jangwa",
           "duration": 284,
           "stream": "https://tommasocroce.it/ambients-snail-summer/opus-96/N90KFK9H618/06%20Jangwa%20-%20Snail%20Summer.opus"
         },
         {
           "title": "Stalagmites",
+          "artist": "Jangwa",
           "duration": 346,
           "stream": "https://tommasocroce.it/ambients-stalagmites/opus-96/6pL-RJFq7kQ/07%20Jangwa%20-%20Stalagmites.opus"
         },
         {
           "title": "Inner City",
+          "artist": "Jangwa",
           "duration": 436,
           "stream": "https://tommasocroce.it/ambients-inner-city/opus-96/OTqVxdD4b1g/08%20Jangwa%20-%20Inner%20City.opus"
         },
         {
           "title": "Murder On A Solitary Beach",
+          "artist": "Jangwa",
           "duration": 620,
           "stream": "https://tommasocroce.it/ambients-murder-on-a-solitary-beach/opus-96/GM1cHGjUim4/09%20Jangwa%20-%20Murder%20On%20A%20Solitary%20Beach.opus"
         },
         {
           "title": "November Sky",
+          "artist": "Jangwa",
           "duration": 315,
           "stream": "https://tommasocroce.it/ambients-november-sky/opus-96/ogbgtyBPq2g/10%20Jangwa%20-%20November%20Sky.opus"
         }
       ]
-    }
-  ]
-}
+    },
+    {
+      "title": "Trianguitar",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/trianguitar-album/",
+      "cover": "https://tommasocroce.it/trianguitar-album/release_Yh3jR-w6jPg_480.jpg",
+      "stream": "https://tommasocroce.it/trianguitar-album-neon-lights-blues/opus-96/z5AjaTRLK6A/01%20Jangwa%20-%20Neon%20Lights%20Blues.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Neon Lights Blues",
+          "artist": "Jangwa",
+          "duration": 152,
+          "stream": "https://tommasocroce.it/trianguitar-album-neon-lights-blues/opus-96/z5AjaTRLK6A/01%20Jangwa%20-%20Neon%20Lights%20Blues.opus"
+        },
+        {
+          "title": "Too Much Melatonin",
+          "artist": "Jangwa",
+          "duration": 334,
+          "stream": "https://tommasocroce.it/trianguitar-album-too-much-melatonin/opus-96/cIKF52zUz6M/02%20Jangwa%20-%20Too%20Much%20Melatonin.opus"
+        },
+        {
+          "title": "Jupiter Czar",
+          "artist": "Jangwa",
+          "duration": 141,
+          "stream": "https://tommasocroce.it/trianguitar-album-jupiter-czar/opus-96/6pn0b6fQaQ0/03%20Jangwa%20-%20Jupiter%20Czar.opus"
+        },
+        {
+          "title": "Frog Licking",
+          "artist": "Jangwa",
+          "duration": 233,
+          "stream": "https://tommasocroce.it/trianguitar-album-frog-licking/opus-96/LTXM37x1oNo/04%20Jangwa%20-%20Frog%20Licking.opus"
+        },
+        {
+          "title": "Trianguitar",
+          "artist": "Jangwa",
+          "duration": 50,
+          "stream": "https://tommasocroce.it/trianguitar-album-trianguitar/opus-96/PwVqGEqI62g/05%20Jangwa%20-%20Trianguitar.opus"
+        },
+        {
+          "title": "Goji",
+          "artist": "Dilating Times",
+          "duration": 138,
+          "stream": "https://tommasocroce.it/trianguitar-album-goji/opus-96/kcmUqwA8474/06%20Dilating%20Times%20-%20Goji.opus"
+        },
+        {
+          "title": "Wigs",
+          "artist": "Jangwa",
+          "duration": 175,
+          "stream": "https://tommasocroce.it/trianguitar-album-wigs/opus-96/x7q2eHoU2K4/07%20Jangwa%20-%20Wigs.opus"
+        },
+        {
+          "title": "Latin Loller",
+          "artist": "Jangwa",
+          "duration": 235,
+          "stream": "https://tommasocroce.it/trianguitar-album-latin-loller/opus-96/oIAzBIHqwoM/08%20Jangwa%20-%20Latin%20Loller.opus"
+        },
+        {
+          "title": "Metropolitan Jungle",
+          "artist": "Jangwa",
+          "duration": 114,
+          "stream": "https://tommasocroce.it/trianguitar-album-metropolitan-jungle/opus-96/H1-fre7iqWQ/09%20Jangwa%20-%20Metropolitan%20Jungle.opus"
+        },
+        {
+          "title": "Regola",
+          "artist": "Dilating Times",
+          "duration": 311,
+          "stream": "https://tommasocroce.it/trianguitar-album-regola/opus-96/QSwFKw4MXJo/10%20Dilating%20Times%20-%20Regola.opus"
+        },
+        {
+          "title": "Fixation",
+          "artist": "Jangwa",
+          "duration": 236,
+          "stream": "https://tommasocroce.it/trianguitar-album-fixation/opus-96/A4CkZ5ba_P4/11%20Jangwa%20-%20Fixation.opus"
+        },
+        {
+          "title": "Beating",
+          "artist": "Jangwa",
+          "duration": 142,
+          "stream": "https://tommasocroce.it/trianguitar-album-beating/opus-96/__edMIY7UJo/12%20Jangwa%20-%20Beating.opus"
+        }
+      ]
+    },
+    {
+      "title": "Dune Dreamer",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/dune-dreamer/",
+      "cover": "https://tommasocroce.it/dune-dreamer/release_wuwoj1j3c-c_480.jpg",
+      "stream": "https://tommasocroce.it/dune-dreamer/opus-96/gAXyWrlyfYM/Jangwa%20-%20Dune%20Dreamer.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Dune Dreamer",
+          "artist": "Jangwa",
+          "duration": 160,
+          "stream": "https://tommasocroce.it/dune-dreamer/opus-96/gAXyWrlyfYM/Jangwa%20-%20Dune%20Dreamer.opus"
+        }
+      ]
+    },
+    {
+      "title": "Runner",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/runner/",
+      "cover": "https://tommasocroce.it/runner/release_gbY40RtchqE_480.jpg",
+      "stream": "https://tommasocroce.it/runner/opus-96/ZqLd3JxiItY/Jangwa%20-%20Runner.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Runner",
+          "artist": "Jangwa",
+          "duration": 102,
+          "stream": "https://tommasocroce.it/runner/opus-96/ZqLd3JxiItY/Jangwa%20-%20Runner.opus"
+        }
+      ]
+    },
+    {
+      "title": "Machine Land",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/machine-land/",
+      "cover": "https://tommasocroce.it/machine-land/release_vYy47BuQ1kA_480.jpg",
+      "stream": "https://tommasocroce.it/machine-land/opus-96/aQxnfBWWgl4/Jangwa%20-%20Machine%20Land.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Machine Land",
+          "artist": "Jangwa",
+          "duration": 260,
+          "stream": "https://tommasocroce.it/machine-land/opus-96/aQxnfBWWgl4/Jangwa%20-%20Machine%20Land.opus"
+        }
+      ]
+    },
+    {
+      "title": "Cycles Trax vol. 5 - Drones",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/drones-cytx-vol5/",
+      "cover": "https://tommasocroce.it/drones-cytx-vol5/release_VF9ZCMrn_ZM_480.jpg",
+      "stream": "https://tommasocroce.it/drones-cytx-vol5-dronify/opus-96/HNo97iM7pq8/01%20Jangwa%20-%20Dronify.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Dronify",
+          "artist": "Jangwa",
+          "duration": 331,
+          "stream": "https://tommasocroce.it/drones-cytx-vol5-dronify/opus-96/HNo97iM7pq8/01%20Jangwa%20-%20Dronify.opus"
+        },
+        {
+          "title": "Psyloshivers",
+          "artist": "Jangwa",
+          "duration": 365,
+          "stream": "https://tommasocroce.it/drones-cytx-vol5-psyloshivers/opus-96/sm63Ons9VZg/02%20Jangwa%20-%20Psyloshivers.opus"
+        },
+        {
+          "title": "Reverted",
+          "artist": "Jangwa",
+          "duration": 140,
+          "stream": "https://tommasocroce.it/drones-cytx-vol5-reverted/opus-96/-Fhvx0EmejA/03%20Jangwa%20-%20Reverted.opus"
+        },
+        {
+          "title": "Negative Aura",
+          "artist": "Jangwa",
+          "duration": 602,
+          "stream": "https://tommasocroce.it/drones-cytx-vol5-negative-aura/opus-96/S7TVveUhsms/04%20Jangwa%20-%20Negative%20Aura.opus"
+        },
+        {
+          "title": "Dark Hearts",
+          "artist": "Jangwa",
+          "duration": 382,
+          "stream": "https://tommasocroce.it/drones-cytx-vol5-dark-hearts/opus-96/xPjjt1VcHo0/05%20Jangwa%20-%20Dark%20Hearts.opus"
+        },
+        {
+          "title": "Dazed",
+          "artist": "Jangwa",
+          "duration": 328,
+          "stream": "https://tommasocroce.it/drones-cytx-vol5-dazed/opus-96/iv5LIo86Bnw/06%20Jangwa%20-%20Dazed.opus"
+        }
+      ]
+    },
+    {
+      "title": "Cycles Trax vol. 4 - Colors",
+      "artist": "Jangwa",
+      "year": null,
+      "permalink": "/colors-cytx-vol4/",
+      "cover": "https://tommasocroce.it/colors-cytx-vol4/release_aE4c8Z6N2mo_480.jpg",
+      "stream": "https://tommasocroce.it/colors-cytx-vol4-mandarin-orange/opus-96/JmU7g5L5wtQ/01%20Jangwa%20-%20Mandarin%20Orange.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "Mandarin Orange",
+          "artist": "Jangwa",
+          "duration": 465,
+          "stream": "https://tommasocroce.it/colors-cytx-vol4-mandarin-orange/opus-96/JmU7g5L5wtQ/01%20Jangwa%20-%20Mandarin%20Orange.opus"
+        },
+        {
+          "title": "Green Chipz",
+          "artist": "Jangwa",
+          "duration": 406,
+          "stream": "https://tommasocroce.it/colors-cytx-vol4-green-chipz/opus-96/-BDymK7x3hY/02%20Jangwa%20-%20Green%20Chipz.opus"
+        },
+        {
+          "title": "White Chamber",
+          "artist": "Jangwa",
+          "duration": 301,
+          "stream": "https://tommasocroce.it/colors-cytx-vol4-white-chamber/opus-96/t3fplNwNFlk/03%20Jangwa%20-%20White%20Chamber.opus"
+        },
+        {
+          "title": "Blue Enneagram",
+          "artist": "Jangwa",
+          "duration": 207,
+          "stream": "https://tommasocroce.it/colors-cytx-vol4-blue-enneagram/opus-96/1jMdOnlscKs/04%20Jangwa%20-%20Blue%20Enneagram.opus"
+        },
+        {
+          "title": "Rapeseed Field",
+          "artist": "Jangwa",
+          "duration": 287,
+          "stream": "https://tommasocroce.it/colors-cytx-vol4-rapeseed-field/opus-96/OIvmchVpSEk/05%20Jangwa%20-%20Rapeseed%20Field.opus"
+        },
+        {
+          "title": "Chinese Lacquer",
+          "artist": "Jangwa",
+          "duration": 238,
+          "stream": "https://tommasocroce.it/colors-cytx-vol4-chinese-lacquer/opus-96/B5YvGYPn3qA/06%20Jangwa%20-%20Chinese%20Lacquer.opus"
+        },
+        {
+          "title": "Infraredux",
+          "artist": "Jangwa",
+          "duration": 177,
+          "stream": "https://tommasocroce.it/colors-cytx-vol4-infraredux/opus-96/o_AXz8ptEtc/07%20Jangwa%20-%20Infraredux.opus"
+        },
+        {
+          "title": "Black Škoda",
+          "artist": "Jangwa",
+          "duration": 327,
+          "stream": "https://tommasocroce.it/colors-cytx-vol4-black-skoda/opus-96/aPdhjY8wIs0/08%20Jangwa%20-%20Black%20%C5%A0koda.opus"
+        }
+      ]
+    },
+    {
+      "title": "A Found Box",
+      "artist": "Tommaso Croce",
+      "year": null,
+      "permalink": "/a-found-box/",
+      "cover": "https://tommasocroce.it/a-found-box/release_-pAf9nMql3Y_480.jpg",
+      "stream": "https://tommasocroce.it/a-found-box-river-view/opus-96/_01-lDRDcJM/01%20River%20View.opus",
+      "description": "",
+      "tracks": [
+        {
+          "title": "River View",
+          "artist": "Tommaso Croce",
+          "duration": 85,
+          "stream": "https://tommasocroce.it/a-found-box-river-view/opus-96/_01-lDRDcJM/01%20River%20View.opus"
+        },
+        {
+          "title": "Big City",
+          "artist": "Tommaso Croce",
+          "duration": 147,
