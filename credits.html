@@ -54,7 +54,9 @@
 
   <h2>How the drawings are made</h2>
   <p>The walk draws everything on a 2D canvas at first run: plaster, carpet, tiles, sky, neon signs
-    (<code>js/station/scene.js</code>). The words that reach the walls are not the names of the rooms but the
+    (<code>js/station/scene.js</code>). The furniture is a module of its own, one case per kind, absurd
+    objects and their brass plaques included (<code>js/station/decor.js</code>); the statue of Grisbino in the
+    zen garden is the same model as the cat, at twice the size and in gold. The words that reach the walls are not the names of the rooms but the
     technical names of what those rooms do to whoever walks through: xanthopsia in the yellow rooms, jamais vu in
     the hotel corridor (<code>js/station/themes.js</code>, field <code>sign</code>). The iPod, the screen with the
     cover, the hand and the headphone cable are
