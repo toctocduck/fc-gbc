@@ -212,8 +212,8 @@ seconds and fade out over 320 ms, because a notice that vanishes on the spot get
 pressed far from the door) has become a notice given once per session, held by `saidExitHint`.
 
 `prefers-reduced-motion` arrives from `main.js` as `motion: false` in `createScene`, and from there to
-`eyePosition(viewer, bounce)` (amplitude of the bob, 0 = still) and to `createIpod(THREE, { motion })` (hand sway
-at zero). The stylesheet already has a `@media (prefers-reduced-motion: reduce)` block that zeroes transitions and
+`eyePosition(viewer, bounce)` (amplitude of the bob, 0 = still), to `createIpod(THREE, { motion })` and to
+`createFlashlight(THREE, { motion })` (hand sway at zero). The stylesheet already has a `@media (prefers-reduced-motion: reduce)` block that zeroes transitions and
 animations. The test in `scripts/smoke.mjs` checks that with `bounce` 0 the eye height does not change, that at
 0.5 it is half, and that an out-of-range value does not exaggerate; `harness/run-scene.mjs` also builds and draws
 the scene with `motion: false`, so the path without the bob is not code that never runs.
