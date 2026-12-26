@@ -115,12 +115,12 @@ const hudTransport = createHud({
 });
 const transport = docTransport.getElementById('station-transport');
 equal(transport.children.length, 3, 'il trasporto ha tre tasti');
-equal(transport.children[0].textContent, 'PRIMA', 'il primo tasto torna indietro');
-equal(transport.children[1].textContent, 'PAUSA', 'il centrale mette in pausa');
-equal(transport.children[2].textContent, 'DOPO', 'l ultimo tasto va avanti');
+equal(transport.children[0].textContent, 'PREV', 'the first button goes back');
+equal(transport.children[1].textContent, 'PAUSE', 'the middle one pauses');
+equal(transport.children[2].textContent, 'NEXT', 'the last button goes forward');
 ok(String(transport.children[0].attrs['aria-label']).includes('P'), 'il tasto indietro dice il tasto della tastiera');
 ok(String(transport.children[2].attrs['aria-label']).includes('N'), 'il tasto avanti dice il tasto della tastiera');
-ok(String(transport.children[1].attrs['aria-label']).toLowerCase().includes('pausa'), 'il tasto centrale dice cosa fa');
+ok(String(transport.children[1].attrs['aria-label']).toLowerCase().includes('pause'), 'the middle button says what it does');
 equal(transport.children[1].attrs['aria-pressed'], 'false', 'da fermo dichiara di non essere premuto');
 
 transport.children[0].click();
@@ -132,15 +132,15 @@ equal(paused, 1, 'PAUSA chiama la pausa');
 
 hudTransport.setTransport({ paused: true });
 equal(transport.children[1].textContent, 'PLAY', 'in pausa il tasto diventa PLAY');
-ok(String(transport.children[1].attrs['aria-label']).toLowerCase().includes('riprendi'), 'in pausa il nome cambia');
+ok(String(transport.children[1].attrs['aria-label']).toLowerCase().includes('resume'), 'paused, the name changes');
 equal(transport.children[1].attrs['aria-pressed'], 'true', 'in pausa lo dichiara');
 hudTransport.setTransport({ paused: false });
-equal(transport.children[1].textContent, 'PAUSA', 'riprendendo torna PAUSA');
+equal(transport.children[1].textContent, 'PAUSE', 'resuming it goes back to PAUSE');
 
 // --------------------------------------------------------------- l'aiuto
 const panel = hud.helpPanel();
 equal(panel.kind, 'help', 'il pannello dei comandi si chiama help');
-equal(doc.getElementById('panel-title').textContent, 'COME SI CAMMINA', 'il titolo dell aiuto');
+equal(doc.getElementById('panel-title').textContent, 'HOW TO WALK', 'the help title');
 ok(doc.getElementById('panel-meta').textContent.includes(String(COMMANDS.length)), 'il conteggio dei comandi e nel sottotitolo');
 equal(hud.isOpen(), true, 'con l aiuto aperto il gioco e in pausa');
 equal(hud.current().kind, 'help', 'il pannello aperto e quello dei comandi');
@@ -152,7 +152,7 @@ equal(list.children.length, COMMANDS.length * 2, 'una riga per comando, tasti e 
 equal(list.children[0].textContent, COMMANDS[0].keys, 'la prima riga parte dai suoi tasti');
 const withNote = COMMANDS.findIndex((row) => row.note);
 ok(withNote >= 0 && list.children[withNote * 2 + 1].children.length === 2, 'la riga con la nota ha due pezzi');
-ok(body.children.some((node) => String(node.textContent || '').includes('Con le dita')), 'le note per il touch sono nel pannello');
+ok(body.children.some((node) => String(node.textContent || '').includes('With your fingers')), 'the touch notes are in the panel');
 ok(doc.getElementById('panel-actions').children.length >= 1, 'il pannello ha il pulsante per chiudere');
 
 // La barra chiude l'aiuto, non lo riapre.
@@ -180,7 +180,7 @@ ok(main.includes('helpPanel'), 'main.js apre il pannello dei comandi');
 const html = await readFile('index.html', 'utf8');
 ok(html.includes('id="station-keys"'), 'la pagina ha il posto per la barra dei comandi');
 ok(html.includes('id="station-transport"'), 'la pagina ha il posto per i tasti del trasporto');
-ok(/H mostra tutti i comandi/i.test(html), 'la pagina dice che H mostra i comandi');
+ok(/H shows every command/i.test(html), 'the page says H shows the commands');
 
 const css = await readFile('css/station.css', 'utf8');
 ok(css.includes('.keys'), 'la barra ha uno stile suo');

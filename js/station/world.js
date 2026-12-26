@@ -179,7 +179,7 @@ export const ROOMS = LAYOUT.rooms.map((room) => {
   return {
     ...room,
     theme,
-    label: theme.id === 'shop' ? SHOP.name : (LAYOUT.sealed.room === room.index ? `${theme.label} / USCITA` : theme.label),
+    label: theme.id === 'shop' ? SHOP.name : (LAYOUT.sealed.room === room.index ? `${theme.label} / EXIT` : theme.label),
     kind: theme.id === 'shop' ? 'shop' : 'stanza',
     role: theme.id === 'shop' ? 'shop' : (room.outdoor ? 'esterno' : 'passaggio'),
     walk: ORDER_OF.get(room.index) ?? 0,
@@ -303,7 +303,7 @@ export const SEALED = {
 
 export const EXIT = {
   id: 'uscita',
-  label: 'USCITA',
+  label: 'EXIT',
   room: SEALED.room,
   side: sealedInfo.side,
   cell: sealedInfo.cell,
@@ -641,7 +641,7 @@ function sealedProps() {
       height: 0.55,
       y: Math.min(room.height - 0.4, 2.9),
       color: 0x53e8ff,
-      text: 'USCITA',
+      text: 'EXIT',
     },
   ];
 }

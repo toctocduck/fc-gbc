@@ -15,7 +15,7 @@
 export const THEMES = [
   {
     id: 'shop',
-    label: 'DISCHI NOTTURNI',
+    label: 'NIGHT RECORDS',
     pattern: 'wood',
     wall: 0x2b2336,
     floor: 0x1b1526,
@@ -31,7 +31,7 @@ export const THEMES = [
     // ascoltare quello che l'iPod sta suonando. Non e' piu' la sala di una
     // release, e' solo una stanza piu' quieta delle altre.
     id: 'ascolto',
-    label: 'STANZA D ASCOLTO',
+    label: 'LISTENING ROOM',
     pattern: 'carpet',
     wall: 0x3a2b42,
     floor: 0x241a2c,
@@ -44,7 +44,7 @@ export const THEMES = [
   },
   {
     id: 'pool',
-    label: 'PISCINA COPERTA',
+    label: 'INDOOR POOL',
     pattern: 'tile',
     wall: 0xd7edf4,
     floor: 0x8ecbdc,
@@ -58,7 +58,7 @@ export const THEMES = [
   },
   {
     id: 'backrooms',
-    label: 'STANZE GIALLE',
+    label: 'YELLOW ROOMS',
     pattern: 'wallpaper',
     wall: 0xcdb56a,
     floor: 0x9c8b56,
@@ -72,7 +72,7 @@ export const THEMES = [
   },
   {
     id: 'mall',
-    label: 'GALLERIA CHIUSA',
+    label: 'CLOSED GALLERY',
     pattern: 'linoleum',
     wall: 0xd7d3c7,
     floor: 0xbdb5a4,
@@ -85,7 +85,7 @@ export const THEMES = [
   },
   {
     id: 'office',
-    label: 'UFFICI',
+    label: 'OFFICES',
     pattern: 'carpet',
     wall: 0x8d918b,
     floor: 0x6e7068,
@@ -99,7 +99,7 @@ export const THEMES = [
   },
   {
     id: 'garage',
-    label: 'PARCHEGGIO',
+    label: '駐車場',
     pattern: 'concrete',
     wall: 0x6c6e72,
     floor: 0x53555a,
@@ -113,7 +113,7 @@ export const THEMES = [
   },
   {
     id: 'hotel',
-    label: 'CORRIDOIO D ALBERGO',
+    label: 'HOTEL CORRIDOR',
     pattern: 'carpet',
     wall: 0x6c3a38,
     floor: 0x5b2e2b,
@@ -127,7 +127,7 @@ export const THEMES = [
   },
   {
     id: 'hospital',
-    label: 'REPARTO',
+    label: 'HOSPITAL WARD',
     pattern: 'white',
     wall: 0xe3ebeb,
     floor: 0xcedfe1,
@@ -141,7 +141,7 @@ export const THEMES = [
   },
   {
     id: 'airport',
-    label: 'SALA PARTENZE',
+    label: 'DEPARTURE HALL',
     pattern: 'terrazzo',
     wall: 0xd5d8d1,
     floor: 0xc1c5bc,
@@ -154,7 +154,7 @@ export const THEMES = [
   },
   {
     id: 'supermarket',
-    label: 'SUPERMERCATO VUOTO',
+    label: 'EMPTY SUPERMARKET',
     pattern: 'linoleum',
     wall: 0xced5ce,
     floor: 0xb7beb5,
@@ -167,7 +167,7 @@ export const THEMES = [
   },
   {
     id: 'storage',
-    label: 'MAGAZZINO',
+    label: '창고',
     pattern: 'concrete',
     wall: 0x7a776f,
     floor: 0x605d57,
@@ -185,7 +185,7 @@ export const THEMES = [
   // e la nebbia e' piu' rada perche' fuori deve vedere lontano.
   {
     id: 'cortile',
-    label: 'CORTILE',
+    label: 'COURTYARD',
     pattern: 'gravel',
     wall: 0x3a3d44,
     floor: 0x24262b,
@@ -200,7 +200,7 @@ export const THEMES = [
   },
   {
     id: 'strada',
-    label: 'STRADA',
+    label: 'STREET',
     pattern: 'asphalt',
     wall: 0x35373c,
     floor: 0x1b1d22,
@@ -215,7 +215,7 @@ export const THEMES = [
   },
   {
     id: 'giardino',
-    label: 'GIARDINO',
+    label: 'САД',
     pattern: 'grass',
     wall: 0x2b3630,
     floor: 0x1c2620,
@@ -230,7 +230,7 @@ export const THEMES = [
   },
   {
     id: 'piazzale',
-    label: 'PIAZZALE',
+    label: 'الميدان',
     pattern: 'concrete',
     wall: 0x43454a,
     floor: 0x282a2f,

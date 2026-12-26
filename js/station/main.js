@@ -77,7 +77,7 @@ const hud = createHud({
   onRemove: (id) => {
     playlist.remove(id);
     persistSaved();
-    hud.toast('tolto dalla scaletta');
+    hud.toast('removed from the list');
   },
   onPrompt: () => useExit(),
   onTorch: () => toggleTorch(),
@@ -88,7 +88,7 @@ const hud = createHud({
 });
 
 function describe(error) {
-  if (!error) return 'motivo sconosciuto';
+  if (!error) return 'unknown reason';
   const text = error.message || String(error);
   return text.length > 140 ? `${text.slice(0, 137)}...` : text;
 }
@@ -139,10 +139,10 @@ function playTrack(track) {
     onEnded: () => nextTrack(true),
   });
   if (!accepted) {
-    hud.setNowPlaying('AUDIO NON DISPONIBILE');
+    hud.setNowPlaying('AUDIO NOT AVAILABLE');
     return;
   }
-  hud.setNowPlaying(`IN ASCOLTO / ${track.artist} - ${track.title}`);
+  hud.setNowPlaying(`PLAYING / ${track.artist} - ${track.title}`);
   if (scene) scene.saved(playlist.has(track));
   setPaused(false);
 }
@@ -154,18 +154,18 @@ function setPaused(paused) {
   hud.setTransport({ paused });
   if (scene) scene.paused(paused);
   const track = playlist.current();
-  if (track) hud.setNowPlaying(`${paused ? 'IN PAUSA' : 'IN ASCOLTO'} / ${track.artist} - ${track.title}`);
+  if (track) hud.setNowPlaying(`${paused ? 'PAUSED' : 'PLAYING'} / ${track.artist} - ${track.title}`);
 }
 
 function togglePause() {
   const result = audio.togglePause();
   if (!result) {
-    hud.toast(audio.muted ? 'audio muto: M lo riaccende' : 'nessun brano in ascolto');
+    hud.toast(audio.muted ? 'audio is muted: M turns it back on' : 'no track playing yet');
     return null;
   }
   const paused = result === 'paused';
   setPaused(paused);
-  hud.toast(paused ? 'in pausa, con calma' : 'riprende');
+  hud.toast(paused ? 'paused, take your time' : 'playing again');
   audio.blip(paused ? 470 : 900, 0.05);
   return result;
 }
@@ -174,7 +174,7 @@ function nextTrack(auto = false) {
   const track = playlist.next();
   if (!track) return;
   playTrack(track);
-  if (!auto) hud.toast('brano dopo');
+  if (!auto) hud.toast('next track');
   audio.blip(880, 0.05);
 }
 
@@ -182,20 +182,20 @@ function prevTrack() {
   const track = playlist.prev();
   if (!track) return;
   playTrack(track);
-  hud.toast('brano prima');
+  hud.toast('previous track');
   audio.blip(520, 0.05);
 }
 
 function toggleSaved() {
   const track = playlist.current();
   if (!track) {
-    hud.toast('aspetta il primo brano: clicca sulla scena');
+    hud.toast('wait for the first track: click the scene');
     return;
   }
   const saved = playlist.toggle(track);
   if (scene) scene.saved(saved);
   persistSaved();
-  hud.toast(saved ? `salvato: ${track.title}` : `tolto: ${track.title}`);
+  hud.toast(saved ? `saved: ${track.title}` : `removed: ${track.title}`);
   audio.blip(saved ? 980 : 440, 0.06);
 }
 
@@ -211,9 +211,9 @@ function downloadPlaylist(tracks) {
     anchor.click();
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    hud.toast(`scaletta pronta: ${tracks.length} brani`);
+    hud.toast(`playlist ready: ${tracks.length} tracks`);
   } catch (error) {
-    hud.toast('questo browser non lascia scaricare il file: la scaletta resta salvata qui, si riprova dopo');
+    hud.toast('this browser will not save the file: the list stays here, try again later');
   }
 }
 
@@ -237,7 +237,7 @@ function startListening() {
   started = true;
   armAudio();
   nextTrack(true);
-  hud.toast('buona camminata: E salva il brano, spazio lo mette in pausa');
+  hud.toast('enjoy the walk: E saves the track, space pauses it');
 }
 
 function requestLock() {
@@ -279,7 +279,7 @@ function useExit() {
     // sbagliato niente, deve solo sapere dove si trova la porta.
     if (!saidExitHint) {
       saidExitHint = true;
-      hud.toast('la scaletta si apre davanti alla porta in fondo, quando ci arrivi');
+      hud.toast('the playlist opens at the far door, once you get there');
     }
     return false;
   }
@@ -305,10 +305,10 @@ function toggleTorch() {
   if (!on && !wasOn) {
     // Non e' un tasto che non risponde: e' la batteria che non c'e'.
     audio.blip(300, 0.06);
-    hud.toast('la torcia si e scaricata: si ricarica da spenta, camminando');
+    hud.toast('the torch is flat: it recharges while it is off, as you walk');
   } else {
     audio.blip(on ? 740 : 420, 0.05);
-    hud.toast(on ? 'torcia accesa' : 'torcia spenta');
+    hud.toast(on ? 'torch on' : 'torch off');
   }
   applyTorch(torch.state(), true);
   if (scene) scene.torch(torch.state());
@@ -357,7 +357,7 @@ function updateRoom() {
   // Uscire si sente: un cortile non e' una stanza piu' grande, e' l'unico posto
   // dove sopra la testa c'e' il cielo. Si dice una volta, senza spiegare.
   if (room && room.role === 'esterno' && previous !== null) {
-    hud.toast(`fuori: ${room.theme.label}`);
+    hud.toast(`outside: ${room.theme.label}`);
   }
 }
 
@@ -368,7 +368,7 @@ function updatePrompt() {
     return;
   }
   const focus = focusExit(viewer);
-  const hint = focus ? 'USCITA / INVIO PER LA SCALETTA' : '';
+  const hint = focus ? 'EXIT / ENTER FOR THE PLAYLIST' : '';
   if (hint === lastExitPrompt) return;
   lastExitPrompt = hint;
   hud.setPrompt(hint);
@@ -389,7 +389,7 @@ function frame(now) {
   // tempo si ferma, altrimenti leggere la scaletta costerebbe mezza batteria.
   if (!hud.isOpen()) {
     const torchState = torch.update(dt, { moving: viewer.speed > 0.25 });
-    if (torchState.justDied) hud.toast('la torcia si e scaricata: si ricarica da spenta, camminando');
+    if (torchState.justDied) hud.toast('the torch is flat: it recharges while it is off, as you walk');
     applyTorch(torchState);
     if (scene) scene.torch(torchState);
   }
@@ -417,7 +417,7 @@ function frame(now) {
       scene.render(viewer, dt * 1000);
     } catch (error) {
       scene = null;
-      showFallback(`Il disegno si e' fermato (${error && error.message ? error.message : error}). Il catalogo resta qui sotto.`);
+      showFallback(`The drawing stopped (${error && error.message ? error.message : error}). The catalogue stays down here.`);
     }
   }
   requestAnimationFrame(frame);
@@ -492,7 +492,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (KEYS.mute.includes(key)) {
     const muted = audio.toggleMuted();
-    hud.toast(muted ? 'audio muto' : 'audio di nuovo attivo');
+    hud.toast(muted ? 'audio muted' : 'audio back on');
     setPaused(false);
     if (!muted && started) playTrack(playlist.current());
   }
@@ -561,7 +561,7 @@ window.addEventListener('pointercancel', endPointer);
 
 // ------------------------------------------------------------------ avvio
 function showFallback(reason) {
-  hud.setStatus('MODALITA TESTO');
+  hud.setStatus('TEXT MODE');
   hud.fallback(catalog, reason);
   scene = null;
 }
@@ -569,8 +569,8 @@ function showFallback(reason) {
 async function boot() {
   const problems = validateStation();
   if (problems.length) {
-    hud.toast('il negozio non si apre, ma il catalogo c e');
-    showFallback(`Un pezzo della pianta non torna (${problems[0]}). Il catalogo resta qui sotto, e si legge lo stesso.`);
+    hud.toast('the shop will not open, but the catalogue is here');
+    showFallback(`A piece of the floor plan does not add up (${problems[0]}). The catalogue stays below, and reads just the same.`);
     return;
   }
 
@@ -589,25 +589,25 @@ async function boot() {
     if (track) playlist.toggle(track);
   });
 
-  hud.setStatus(`${catalog.releases.length} release / ${totalTracks(catalog)} brani`);
+  hud.setStatus(`${catalog.releases.length} releases / ${totalTracks(catalog)} tracks`);
   persistSaved();
 
   if (!catalog.releases.length) {
     // Un catalogo vuoto non e' un dettaglio: senza brani non c e' niente da
     // ascoltare. Se il file c e' ma non si legge (JSON tagliato, 404), lo dice
     // invece di far partire una camminata muta.
-    hud.setStatus('catalogo non caricato');
-    hud.toast('il catalogo non e arrivato: si cammina lo stesso, e si riprova ricaricando');
+    hud.setStatus('catalogue not loaded');
+    hud.toast('the catalogue did not arrive: the walk works anyway, reload to try again');
     console.warn(`catalogo vuoto: la camminata parte ma non c e niente da ascoltare (${describe(catalogError)})`);
   }
 
   if (!canvas) {
-    showFallback('In questa pagina non c e il riquadro su cui disegnare: sotto resta il catalogo, ordinato per release.');
+    showFallback('This page has no canvas to draw on: the catalogue is below, sorted by release.');
     return;
   }
 
   if (!hasWebgl()) {
-    showFallback('Questo browser non riesce a disegnare in 3D adesso (succede con l accelerazione hardware spenta, in risparmio energetico o senza GPU). Il catalogo resta qui sotto, e si legge lo stesso.');
+    showFallback('This browser cannot draw in 3D right now (it happens with hardware acceleration off, in power saving, or without a GPU). The catalogue stays below, and reads just the same.');
     return;
   }
 
@@ -616,7 +616,7 @@ async function boot() {
     three = await loadThree();
   } catch (error) {
     console.error('three.js non caricato', error);
-    showFallback(`Il motore 3D non e arrivato (${describe(error)}): rete, firewall o un estensione stanno bloccando unpkg e jsdelivr. Il catalogo resta qui sotto.`);
+    showFallback(`The 3D engine did not arrive (${describe(error)}): network, firewall or an extension is blocking unpkg and jsdelivr. The catalogue stays below.`);
     return;
   }
 
@@ -625,7 +625,7 @@ async function boot() {
     module = await import('./scene.js');
   } catch (error) {
     console.error('scena non caricata', error);
-    showFallback(`La scena non si e caricata (${describe(error)}). Se il sito era appena stato aggiornato, ricaricare risolve: il browser teneva in cache una versione vecchia dei moduli.`);
+    showFallback(`The scene did not load (${describe(error)}). If the site was just updated, a reload fixes it: the browser was holding an old cached copy of the modules.`);
     return;
   }
 
@@ -633,7 +633,7 @@ async function boot() {
     scene = module.createScene(canvas, { three, motion: !prefersStill() });
   } catch (error) {
     console.error('scena non costruita', error);
-    showFallback(`Il negozio non si e costruito (${describe(error)}). Il catalogo resta qui sotto, e si legge lo stesso.`);
+    showFallback(`The shop could not be built (${describe(error)}). The catalogue stays below, and reads just the same.`);
     return;
   }
 

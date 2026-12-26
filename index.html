@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Dischi Notturni - la discografia di tommasocroce.it in shuffle, a piedi</title>
-<meta name="description" content="Si cammina in prima persona con un iPod Classic giallo in mano e le cuffie collegate: 59 release, 289 brani in shuffle, mentre stanze liminali generate e cortili all aperto arrivano uno alla volta dalla nebbia. Il brano che piace si salva con un tasto, e alla fine della camminata si scarica la scaletta come file m3u. Le release sono i moniker di Tommaso Croce, resi in stile prima PlayStation, senza immagini di terzi.">
+<title>Night Records - the tommasocroce.it discography in shuffle, on foot</title>
+<meta name="description" content="You walk in first person with a yellow iPod Classic in your hand and the headphones plugged in: 59 releases, 289 tracks in shuffle, while generated liminal rooms and open courtyards arrive one at a time out of the fog. The track you like is saved with one key, and at the end of the walk you download the list as an m3u file. The releases are the monikers of Tommaso Croce, drawn in an early PlayStation style, with no third-party images.">
 <link rel="stylesheet" href="css/station.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%23140c1c'/%3E%3Crect x='2' y='3' width='4' height='2' fill='%23ff4fa3'/%3E%3C/svg%3E">
 <script type="importmap">
@@ -18,33 +18,33 @@
 <body data-mode="boot">
 <main class="stage">
   <div class="frame">
-    <canvas id="screen" width="320" height="240" aria-label="Camminata in prima persona con un iPod in mano, resa in 3D. Quello che suona e la scaletta sono leggibili anche dai pannelli di testo qui sotto."></canvas>
+    <canvas id="screen" width="320" height="240" aria-label="First-person walk with an iPod in hand, drawn in 3D. What is playing and the saved list can also be read in the text panels below."></canvas>
     <div class="grain" aria-hidden="true"></div>
     <div class="scanlines" aria-hidden="true"></div>
 
     <div class="hud">
       <div class="hud-top">
-        <p class="hud-row"><span id="station-status">avvio</span><span id="station-room"></span><span id="station-progress"></span></p>
+        <p class="hud-row"><span id="station-status">starting</span><span id="station-room"></span><span id="station-progress"></span></p>
         <p id="station-now" class="now" hidden></p>
-        <button id="station-torch" class="hud-row hud-torch" type="button" hidden aria-label="Torcia: percentuale di batteria, tocca per accenderla o spegnerla">
-          <span class="torch-name">TORCIA</span>
+        <button id="station-torch" class="hud-row hud-torch" type="button" hidden aria-label="Torch: battery percentage, tap to turn it on or off">
+          <span class="torch-name">TORCH</span>
           <span class="torch-bar" aria-hidden="true"><i id="station-torch-bar"></i></span>
           <span id="station-torch-value" class="torch-value">100%</span>
         </button>
       </div>
       <div class="hud-bottom">
         <p id="station-listen" class="listen" hidden></p>
-        <div id="station-transport" class="transport" role="group" aria-label="brano prima, pausa, brano dopo"></div>
-        <p id="station-keys" class="keys" aria-label="comandi principali"></p>
+        <div id="station-transport" class="transport" role="group" aria-label="previous track, pause, next track"></div>
+        <p id="station-keys" class="keys" aria-label="main commands"></p>
         <button id="station-prompt" class="prompt" type="button" hidden></button>
       </div>
     </div>
 
     <div class="start-hint">
-      <p class="start-title">Dischi Notturni</p>
-      <p>Un clic e si entra. La musica parte da sola, l iPod sta in mano.</p>
-      <p>Si cammina piano con WASD o le frecce: le stanze arrivano una alla volta, e nessuna ha un tempo limite.</p>
-      <p class="start-more">H mostra tutti i comandi, quando vuoi.</p>
+      <p class="start-title">Night Records</p>
+      <p>One click and you are in. The music starts on its own, the iPod stays in your hand.</p>
+      <p>You walk slowly with WASD or the arrow keys: rooms arrive one at a time, and none of them has a time limit.</p>
+      <p class="start-more">H shows every command, whenever you want.</p>
     </div>
   </div>
 </main>
@@ -63,26 +63,26 @@
 
 <section id="station-fallback" class="fallback" hidden>
   <div class="panel-card">
-    <p class="kicker">il 3D non parte</p>
-    <h2>Il catalogo, senza il negozio intorno</h2>
+    <p class="kicker">the 3D did not start</p>
+    <h2>The catalogue, without the shop around it</h2>
     <div id="station-fallback-body"></div>
-    <p class="meta">La stessa discografia esiste anche in versione Game Boy: <a href="gbc.html">fc-gbc</a>.</p>
+    <p class="meta">The same discography exists as a Game Boy version too: <a href="gbc.html">fc-gbc</a>.</p>
   </div>
 </section>
 
 <footer class="colophon">
   <span>tommasocroce.it</span>
-  <a href="gbc.html">versione game boy</a>
-  <a href="credits.html">credits e licenze</a>
-  <a href="https://tommasocroce.it/" rel="noopener">sito</a>
+  <a href="gbc.html">game boy version</a>
+  <a href="credits.html">credits and licences</a>
+  <a href="https://tommasocroce.it/" rel="noopener">site</a>
 </footer>
 
 <noscript>
   <div class="panel-card noscript">
-    <p class="kicker">javascript disattivato</p>
-    <h2>Senza JavaScript non c'e' negozio</h2>
-    <p>Il gioco legge il catalogo da un file JSON e disegna la scena nel browser. Le release restano raggiungibili dal
-      <a href="https://tommasocroce.it/">sito principale</a>, e i credits da <a href="credits.html">questa pagina</a>.</p>
+    <p class="kicker">javascript is off</p>
+    <h2>Without JavaScript there is no shop</h2>
+    <p>The game reads the catalogue from a JSON file and draws the scene in the browser. The releases stay reachable from the
+      <a href="https://tommasocroce.it/">main site</a>, and the credits from <a href="credits.html">this page</a>.</p>
   </div>
 </noscript>
 

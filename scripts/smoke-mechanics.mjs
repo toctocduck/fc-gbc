@@ -185,7 +185,7 @@ ok(hud.includes('setListen'), 'l hud mostra quando si ascolta');
 const html = await readFile('index.html', 'utf8');
 ok(html.includes('station-torch'), 'la pagina ha il posto per la batteria');
 ok(html.includes('station-listen'), 'la pagina ha il posto per l ascolto');
-ok(/torcia/i.test(html), 'la pagina dice che c e una torcia');
+ok(/torch/i.test(html), 'the page says there is a torch');
 
 const seen = new Set();
 ROOMS.forEach((entry) => seen.add(entry.id));

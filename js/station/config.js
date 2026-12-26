@@ -36,8 +36,8 @@ export const LAYOUT_SEED = 20261226;
 
 // L'insegna del negozio: la usano la scena, la pagina e i pannelli.
 export const SHOP = {
-  name: 'DISCHI NOTTURNI',
-  tagline: 'ascolto libero, tutta la notte',
+  name: 'NIGHT RECORDS',
+  tagline: 'free listening, all night long',
 };
 
 // Palette di base: violetto quasi nero, neon magenta e ciano, tungsteno sul banco.

@@ -1,98 +1,98 @@
-// I comandi del gioco, in un posto solo, per la barra in basso e per l'aiuto.
+// The game's commands, in one place, for the bar at the bottom and for the help.
 //
-// Scritti qui e non nel markup perche' devono restare allineati a `KEYS` in
-// config.js: se un comando esiste e non compare in questa tabella, il test
-// `npm run test:help` lo dice. Il campo `commands` elenca le voci di KEYS che la
-// riga documenta, `keys` e' quello che si legge sullo schermo, `label` cosa fa.
+// Written here and not in the markup because they have to stay aligned with
+// `KEYS` in config.js: if a command exists and does not appear in this table,
+// `npm run test:help` says so. The `commands` field lists the KEYS entries the
+// row documents, `keys` is what you read on screen, `label` is what it does.
 //
-// `strip: true` sono le righe che stanno sempre in basso mentre si cammina: le
-// altre si leggono con H.
+// `strip: true` are the rows that stay at the bottom while you walk: the others
+// are read with H.
 export const COMMANDS = [
   {
     commands: ['forward', 'back', 'left', 'right'],
     keys: 'WASD',
-    label: 'cammina',
-    note: 'o le frecce',
+    label: 'walk',
+    note: 'or the arrow keys',
     strip: true,
   },
   {
     commands: ['run'],
     keys: 'SHIFT',
-    label: 'corri',
+    label: 'run',
     strip: true,
   },
   {
     commands: ['torch'],
     keys: 'F',
-    label: 'torcia',
-    note: 'la batteria dura novanta secondi e si ricarica da spenta',
+    label: 'torch',
+    note: 'the battery lasts ninety seconds and recharges while it is off',
     strip: true,
   },
   {
     commands: ['listen'],
     keys: 'C',
-    label: 'ascolta',
-    note: 'tieni premuto: la musica scende, la stanza sale',
+    label: 'listen',
+    note: 'hold it down: the music drops, the room comes up',
     strip: true,
   },
   {
     commands: ['save'],
     keys: 'E',
-    label: 'salva o togli il brano',
+    label: 'save or drop the track',
     strip: true,
   },
   {
     commands: ['next', 'prev'],
     keys: 'N P',
-    label: 'brano dopo e prima',
-    note: 'oppure PRIMA e DOPO sotto i comandi',
+    label: 'next and previous track',
+    note: 'or PREV and NEXT under the commands',
   },
   {
     commands: ['pause'],
-    keys: 'SPAZIO',
-    label: 'pausa e riprendi',
-    note: 'il brano si ferma dove e, e riparte da li',
+    keys: 'SPACE',
+    label: 'pause and resume',
+    note: 'the track stops where it is, and starts again from there',
   },
   {
     commands: ['list'],
     keys: 'L',
-    label: 'la scaletta',
+    label: 'the playlist',
     strip: true,
   },
   {
     commands: ['export'],
-    keys: 'INVIO',
-    label: 'alla porta in fondo scarica la m3u',
+    keys: 'ENTER',
+    label: 'at the far door it downloads the m3u',
   },
   {
     commands: ['mute'],
     keys: 'M',
-    label: 'silenzio',
+    label: 'silence',
   },
   {
     commands: ['help'],
     keys: 'H',
-    label: 'questi comandi',
+    label: 'these commands',
     strip: true,
   },
   {
     commands: ['close'],
     keys: 'ESC',
-    label: 'chiudi i pannelli',
+    label: 'close the panels',
   },
 ];
 
-// Quello che vale con le dita invece che con la tastiera. Sta solo nell'aiuto:
-// sulla barra in basso non ci sta senza coprire il gioco.
+// What works with fingers instead of a keyboard. It lives only in the help: on
+// the bottom bar it would cover the game.
 export const TOUCH_NOTES = [
-  'meta dello schermo a sinistra per muoversi, pollice oltre il bordo per correre',
-  'meta a destra per guardarsi attorno',
-  'la batteria in alto si tocca: accende e spegne la torcia',
-  'PRIMA, PAUSA e DOPO sotto la barra dei comandi fanno quello che fanno N, spazio e P',
-  'davanti alla porta in fondo il pulsante apre la scaletta',
+  'left half of the screen to move, thumb past the edge to run',
+  'right half to look around',
+  'the battery at the top can be tapped: it turns the torch on and off',
+  'PREV, PAUSE and NEXT under the command bar do what N, space and P do',
+  'at the far door the button opens the playlist',
 ];
 
-// Le righe dell'aiuto, in copia: chi le disegna non deve poterle cambiare.
+// The help rows, as a copy: whoever draws them must not be able to change them.
 export function commandRows(rows = COMMANDS) {
   return rows.map((row) => ({
     keys: row.keys,
@@ -103,24 +103,24 @@ export function commandRows(rows = COMMANDS) {
   }));
 }
 
-// Solo le righe della barra in basso, nell'ordine in cui compaiono.
+// Only the rows of the bottom bar, in the order they appear.
 export function stripRows(rows = COMMANDS) {
   return commandRows(rows).filter((row) => row.strip);
 }
 
-// Tutti i comandi documentati, una voce per riga.
+// Every documented command, one entry per row.
 export function documentedCommands(rows = COMMANDS) {
   return rows.reduce((list, row) => list.concat(row.commands), []);
 }
 
-// I comandi che esistono in KEYS ma non sono scritti da nessuna parte: deve
-// essere vuoto, e il test lo controlla a ogni giro.
+// The commands that exist in KEYS but are written nowhere: this has to be
+// empty, and the test checks it on every run.
 export function undocumentedCommands(keys, rows = COMMANDS) {
   const listed = new Set(documentedCommands(rows));
   return Object.keys(keys || {}).filter((name) => !listed.has(name));
 }
 
-// Righe che documentano comandi che non esistono (refuso nella tabella).
+// Rows that document commands which do not exist (a typo in the table).
 export function unknownCommands(keys, rows = COMMANDS) {
   return documentedCommands(rows).filter((name) => !(name in (keys || {})));
 }

@@ -235,7 +235,7 @@ export function createIpod(THREE, options = {}) {
     ctx.fillStyle = COLORS.accent;
     ctx.font = 'bold 11px "Courier New", monospace';
     ctx.textAlign = 'left';
-    ctx.fillText(state.shuffle ? 'SHUFFLE' : 'IN ORDINE', 10, 18);
+    ctx.fillText(state.shuffle ? 'SHUFFLE' : 'IN ORDER', 10, 18);
     ctx.textAlign = 'right';
     ctx.fillStyle = COLORS.dim;
     ctx.fillText(clock(state.elapsed), SCREEN_W - 10, 18);
@@ -243,17 +243,17 @@ export function createIpod(THREE, options = {}) {
       ctx.textAlign = 'center';
       ctx.fillStyle = COLORS.saved;
       ctx.font = 'bold 11px "Courier New", monospace';
-      ctx.fillText('PAUSA', SCREEN_W / 2, 18);
+      ctx.fillText('PAUSED', SCREEN_W / 2, 18);
     }
 
     if (!track) {
       ctx.textAlign = 'left';
       ctx.fillStyle = COLORS.ink;
       ctx.font = 'bold 15px "Courier New", monospace';
-      ctx.fillText('nessun brano', 12, 62);
+      ctx.fillText('no track', 12, 62);
       ctx.fillStyle = COLORS.dim;
       ctx.font = '12px "Courier New", monospace';
-      ctx.fillText('premi un tasto per partire', 12, 84);
+      ctx.fillText('press a key to start', 12, 84);
       screenTexture.needsUpdate = true;
       return;
     }

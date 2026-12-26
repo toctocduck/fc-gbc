@@ -143,7 +143,7 @@ export function createPlaylist(catalog, options = {}) {
 // Un file .m3u leggibile da qualunque lettore: intestazione, una riga #EXTINF per
 // brano con durata e artista, poi l'URL dello stream.
 export function toM3U(tracks) {
-  const rows = ['#EXTM3U', '#PLAYLIST:Scaletta - Tommaso Croce'];
+  const rows = ['#EXTM3U', '#PLAYLIST:Night Walk - Tommaso Croce'];
   tracks.forEach((track) => {
     const seconds = Number.isFinite(track.duration) ? Math.round(track.duration) : -1;
     const who = track.artist ? `${track.artist} - ` : '';

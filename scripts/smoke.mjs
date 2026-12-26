@@ -1075,7 +1075,7 @@ test('la m3u e un file che un lettore apre', () => {
   const text = toM3U(rows);
   const lines = text.trimEnd().split('\n');
   assertEqual(lines[0], '#EXTM3U', 'intestazione');
-  assertEqual(lines[1], '#PLAYLIST:Scaletta - Tommaso Croce', 'nome della scaletta');
+  assertEqual(lines[1], '#PLAYLIST:Night Walk - Tommaso Croce', 'playlist name');
   assertEqual(lines[2], '#EXTINF:284,Tommaso Croce - Paper Tide', 'durata e artista del primo brano');
   assertEqual(lines[3], 'https://tommasocroce.it/backwards/paper-tide.opus', 'URL del primo brano');
   assertEqual(lines[4], '#EXTINF:191,Jangwa - Subatomic Bonfire', 'la durata e arrotondata');
@@ -1094,8 +1094,8 @@ test('il pannello della scaletta mostra i brani e il pulsante di scaricamento', 
 
   const panel = hud.playlistPanel({ tracks, catalog: testCatalog() });
   assertEqual(panel.kind, 'playlist', 'tipo di pannello');
-  assertEqual(node('panel-title').textContent, 'LA TUA SCALETTA', 'titolo');
-  assert(node('panel-meta').textContent.includes('1 brani'), 'meta con il conteggio');
+  assertEqual(node('panel-title').textContent, 'YOUR PLAYLIST', 'title');
+  assert(node('panel-meta').textContent.includes('1 saved tracks'), 'meta with the count');
   const body = node('panel-body').children[0];
   assertEqual(body.tag, 'div', 'corpo del pannello');
   const list = body.children[0];
@@ -1105,17 +1105,17 @@ test('il pannello della scaletta mostra i brani e il pulsante di scaricamento', 
   assertEqual(row.tag, 'li', 'riga');
   assert(row.children[0].src.includes('cover.jpg'), 'la copertina del disco');
   const actions = node('panel-actions').children;
-  assertEqual(actions[0].textContent, 'SCARICA LA M3U', 'pulsante di scaricamento');
+  assertEqual(actions[0].textContent, 'DOWNLOAD THE M3U', 'download button');
   assertEqual(actions[0].disabled, false, 'attivo con almeno un brano');
   assertEqual(hud.close(), true, 'si chiude');
 
   // Senza brani il pulsante e' spento e il pannello dice come si salva.
   const empty = hud.playlistPanel({ tracks: [], catalog: testCatalog() });
-  assertEqual(node('panel-actions').children[0].textContent, 'NIENTE DA SCARICARE', 'senza brani non si scarica');
+  assertEqual(node('panel-actions').children[0].textContent, 'NOTHING TO DOWNLOAD', 'with no tracks there is nothing to download');
   assertEqual(node('panel-actions').children[0].disabled, true, 'pulsante spento');
   const emptyList = node('panel-body').children[0].children[0];
   assertEqual(emptyList.tag, 'ol', 'lista vuota');
-  assert(emptyList.children[0].textContent.includes('Con E'), 'dice come salvare');
+  assert(emptyList.children[0].textContent.includes('E saves'), 'it says how to save');
   assertEqual(empty.kind, 'playlist', 'pannello vuoto');
 });
 
@@ -1206,14 +1206,14 @@ test('il dondolio della testa cresce con la velocita', () => {
   assert(runAmp > walkAmp, 'correndo il dondolio e piu ampio');
 });
 
-test('con meno movimento la testa resta ferma anche camminando', () => {
+test('with less motion the head stays still while walking', () => {
   const still = eyePosition({ x: 0, z: 0, eyeY: 1.62, speed: 3.4, bob: Math.PI / 2 }, 0);
-  assertEqual(still.y, 1.62, 'a dondolio spento l occhio non oscilla');
+  assertEqual(still.y, 1.62, 'with the bob off the eye does not move');
   const half = Math.abs(eyePosition({ x: 0, z: 0, eyeY: 1.62, speed: 3.4, bob: Math.PI / 2 }, 0.5).y - 1.62);
   const full = Math.abs(eyePosition({ x: 0, z: 0, eyeY: 1.62, speed: 3.4, bob: Math.PI / 2 }, 1).y - 1.62);
-  assert(half > 0 && half < full, 'a meta ampiezza il dondolio e meta');
+  assert(half > 0 && half < full, 'at half amplitude the bob is half');
   const clamped = Math.abs(eyePosition({ x: 0, z: 0, eyeY: 1.62, speed: 3.4, bob: Math.PI / 2 }, 4).y - 1.62);
-  assertEqual(clamped, full, 'un ampiezza assurda non esagera il dondolio');
+  assertEqual(clamped, full, 'an absurd amplitude does not exaggerate the bob');
 });
 
 await testAsync('ogni arredo generato ha un disegno, e ogni tema un arredo che esiste', async () => {
@@ -1230,7 +1230,7 @@ await testAsync('ogni arredo generato ha un disegno, e ogni tema un arredo che e
   });
   const listening = THEMES.find((theme) => theme.id === 'ascolto');
   assert(listening && listening.label, 'manca il tema della stanza d ascolto');
-  assertEqual(STATION_PROPS.filter((prop) => prop.kind === 'sign' && prop.text === 'USCITA').length, 1, 'la targa dell uscita');
+  assertEqual(STATION_PROPS.filter((prop) => prop.kind === 'sign' && prop.text === 'EXIT').length, 1, 'the exit sign');
   // Niente scaffali di dischi e niente giradischi: la musica sta in mano.
   const world = await import('../js/station/world.js');
   assertEqual(world.TERMINALS, undefined, 'il mondo non ha piu terminali');
@@ -1282,3 +1282,61 @@ await testAsync('il suono: play passa volume e onEnded, il mute lo ferma', async
   assertEqual(audio.play('https://tommasocroce.it/x.opus', { volume: 0.7, onEnded: () => { ended += 1; } }), true, 'play accettato');
   assertEqual(created.length, 1, 'un solo elemento audio');
   assertEqual(created[0].volume, 0.7, 'volume passato');
+  assertEqual(created[0].loop, false, 'un brano per volta, non in loop');
+  assertEqual(audio.time, 12.5, 'il tempo letto dall elemento');
+
+  // Pausa e ripresa sullo stesso elemento: il brano si ferma dove e', non
+  // ricomincia da capo, e riprendere non crea un secondo lettore.
+  assertEqual(audio.pause(), true, 'pausa accettata');
+  assertEqual(created[0].paused, true, 'l elemento si ferma davvero');
+  assertEqual(audio.paused, true, 'il lettore sa di essere in pausa');
+  assertEqual(audio.togglePause(), 'playing', 'lo stesso tasto riprende');
+  assertEqual(created[0].paused, false, 'riparte dallo stesso elemento');
+  assertEqual(created.length, 1, 'riprendere non crea un secondo elemento');
+  assertEqual(audio.togglePause(), 'paused', 'e si ferma di nuovo');
+  assertEqual(audio.resume(), true, 'resume esplicito');
+  assertEqual(audio.paused, false, 'di nuovo in ascolto');
+
+  created[0].fire('ended');
+  assertEqual(ended, 1, 'alla fine del brano si passa al successivo');
+  assertEqual(audio.paused, true, 'l elemento e stato lasciato andare');
+  assertEqual(audio.togglePause(), null, 'senza brano la pausa non ha niente da fermare');
+
+  assertEqual(audio.toggleMuted(), true, 'muto');
+  assertEqual(audio.play('https://tommasocroce.it/y.opus'), false, 'da muto non riparte');
+  assertEqual(audio.toggleMuted(), false, 'audio attivo');
+});
+
+await testAsync('main.js: tasti dell iPod e scaricamento della scaletta', async () => {
+  const main = await readFile('js/station/main.js', 'utf8');
+  ['KEYS.save', 'KEYS.next', 'KEYS.prev', 'KEYS.list', 'KEYS.export'].forEach((key) => {
+    assert(main.includes(key), `main.js non usa ${key}`);
+  });
+  assert(main.includes('toM3U'), 'main.js non costruisce la m3u');
+  assert(main.includes('m3uFileName'), 'main.js non da un nome al file');
+  assert(main.includes('Blob'), 'il file non viene costruito nel browser');
+  assert(main.includes('the catalogue did not arrive'), 'a catalogue that cannot be read stays silent');
+  assert(main.includes('prefers-reduced-motion'), 'main.js ignores the request for less motion');
+  assert(main.includes('motion: !prefersStill()'), 'the scene knows nothing about less motion');
+  assert(main.includes('saidExitHint'), 'the door warning repeats at every ENTER');
+  assert(main.includes('URL.createObjectURL'), 'manca il link di scaricamento');
+  assert(main.includes('createPlaylist'), 'main.js non usa la scaletta');
+  assert(main.includes('localStorage'), 'i preferiti non sopravvivono al ricaricamento');
+  assert(!main.includes('OPENING_TRACK'), 'c e ancora il brano di apertura fisso');
+  assert(!main.includes('focusTerminal'), 'main.js punta ancora i terminali');
+  assert(main.includes('KEYS.pause'), 'main.js non risponde allo spazio');
+  assert(main.includes('togglePause'), 'main.js non ha la pausa');
+  assert(main.includes('setTransport'), 'i tasti del trasporto non sono collegati all HUD');
+  assert(main.includes('scene.paused'), 'l iPod non sa quando e in pausa');
+  const config = await readFile('js/station/config.js', 'utf8');
+  assert(!config.includes('OPENING_TRACK'), 'config.js ha ancora il brano di apertura');
+  assert(!config.includes('FOCUS_DOT'), 'config.js ha ancora il cono dei terminali');
+});
+
+// --------------------------------------------------------------------- fine
+if (failures.length) {
+  console.error(`smoke: ${failures.length} test falliti su ${passed + failures.length}`);
+  failures.forEach((line) => console.error(`  x ${line}`));
+  process.exit(1);
+}
+console.log(`smoke: ${passed} test passati`);

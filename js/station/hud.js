@@ -1,8 +1,8 @@
-// Livello HTML del negozio. Il canvas mostra il posto e l'iPod, il DOM mostra i
-// testi: cosa sta suonando, cosa si e' salvato, il catalogo intero per chi non ha
-// WebGL. Chi usa uno screen reader deve poter leggere le stesse cose, quindi qui
-// c'e' tutto e non un riassunto.
-// Le funzioni prendono il document come parametro: i test usano un DOM finto.
+// The HTML layer of the shop. The canvas shows the place and the iPod, the DOM
+// shows the words: what is playing, what has been saved, the whole catalogue for
+// whoever has no WebGL. Someone on a screen reader has to be able to read the
+// same things, so everything is here and not a summary.
+// The functions take the document as a parameter: the tests use a fake DOM.
 import { formatTime, formatTotal, releaseTotal, releasePageUrl } from '../catalog.js';
 import { SHOP } from './config.js';
 import { COMMANDS, TOUCH_NOTES, commandRows, stripRows } from './commands.js';
@@ -69,10 +69,10 @@ export function createHud(options = {}) {
     if (nodes['station-status']) nodes['station-status'].textContent = text;
   }
 
-  // Il contatore non e' piu' "letti": e' quanti brani sono finiti nella scaletta.
+  // The counter is no longer "read": it is how many tracks went into the list.
   function setSaved(count, total) {
     if (!nodes['station-progress']) return;
-    nodes['station-progress'].textContent = count ? `SCALETTA ${count}/${total}` : '';
+    nodes['station-progress'].textContent = count ? `LIST ${count}/${total}` : '';
   }
 
   function setPrompt(text) {
@@ -82,16 +82,16 @@ export function createHud(options = {}) {
     show(nodes['station-prompt'], Boolean(state.prompt));
   }
 
-  // Dove siamo: il nome del locale, non un numero di stanza. Cambia da solo
-  // quando si attraversa una porta.
+  // Where we are: the name of the place, not a room number. It changes by itself
+  // when you walk through a door.
   function setRoom(label) {
     if (!nodes['station-room']) return;
     nodes['station-room'].textContent = label || '';
   }
 
-  // La torcia: la percentuale e una barra, non un numero da leggere. Lo stato
-  // (accesa, spenta, scarsa, scarica) cambia il colore, cosi' si vede con la
-  // coda dell'occhio mentre si cammina.
+  // The torch: a percentage and a bar, not a number to read. The state (on, off,
+  // low, flat) changes the colour, so it can be read out of the corner of an eye
+  // while walking.
   function setTorch(state = {}) {
     const level = Math.max(0, Math.min(100, Number(state.level) || 0));
     const node = nodes['station-torch'];
@@ -102,12 +102,12 @@ export function createHud(options = {}) {
     const bar = nodes['station-torch-bar'];
     if (bar && bar.style) bar.style.width = `${level}%`;
     const value = nodes['station-torch-value'];
-    if (value) value.textContent = state.dead ? 'SCARICA' : `${Math.round(level)}%`;
+    if (value) value.textContent = state.dead ? 'FLAT' : `${Math.round(level)}%`;
   }
 
-  // La barra dei comandi: le sette righe essenziali, sempre in basso mentre si
-  // cammina. Un tasto e una parola, niente frasi: chi non la vuole leggere non
-  // la legge, e chi la tocca apre l'aiuto.
+  // The command bar: the seven essential rows, always at the bottom while you
+  // walk. A key and a word, no sentences: whoever does not want to read it does
+  // not read it, and whoever taps it opens the help.
   function setCommands(rows = COMMANDS) {
     const strip = nodes['station-keys'];
     if (!strip) return [];
@@ -120,40 +120,40 @@ export function createHud(options = {}) {
     return chips;
   }
 
-  // I tre tasti del trasporto, sotto la barra dei comandi: brano prima, pausa,
-  // brano dopo. Sono pulsanti veri e non scorciatoie nascoste, perche' su un
-  // telefono la tastiera non c'e' e chi usa uno screen reader li trova con il
-  // loro nome e con il tasto che li fa da tastiera.
+  // The three transport buttons, under the command bar: previous track, pause,
+  // next track. They are real buttons and not hidden shortcuts, because on a
+  // phone there is no keyboard and someone on a screen reader finds them by
+  // their name and by the key that does the same thing.
   function setTransport(info = {}) {
     const node = nodes['station-transport'];
     if (!node) return null;
     const paused = Boolean(info.paused);
-    // I pulsanti si costruiscono una volta sola: ricrearli a ogni brano
-    // porterebbe via il fuoco a chi ci e' arrivato con Tab.
+    // The buttons are built once: rebuilding them at every track would take the
+    // focus away from whoever got there with Tab.
     if (!transport) {
       transport = {
-        prev: button('PRIMA', 'transport-button', () => onPrev()),
-        toggle: button('PAUSA', 'transport-button', () => onPause()),
-        next: button('DOPO', 'transport-button', () => onNext()),
+        prev: button('PREV', 'transport-button', () => onPrev()),
+        toggle: button('PAUSE', 'transport-button', () => onPause()),
+        next: button('NEXT', 'transport-button', () => onNext()),
       };
-      transport.prev.title = 'brano prima (P)';
-      transport.prev.setAttribute?.('aria-label', 'Brano prima (tasto P)');
-      transport.next.title = 'brano dopo (N)';
-      transport.next.setAttribute?.('aria-label', 'Brano dopo (tasto N)');
+      transport.prev.title = 'previous track (P)';
+      transport.prev.setAttribute?.('aria-label', 'Previous track (P key)');
+      transport.next.title = 'next track (N)';
+      transport.next.setAttribute?.('aria-label', 'Next track (N key)');
       node.replaceChildren(transport.prev, transport.toggle, transport.next);
     }
     if (transportPaused === paused) return transport;
     transportPaused = paused;
-    transport.toggle.textContent = paused ? 'PLAY' : 'PAUSA';
-    transport.toggle.title = paused ? 'riprendi (spazio)' : 'pausa (spazio)';
-    transport.toggle.setAttribute?.('aria-label', paused ? 'Riprendi il brano (spazio)' : 'Metti in pausa il brano (spazio)');
+    transport.toggle.textContent = paused ? 'PLAY' : 'PAUSE';
+    transport.toggle.title = paused ? 'resume (space)' : 'pause (space)';
+    transport.toggle.setAttribute?.('aria-label', paused ? 'Resume the track (space)' : 'Pause the track (space)');
     transport.toggle.setAttribute?.('aria-pressed', paused ? 'true' : 'false');
     return transport;
   }
 
-  // L'aiuto con H: la stessa tabella, con la riga che spiega. Il pannello e'
-  // quello della scaletta, quindi si chiude con Esc, con H o con il pulsante, e
-  // mentre e' aperto il tempo della torcia si ferma e il corpo non cammina.
+  // The help on H: the same table, with the row that explains it. The panel is
+  // the playlist one, so it closes with Esc, with H or with the button, and
+  // while it is open the torch clock stops and the body does not walk.
   function helpPanel(context = {}) {
     const rows = commandRows(context.rows || COMMANDS);
     const body = el('div', 'help-body');
@@ -166,24 +166,24 @@ export function createHud(options = {}) {
       list.append(term, detail);
     });
     body.append(list);
-    body.append(el('p', 'key-touch', `Con le dita: ${TOUCH_NOTES.join('; ')}.`));
-    body.append(el('p', 'key-touch', 'Il pannello si chiude con H, con Esc o con il pulsante. Mentre e aperto il tempo si ferma.'));
+    body.append(el('p', 'key-touch', `With your fingers: ${TOUCH_NOTES.join('; ')}.`));
+    body.append(el('p', 'key-touch', 'The panel closes with H, with Esc or with the button. While it is open, time stops.'));
     return open({
       kind: 'help',
-      kicker: 'COMANDI',
-      title: 'COME SI CAMMINA',
-      meta: `${rows.length} comandi, H per richiuderli`,
+      kicker: 'COMMANDS',
+      title: 'HOW TO WALK',
+      meta: `${rows.length} commands, H to close them`,
       body,
-      actions: [button('CHIUDI', 'ghost', close)],
+      actions: [button('CLOSE', 'ghost', close)],
     });
   }
 
-  // Mentre si ascolta: la musica e' quasi muta e la stanza si sente. Un segno
-  // solo, in alto, che non spiega niente.
+  // While listening: the music is almost silent and the room can be heard. One
+  // sign only, at the top, that explains nothing.
   function setListen(active) {
     const node = nodes['station-listen'];
     if (!node) return;
-    node.textContent = active ? 'ASCOLTO' : '';
+    node.textContent = active ? 'LISTENING' : '';
     show(node, Boolean(active));
   }
 
@@ -193,8 +193,8 @@ export function createHud(options = {}) {
     show(nodes['station-now'], Boolean(text));
   }
 
-  // Un messaggio dura abbastanza da essere letto senza rincorrerlo, poi si
-  // spegne con una dissolvenza invece di sparire di colpo.
+  // A message lasts long enough to be read without chasing it, then goes out
+  // with a fade instead of vanishing.
   function toast(text) {
     const node = nodes.toast;
     if (!node) return;
@@ -209,13 +209,13 @@ export function createHud(options = {}) {
     }, 3400);
   }
 
-  // La scaletta: quello che si e' salvato camminando, nell'ordine in cui e' stato
-  // salvato. Ogni riga si puo' togliere, perche' un preferito sbagliato non deve
-  // rovinare il file finale.
+  // The playlist: what was saved while walking, in the order it was saved. Every
+  // row can be removed, because one wrong favourite must not ruin the final
+  // file.
   function savedList(tracks) {
     const list = el('ol', 'saved-list');
     if (!tracks.length) {
-      list.append(el('li', 'saved-empty', 'Ancora niente. Con E si salva il brano che sta suonando.'));
+      list.append(el('li', 'saved-empty', 'Nothing yet. E saves the track that is playing.'));
       return list;
     }
     tracks.forEach((track, index) => {
@@ -236,7 +236,7 @@ export function createHud(options = {}) {
           .filter(Boolean).join(' / ')),
       );
       row.append(text);
-      const remove = el('button', 'saved-remove', 'TOGLI');
+      const remove = el('button', 'saved-remove', 'REMOVE');
       remove.type = 'button';
       remove.addEventListener('click', () => onRemove(track.id));
       row.append(remove);
@@ -267,8 +267,8 @@ export function createHud(options = {}) {
     return true;
   }
 
-  // Il pannello della scaletta: si apre con L, o davanti alla porta in fondo. Da
-  // qui si scarica il file .m3u costruito con i brani salvati.
+  // The playlist panel: it opens with L, or in front of the far door. From here
+  // you download the .m3u file built from the saved tracks.
   function playlistPanel(context = {}) {
     const tracks = context.tracks || [];
     const catalog = context.catalog || { releases: [], site: '' };
@@ -276,12 +276,12 @@ export function createHud(options = {}) {
     const body = el('div', 'playlist-body');
     body.append(savedList(tracks));
     body.append(el('p', 'playlist-note', tracks.length
-      ? `${tracks.length} brani, ${formatTotal(total)}. Il file .m3u contiene gli URL degli stream: si apre in VLC, foobar2000, iTunes, qualunque lettore legge le playlist.`
-      : `Nel catalogo ci sono ${catalog.releases.length} release. Cammina, ascolta, e salva quello che ti piace.`));
+      ? `${tracks.length} tracks, ${formatTotal(total)}. The .m3u file carries the stream URLs: it opens in VLC, foobar2000, iTunes, any player that reads playlists.`
+      : `The catalogue holds ${catalog.releases.length} releases. Walk, listen, and save what you like.`));
 
-    const download = button(tracks.length ? 'SCARICA LA M3U' : 'NIENTE DA SCARICARE', 'primary', () => {
+    const download = button(tracks.length ? 'DOWNLOAD THE M3U' : 'NOTHING TO DOWNLOAD', 'primary', () => {
       if (!tracks.length) {
-        toast('la scaletta e ancora vuota: si salva camminando, con E');
+        toast('the list is still empty: tracks are saved while you walk, with E');
         return;
       }
       onDownload(tracks);
@@ -290,16 +290,16 @@ export function createHud(options = {}) {
 
     return open({
       kind: 'playlist',
-      kicker: 'IPOD / SCALETTA',
-      title: 'LA TUA SCALETTA',
-      meta: `${tracks.length} brani salvati su ${catalog.releases.length} release`,
+      kicker: 'IPOD / PLAYLIST',
+      title: 'YOUR PLAYLIST',
+      meta: `${tracks.length} saved tracks from ${catalog.releases.length} releases`,
       body,
-      actions: [download, link('IL SITO', catalog.site || 'https://tommasocroce.it'), link('CREDITS', 'credits.html'), button('CHIUDI', 'ghost', close)],
+      actions: [download, link('THE SITE', catalog.site || 'https://tommasocroce.it'), link('CREDITS', 'credits.html'), button('CLOSE', 'ghost', close)],
     });
   }
 
-  // Fallback senza WebGL: niente negozio, ma il catalogo resta leggibile e
-  // linkato, con la durata di ogni release.
+  // Fallback without WebGL: no shop, but the catalogue stays readable and
+  // linked, with the length of every release.
   function fallback(catalog, reason) {
     show(nodes['station-fallback'], true);
     const body = nodes['station-fallback-body'];
@@ -307,24 +307,24 @@ export function createHud(options = {}) {
     const list = el('ul', 'fallback-list');
     catalog.releases.forEach((release) => {
       const row = el('li');
-      const anchor = el('a', null, `${release.title} (${release.year || '----'}, ${release.tracks.length} brani, ${formatTotal(releaseTotal(release))})`);
+      const anchor = el('a', null, `${release.title} (${release.year || '----'}, ${release.tracks.length} tracks, ${formatTotal(releaseTotal(release))})`);
       anchor.href = releasePageUrl(catalog, release.permalink);
       row.append(anchor);
       list.append(row);
     });
     body.replaceChildren(
-      el('p', null, reason || 'Questo browser non riesce a disegnare il negozio in 3D.'),
-      el('p', null, `${SHOP.name}: il catalogo resta qui sotto, e la scaletta si costruisce ascoltando dal sito.`),
+      el('p', null, reason || 'This browser cannot draw the shop in 3D.'),
+      el('p', null, `${SHOP.name}: the catalogue stays down here, and the playlist is built by listening on the site.`),
       list,
     );
   }
 
-  // Il prompt e' anche il pulsante per chi sta su touch: un tocco equivale a E.
+  // The prompt is also the button for touch users: one tap equals E.
   nodes['station-prompt']?.addEventListener('click', () => onPrompt());
-  // Senza tastiera, la torcia si accende toccando la batteria.
+  // Without a keyboard, the torch is turned on by tapping the battery.
   nodes['station-torch']?.addEventListener('click', () => onTorch());
-  // La barra dei comandi si tocca per aprire l'aiuto, o per chiudere quello che
-  // c'e' gia' aperto: su un telefono non esistono ne H ne Esc.
+  // The command bar is tapped to open the help, or to close what is already
+  // open: on a phone neither H nor Esc exist.
   nodes['station-keys']?.addEventListener('click', () => {
     if (state.open && state.open.kind === 'help') close();
     else onHelp();
