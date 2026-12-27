@@ -41,6 +41,27 @@ Object.keys(THEME_TEXTURES).forEach((id) => {
   ok(THEMES.some((theme) => theme.id === id), `THEME_TEXTURES ha il tema ${id} che non esiste in themes.js`);
 });
 
+// Le texture 09-12 hanno il nome del pezzo disegnato dentro l'immagine
+// (STAIRS, DOOR, WINDOW, WALL): in nessun tema devono apparire.
+const AMMESSE = new Set(['01', '02', '03', '04', '05', '06', '07', '08', '13']);
+Object.entries(THEME_TEXTURES).forEach(([id, entry]) => {
+  ['wall', 'floor'].forEach((part) => {
+    const m = /texture_(\d+)\.png$/.exec(entry[part] || '');
+    ok(m && AMMESSE.has(m[1]), `${id}.${part}: texture ${m ? m[1] : 'mancante'} non ammessa (09-12 hanno testo disegnato)`);
+  });
+});
+
+// La decisione sul reparto d'ospedale, fissata qui perche' ogni cambio resti
+// visibile nel diff: parete con le croci mediche (05) e pavimento a griglia
+// piccola (01), con ripetizioni alte abbastanza da non sembrare cemento.
+{
+  const h = THEME_TEXTURES.hospital;
+  ok(/texture_05\.png$/.test(h.wall), `hospital.wall deve essere la texture con le croci (05), non ${h.wall}`);
+  ok(/texture_01\.png$/.test(h.floor), `hospital.floor deve essere la griglia 4x4 (01), non ${h.floor}`);
+  ok(h.wallRepeat >= 2, `hospital.wallRepeat ${h.wallRepeat}: con 1 la parete sembra cemento grezzo`);
+  ok(h.floorRepeat >= 2, `hospital.floorRepeat ${h.floorRepeat}: con 1 il pavimento sembra cemento grezzo`);
+}
+
 // Ogni arredo con `model` in SIZES ha un GLB remoto, e viceversa.
 Object.entries(PROP_SIZES).forEach(([kind, size]) => {
   if (!size.model) return;

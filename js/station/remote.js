@@ -31,9 +31,10 @@ export const THEME_TEXTURES = {
   office: { wall: TEX('light', '13'), wallRepeat: 2, floor: TEX('light', '06') },
   garage: { wall: TEX('light', '01'), wallRepeat: 3, floor: TEX('light', '02') },
   hotel: { wall: TEX('light', '08'), wallRepeat: 2, floor: TEX('light', '06') },
-  // Il corridoio d'ospedale: parete a piastrelle chiare e pavimento a
-  // riquadri piccoli, come il vinile dei reparti.
-  hospital: { wall: TEX('light', '02'), wallRepeat: 3, floor: TEX('light', '01'), floorRepeat: 2 },
+  // Il reparto d'ospedale: parete con le croci (texture_05, il disegno
+  // medico) e pavimento a riquadri piccoli, come il vinile dei reparti.
+  // Decisione fissata in smoke-remote.mjs: niente muro di cemento grezzo.
+  hospital: { wall: TEX('light', '05'), wallRepeat: 3, floor: TEX('light', '01'), floorRepeat: 2 },
   airport: { wall: TEX('light', '01'), wallRepeat: 2, floor: TEX('light', '02') },
   supermarket: { wall: TEX('light', '02'), wallRepeat: 2, floor: TEX('light', '01'), floorRepeat: 2 },
   storage: { wall: TEX('light', '05'), wallRepeat: 2, floor: TEX('light', '13') },
