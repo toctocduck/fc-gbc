@@ -1252,8 +1252,13 @@ function buildProps(room) {
     }
 
     if (size.place === 'ceiling') {
+      // Un solo arredo a soffitto per stanza: il lucernario va al centro, e con
+      // i giri che crescono con l'area ne verrebbero due nello stesso punto,
+      // che la validazione vieta.
+      if (props.some((prop) => SIZES[prop.kind] && SIZES[prop.kind].place === 'ceiling')) return false;
       const candidate = { ...base, x: room.center.x, z: room.center.z, yaw: 0, y: room.height - 0.05 };
       props.push(candidate);
+      taken.push(footprint(candidate));
       return true;
     }
 
