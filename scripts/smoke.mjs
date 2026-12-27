@@ -1327,8 +1327,16 @@ await testAsync('the sound: play passes volume and onEnded, mute stops it', asyn
   assertEqual(audio.togglePause(), null, 'senza brano la pausa non ha niente da fermare');
 
   assertEqual(audio.toggleMuted(), true, 'muto');
-  assertEqual(audio.play('https://tommasocroce.it/y.opus'), false, 'da muto non riparte');
+  // Il muto non ferma e non ricrea il brano: un play mentre si e' muti parte
+  // zitto e viene accettato, e togliendo il muto lo stesso elemento si sente
+  // di nuovo, non riparte da capo.
+  assertEqual(audio.play('https://tommasocroce.it/y.opus'), true, 'da muto parte zitto');
+  assertEqual(audio.playing, true, 'il brano va avanti zitto');
+  assertEqual(created.length, 2, 'un secondo elemento per il secondo brano');
+  assertEqual(created[1].muted, true, 'il nuovo elemento nasce muto');
   assertEqual(audio.toggleMuted(), false, 'audio attivo');
+  assertEqual(created[1].muted, false, 'lo stesso elemento si sente di nuovo');
+  assertEqual(created.length, 2, 'togliere il muto non ricrea il brano');
 });
 
 await testAsync('main.js: iPod keys and playlist download', async () => {
