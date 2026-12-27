@@ -22,6 +22,7 @@ import { createFlashlight } from './flashlight.js';
 import { placePresence } from './presence.js';
 import { makePropBuilder } from './decor.js';
 import { paintNeon } from './neon.js';
+import { textureFor, textureRepeat } from './remote.js';
 
 // Il disegno del neon vive in neon.js, senza three: qui si riesporta perche' il
 // resto della scena e gli arredi lo usano da sempre da questo modulo.
@@ -348,8 +349,27 @@ export function neonTexture(text, color = COLORS.neon) {
 }
 
 
+// Scambia la mappa procedurale di un materiale con la texture remota del tema
+// quando arriva: stessa ripetizione, stesso filtro nearest. Se non arriva
+// (rete giu', URL sbagliato) resta la mappa procedurale di sempre.
+function swapMap(material, url, rx, ry, remote, tint = null) {
+  if (!remote || !url) return;
+  remote.texture(url, (tex) => {
+    if (!tex) return;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(rx, ry);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    material.map = tex;
+    if (tint !== null && material.color) material.color.setHex(tint);
+    material.needsUpdate = true;
+  });
+}
+
 export function createScene(canvas, options = {}) {
-  const { three = null, motion = true } = options;
+  const { three = null, motion = true, remote = null } = options;
   if (three) installThree(three);
   ensureThree();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'low-power' });
@@ -485,6 +505,13 @@ export function createScene(canvas, options = {}) {
       new THREE.PlaneGeometry(width, depth),
       new THREE.MeshLambertMaterial({ map }),
     );
+    const floorUrl = textureFor(room.theme.id, 'floor');
+    if (floorUrl) {
+      const fr = textureRepeat(room.theme.id, 'floor');
+      swapMap(piece.material, floorUrl,
+        Math.max(1, (width / 3.2) * fr), Math.max(1, (depth / 3.2) * fr),
+        remote, room.theme.floor);
+    }
     piece.rotation.x = -Math.PI / 2;
     piece.position.set((x0 + x1) / 2, 0.004, (z0 + z1) / 2);
     scene.add(piece);
@@ -892,36 +919,48 @@ export function createScene(canvas, options = {}) {
   // stanza che la parete chiude. Una parete condivisa da due stanze tiene uno dei
   // due colori: e' il prezzo di un solo draw call invece di trecento.
   const wallGeometry = new THREE.BoxGeometry(CELL, WALL_H, CELL);
-  const wallMaterial = new THREE.MeshLambertMaterial({ map: wallTexture() });
-  // Le celle che toccano solo cortili non sono muri da sette metri e sessanta:
-  // sono parapetti alti quanto il cortile, e sopra ci passa lo sguardo. Stanno
-  // in una mesh a parte, con la loro altezza, mentre i muri veri restano quelli.
-  // Le celle che il canale attraversa non sono muri: sono il taglio nell'intonaco
-  // dentro cui passa l'acqua, e si disegnano dopo, con l'architrave sopra.
   const tallCells = WALL_CELLS.filter((cell) => wallHeightAt(cell.x, cell.y) >= WALL_H
     && !CANAL_CELLS.has(`${cell.x},${cell.y}`));
-  const walls = new THREE.InstancedMesh(wallGeometry, wallMaterial, tallCells.length);
   const matrix = new THREE.Matrix4();
   const tint = new THREE.Color();
-  tallCells.forEach((cell, index) => {
-    matrix.makeTranslation((cell.x + 0.5) * CELL, WALL_H / 2, (cell.y + 0.5) * CELL);
-    walls.setMatrixAt(index, matrix);
-    // Il colore della stanza adiacente piu' vicina: prima le facce, poi gli angoli.
+  // Le pareti si raggruppano per tema della stanza adiacente: una mesh
+  // instanziata per tema, cosi' ogni gruppo puo' avere la sua texture remota
+  // (remote.js). Il colore resta per istanza, come prima.
+  const wallGroups = new Map();
+  tallCells.forEach((cell) => {
     const neighbours = [
       [cell.x + 1, cell.y], [cell.x - 1, cell.y], [cell.x, cell.y + 1], [cell.x, cell.y - 1],
       [cell.x + 1, cell.y + 1], [cell.x - 1, cell.y - 1], [cell.x + 1, cell.y - 1], [cell.x - 1, cell.y + 1],
     ];
-    let color = COLORS.wall;
+    let room = null;
     for (const [nx, ny] of neighbours) {
-      const room = roomAt((nx + 0.5) * CELL, (ny + 0.5) * CELL);
-      if (room) { color = room.theme.wall; break; }
+      room = roomAt((nx + 0.5) * CELL, (ny + 0.5) * CELL);
+      if (room) break;
     }
-    tint.setHex(color);
-    walls.setColorAt(index, tint);
+    const key = room ? room.theme.id : 'none';
+    if (!wallGroups.has(key)) wallGroups.set(key, { room, cells: [] });
+    wallGroups.get(key).cells.push(cell);
   });
-  walls.instanceMatrix.needsUpdate = true;
-  if (walls.instanceColor) walls.instanceColor.needsUpdate = true;
-  scene.add(walls);
+  wallGroups.forEach(({ room, cells }) => {
+    const material = new THREE.MeshLambertMaterial({ map: wallTexture() });
+    const walls = new THREE.InstancedMesh(wallGeometry, material, cells.length);
+    cells.forEach((cell, index) => {
+      matrix.makeTranslation((cell.x + 0.5) * CELL, WALL_H / 2, (cell.y + 0.5) * CELL);
+      walls.setMatrixAt(index, matrix);
+      tint.setHex(room ? room.theme.wall : COLORS.wall);
+      walls.setColorAt(index, tint);
+    });
+    walls.instanceMatrix.needsUpdate = true;
+    if (walls.instanceColor) walls.instanceColor.needsUpdate = true;
+    scene.add(walls);
+    const wallUrl = room ? textureFor(room.theme.id, 'wall') : null;
+    if (wallUrl) {
+      // La cella e' 3,2 x 7,6 m: la ripetizione verticale segue l'altezza,
+      // cosi' le mattonelle restano quadrate.
+      const wr = textureRepeat(room.theme.id, 'wall');
+      swapMap(material, wallUrl, wr, wr * (WALL_H / CELL), remote);
+    }
+  });
 
   // Sopra l'acqua il muro resta: sotto i 2,6 m la cella e' aperta, sopra e' pieno
   // fino al soffitto. E' l'architrave che rende il taglio un passaggio d'acqua e
@@ -1104,6 +1143,7 @@ export function createScene(canvas, options = {}) {
     streetTexture,
     plaque,
     statueScale: STATUE_SCALE,
+    loadModel: remote ? (url, cb) => remote.model(url, cb) : null,
   });
   PROPS.forEach(buildProp);
 

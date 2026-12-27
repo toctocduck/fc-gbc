@@ -149,6 +149,41 @@ async function loadThree() {
   throw lastError || new Error('nessuna copia di three.js raggiungibile');
 }
 
+// Texture e modelli open source (Kenney, CC0, vedi assets/manifest.json) si
+// caricano a runtime da GitHub, che manda CORS '*': niente proxy. Se la rete
+// non li porta, la scena resta con le texture procedurali e gli arredi a
+// scatole, che sono il fallback di sempre.
+function makeRemote(three) {
+  const texLoader = new three.TextureLoader();
+  texLoader.setCrossOrigin('anonymous');
+  const texCache = new Map();
+  const modelCache = new Map();
+  let gltf = null;
+  return {
+    texture(url, onLoad) {
+      if (texCache.has(url)) { onLoad(texCache.get(url)); return; }
+      texLoader.load(url, (tex) => {
+        tex.colorSpace = three.SRGBColorSpace;
+        texCache.set(url, tex);
+        onLoad(tex);
+      }, undefined, () => { texCache.set(url, null); onLoad(null); });
+    },
+    model(url, onLoad) {
+      if (modelCache.has(url)) { modelCache.get(url).then(onLoad); return; }
+      const promise = import('three/addons/loaders/GLTFLoader.js')
+        .then((mod) => {
+          gltf = gltf || new mod.GLTFLoader();
+          return new Promise((resolve) => {
+            gltf.load(url, (g) => resolve(g.scene || (g.scenes && g.scenes[0]) || null), undefined, () => resolve(null));
+          });
+        })
+        .catch(() => null);
+      modelCache.set(url, promise);
+      promise.then(onLoad);
+    },
+  };
+}
+
 // ------------------------------------------------------------------- scaletta
 function persistSaved() {
   // Un catalogo che non e' arrivato non deve cancellare i preferiti salvati:
@@ -744,7 +779,7 @@ async function boot() {
   }
 
   try {
-    scene = module.createScene(canvas, { three, motion: !prefersStill() });
+    scene = module.createScene(canvas, { three, motion: !prefersStill(), remote: makeRemote(three) });
   } catch (error) {
     console.error('scena non costruita', error);
     showFallback(`The shop could not be built (${describe(error)}). The catalogue stays below, and reads just the same.`);

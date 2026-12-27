@@ -933,17 +933,24 @@ export function skylineBlocks(count = SKYLINE_COUNT) {
 // muro piu' vicino, e ogni stanza sembrava arredata da qualcuno che se ne era
 // andato via.
 const SIZES = {
-  desk: { width: 1.8, depth: 0.8, height: 0.74, place: 'wall', solid: true },
+  desk: { width: 1.8, depth: 0.8, height: 0.74, place: 'wall', solid: true, model: 'desk' },
   sign: { width: 2.6, depth: 0.06, height: 0.55, place: 'wall', y: 2.1, solid: false },
   window: { width: 4.0, depth: 0.06, height: 1.8, place: 'wall', y: 1.5, solid: false },
   pillar: { width: 0.9, depth: 0.9, height: 1, place: 'floor', full: true, solid: true },
   skylight: { width: 3.2, depth: 3.2, height: 0, place: 'ceiling', solid: false },
   puddle: { width: 2.4, depth: 1.6, height: 0.01, place: 'floor', solid: false },
   shutter: { width: 3.2, depth: 0.08, height: 2.4, place: 'wall', y: 1.2, solid: false },
-  plant: { width: 0.7, depth: 0.7, height: 1.3, place: 'floor', solid: true },
-  bench: { width: 2.6, depth: 0.5, height: 0.45, place: 'wall', solid: true },
+  plant: { width: 0.7, depth: 0.7, height: 1.3, place: 'floor', solid: true, model: 'plant' },
+  bench: { width: 2.6, depth: 0.5, height: 0.45, place: 'wall', solid: true, model: 'bench' },
   locker: { width: 2.0, depth: 0.5, height: 1.9, place: 'wall', solid: true },
-  car: { width: 4.4, depth: 1.9, height: 1.4, place: 'floor', solid: true },
+  car: { width: 4.4, depth: 1.9, height: 1.4, place: 'floor', solid: true, model: 'car' },
+  // Il reparto d'ospedale: letto e sedia a rotelle hanno un modello GLB
+  // (remote.js); gli ingombri restano questi.
+  // In un corridoio da 3,2 m la griglia del pavimento non ha punti: il letto
+  // e la carrozzina vanno a parete, come in un reparto vero (larghezza lungo
+  // il muro, profondita' dentro la stanza).
+  bed: { width: 2.1, depth: 1.05, height: 0.6, place: 'wall', solid: true, model: 'bed' },
+  wheelchair: { width: 0.7, depth: 0.95, height: 1.05, place: 'wall', solid: true, model: 'wheelchair' },
   door: { width: 1.0, depth: 0.06, height: 2.1, place: 'wall', y: 1.05, solid: false },
   seats: { width: 3.0, depth: 0.7, height: 0.8, place: 'wall', solid: true },
   shelfRow: { width: 3.0, depth: 0.6, height: 1.5, place: 'wall', solid: true },
@@ -953,7 +960,7 @@ const SIZES = {
   // solo un palo: e' il punto in cui una stanza senza soffitto ha una luce
   // sua, e da lontano nella nebbia si vede prima quello del muro.
   tree: { width: 3.0, depth: 3.0, height: 5.6, place: 'floor', solid: true },
-  lamp: { width: 0.45, depth: 0.45, height: 3.6, place: 'floor', solid: true },
+  lamp: { width: 0.45, depth: 0.45, height: 3.6, place: 'floor', solid: true, model: 'lamp' },
   hedge: { width: 3.6, depth: 0.8, height: 1.05, place: 'floor', solid: true },
   planter: { width: 1.0, depth: 1.0, height: 0.7, place: 'floor', solid: true },
 
@@ -1220,6 +1227,7 @@ function buildProps(room) {
       text: text ?? (kind === 'sign' ? room.theme.sign : null),
       y: 0,
       side: null,
+      model: size.model || null,
     };
 
     if (size.place === 'wall') {
@@ -1266,6 +1274,10 @@ function buildProps(room) {
     // di sabbia. Non si pesca un punto a caso: si prova il centro della stanza e
     // qualche scarto sull'asse corto, nei due versi di rotazione, finche' entra.
     if (size.big) {
+      // Un solo arredo grande per stanza: con i giri che crescono con l'area,
+      // in una loggia enorme la vasca verrebbe posata due volte (il harness la
+      // conta una per stanza), e un arredo che occupa la stanza non si sdoppia.
+      if (props.some((prop) => SIZES[prop.kind] && SIZES[prop.kind].big)) return false;
       // Il verso lungo dell'arredo va sul verso lungo della stanza: una scala
       // mobile da nove metri messa di traverso in una sala da 9,6 e' un muro, e
       // infatti la prima volta tagliava la stanza in due.
@@ -1327,6 +1339,7 @@ function buildProps(room) {
       text: text ?? null,
       y: 0,
       side: null,
+      model: size.model || null,
     };
     // Le porte della stanza: nessun oggetto entra nei tre metri davanti a un
     // vano. Un carrello messo li' chiude la stanza, e la validazione lo dice.

@@ -161,7 +161,7 @@ export const THEMES = [
     distance: 17,
     height: 3.3,
     low: true,
-    props: ['bench', 'door', 'sign'],
+    props: ['bed', 'wheelchair', 'bench', 'door', 'sign'],
   },
   {
     id: 'airport',

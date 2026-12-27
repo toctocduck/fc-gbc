@@ -5,6 +5,8 @@
 // Il modulo non conosce la pianta: riceve dal chiamante quello che serve, cioe'
 // THREE, la scena, i materiali condivisi, i due registri che animano insegne e
 // vetrine, la funzione che disegna una targa e il fattore della statua.
+import { modelUrlFor } from './remote.js';
+
 export function makePropBuilder(ctx) {
   const {
     THREE, scene, materials, signMeshes, rainMaps, addSpineRow,
@@ -13,6 +15,25 @@ export function makePropBuilder(ctx) {
 
 
   const M = (color) => new THREE.MeshLambertMaterial({ color });
+
+  // Scala un modello GLB dentro l'ingombro dell'arredo (w x h x d) e lo
+  // appoggia a terra al centro del gruppo: le proporzioni restano del
+  // modello, il volume no.
+  const fitModel = (obj, group, w, d, h) => {
+    const inner = new THREE.Group();
+    inner.add(obj);
+    const box = new THREE.Box3().setFromObject(inner);
+    const sx = box.max.x - box.min.x || 1;
+    const sy = box.max.y - box.min.y || 1;
+    const sz = box.max.z - box.min.z || 1;
+    const s = Math.min(w / sx, d / sz, (h > 0 ? h : sy) / sy);
+    inner.scale.setScalar(s);
+    const box2 = new THREE.Box3().setFromObject(inner);
+    const center = box2.getCenter(new THREE.Vector3());
+    inner.position.set(-center.x, -box2.min.y, -center.z);
+    while (group.children.length) group.remove(group.children[0]);
+    group.add(inner);
+  };
 
   // Un pannello si guarda da due lati. Prima erano lastre a una faccia sola, e
   // succedevano due cose nello stesso pezzo di geometria: superata di fianco la
@@ -222,6 +243,58 @@ function buildProp(prop) {
       wheel.rotation.z = Math.PI / 2;
       wheel.position.set(sx * (w / 2 - 0.5), 0.28, sz * (d / 2));
       group.add(wheel);
+    });
+  } else if (prop.kind === 'bed') {
+    // Letto d'ospedale: telaio, materasso e cuscino. Se il modello GLB arriva
+    // lo rimpiazza dentro lo stesso ingombro, questa resta la forma di riserva.
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(w, 0.2, d), new THREE.MeshLambertMaterial({ color: 0x9aa3ad }));
+    frame.position.y = 0.24;
+    group.add(frame);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.14, 6), materials.metal);
+      leg.position.set(sx * (w / 2 - 0.06), 0.07, sz * (d / 2 - 0.06));
+      group.add(leg);
+    });
+    const mattress = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, 0.18, d - 0.1), new THREE.MeshLambertMaterial({ color: 0xd8d5c8 }));
+    mattress.position.y = 0.43;
+    group.add(mattress);
+    const blanket = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.06, d * 0.62), new THREE.MeshLambertMaterial({ color: 0x7fa8b8 }));
+    blanket.position.set(0.04, 0.53, d * 0.17);
+    group.add(blanket);
+    const headboard = new THREE.Mesh(new THREE.BoxGeometry(0.07, h + 0.3, d), new THREE.MeshLambertMaterial({ color: 0x9aa3ad }));
+    headboard.position.set(-w / 2 + 0.035, (h + 0.3) / 2, 0);
+    group.add(headboard);
+    const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, d - 0.34), new THREE.MeshLambertMaterial({ color: 0xf0ede2 }));
+    pillow.position.set(-w / 2 + 0.3, 0.55, 0);
+    group.add(pillow);
+  } else if (prop.kind === 'wheelchair') {
+    // Carrozzina: due ruote grandi ai lati, due piccole devant, seduta e schienale.
+    const frameMat = new THREE.MeshLambertMaterial({ color: 0x707a86 });
+    [[-1], [1]].forEach(([sx]) => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), materials.dark);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(sx * (w / 2 - 0.02), 0.3, 0);
+      group.add(wheel);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.02, 5, 12), frameMat);
+      rim.rotation.y = Math.PI / 2;
+      rim.position.copy(wheel.position);
+      group.add(rim);
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 6), frameMat);
+      handle.rotation.x = Math.PI / 2 - 0.35;
+      handle.position.set(sx * (w / 2 - 0.1), h - 0.12, -d / 2 + 0.12);
+      group.add(handle);
+    });
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(w - 0.14, 0.06, d - 0.34), new THREE.MeshLambertMaterial({ color: 0x39404a }));
+    seat.position.set(0, 0.52, d * 0.06);
+    group.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, 0.5, 0.06), new THREE.MeshLambertMaterial({ color: 0x39404a }));
+    back.position.set(0, 0.82, -d / 2 + 0.05);
+    group.add(back);
+    [[-1], [1]].forEach(([sx]) => {
+      const caster = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 8), materials.dark);
+      caster.rotation.z = Math.PI / 2;
+      caster.position.set(sx * 0.16, 0.09, d / 2 - 0.12);
+      group.add(caster);
     });
   } else if (prop.kind === 'door') {
     const panel = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), new THREE.MeshLambertMaterial({ color: 0x2a2028 }));
@@ -980,6 +1053,16 @@ function buildProp(prop) {
       cat.add(bead);
     });
     label(group, prop.text, -1.3, 0.95);
+  }
+
+  // Se l'arredo ha un modello GLB open source (campo `model` in SIZES, URL
+  // in remote.js), il modello arriva in asincrono e rimpiazza la forma
+  // procedurale dentro lo stesso ingombro. Se non arriva, resta la forma.
+  if (prop.model && ctx.loadModel) {
+    ctx.loadModel(modelUrlFor(prop.model), (obj) => {
+      if (!obj) return;
+      fitModel(obj, group, w, d, h);
+    });
   }
 
   scene.add(group);
