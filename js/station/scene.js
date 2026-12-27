@@ -986,6 +986,27 @@ export function createScene(canvas, options = {}) {
     if (skirtMesh.instanceColor) skirtMesh.instanceColor.needsUpdate = true;
     scene.add(skirtMesh);
   }
+  // Listello a 1,05 m: stesso registro dei battiscopa, una mesh sola in piu',
+  // e ogni parete lunga prende una riga orizzontale che la fa leggere come
+  // pannellata invece che come una lastra liscia.
+  if (SKIRTS.length) {
+    const dadoGeometry = new THREE.BoxGeometry(CELL, 0.07, 0.05);
+    const dadoMaterial = new THREE.MeshLambertMaterial({ color: 0x171220 });
+    const dadoMesh = new THREE.InstancedMesh(dadoGeometry, dadoMaterial, SKIRTS.length);
+    const dadoMatrix = new THREE.Matrix4();
+    const dadoTint = new THREE.Color();
+    SKIRTS.forEach((skirt, index) => {
+      dadoMatrix.makeRotationY(skirt.yaw);
+      dadoMatrix.setPosition(skirt.x, 1.05, skirt.z);
+      dadoMesh.setMatrixAt(index, dadoMatrix);
+      const room = ROOMS.find((entry) => entry.id === skirt.room);
+      dadoTint.setHex(room ? room.theme.wall : COLORS.wall).multiplyScalar(0.55);
+      dadoMesh.setColorAt(index, dadoTint);
+    });
+    dadoMesh.instanceMatrix.needsUpdate = true;
+    if (dadoMesh.instanceColor) dadoMesh.instanceColor.needsUpdate = true;
+    scene.add(dadoMesh);
+  }
 
   // ---------------------------------------------------------------- arredi
   const spines = [];

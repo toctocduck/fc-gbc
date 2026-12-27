@@ -1406,7 +1406,26 @@ function buildProps(room) {
     });
     place('sign');
   } else {
-    (room.theme.props || []).forEach((kind) => place(kind));
+    // Una sala grande non ha gli stessi quattro mobili di un corridoio: il
+    // numero di giri cresce con l'area della stanza.
+    const area = (rect.x1 - rect.x0) * (rect.z1 - rect.z0);
+    const reps = room.outdoor ? 1 : Math.min(4, Math.max(1, Math.round(area / 140)));
+    for (let round = 0; round < reps; round += 1) {
+      (room.theme.props || []).forEach((kind) => place(kind));
+    }
+    // Nei corridoi i pezzi da parete si ripetono lungo il muro, uno ogni
+    // 8 m circa: un solo cartello in 105 m di corridoio e' un corridoio vuoto.
+    const narrow = Math.min(rect.x1 - rect.x0, rect.z1 - rect.z0) <= CELL + 0.01;
+    if (narrow && !room.outdoor) {
+      const longSide = Math.max(rect.x1 - rect.x0, rect.z1 - rect.z0);
+      const cap = Math.max(2, Math.floor(longSide / 8));
+      (room.theme.props || []).forEach((kind) => {
+        if (!SIZES[kind] || SIZES[kind].place !== 'wall') return;
+        for (let i = 0; i < cap; i += 1) {
+          if (!place(kind)) break;
+        }
+      });
+    }
   }
 
   // L'oggetto assurdo del tema, se questo e' il primo locale che lo incontra.

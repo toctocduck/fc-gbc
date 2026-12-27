@@ -977,6 +977,16 @@ test('every exit is used from the front, and takes you back to the shop', () => 
   });
 });
 
+test('corridors are not empty: wall pieces repeat along the runs', () => {
+  const corridors = STATION_ROOMS.filter((room) => !room.outdoor
+    && Math.min(room.rect.x1 - room.rect.x0, room.rect.z1 - room.rect.z0) <= STATION_CELL + 0.01);
+  assert(corridors.length > 50, `corridoi: ${corridors.length}`);
+  corridors.forEach((room) => {
+    const wall = STATION_PROPS.filter((prop) => prop.room === room.id && prop.side).length;
+    assert(wall >= 2, `corridoio ${room.id} (${room.theme.id}): ${wall} pezzi a muro`);
+  });
+});
+
 test('the furniture stands against the walls, not in the middle of the room', () => {
   const furniture = STATION_PROPS.filter((prop) => ['desk', 'bench', 'shelfRow', 'locker', 'seats', 'window', 'sign'].includes(prop.kind));
   assert(furniture.length > 12, `pochi mobili a muro: ${furniture.length}`);
