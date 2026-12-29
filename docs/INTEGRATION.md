@@ -499,6 +499,17 @@ clears them and lets the stylesheet do what it did before. `scripts/smoke-viewpo
 4200 px and fails if the frame leaves the space it was given, or if a whole scale stops being an exact multiple of
 the framebuffer.
 
+## The budget of the scene
+
+The scene is 8,726 meshes, each with its own geometry (8,512 distinct) and its own material (3,904): props are built
+a box at a time and nothing is shared or merged, so the number of meshes and the number of draw calls are the same
+number, and the only instanced things are the walls, the parapets, the skirtings, the book spines and the balls (27
+`InstancedMesh`). That is the ceiling on everything else — the lighting, the resolution, more rooms — and it was an
+estimate until it was measured. `harness/run-scene.mjs` now walks the built graph, prints the four numbers on every
+run and fails when they go over `CEILING`, or when the instanced meshes drop below 27. The ceilings are today's
+numbers plus a margin, not a target: a new prop or a new theme has to be a conscious decision, and the day geometry
+is merged the numbers fall and the line falls with them.
+
 ## Words and reduced motion
 
 The words on the page follow one rule: they inform, they do not order. The HUD messages are lowercase and in

@@ -646,10 +646,49 @@ if (darkColour && lightColour) {
   if (l <= d) problems.push('le due logge hanno la stessa aria');
 }
 
+// ---------------------------------------------------------------- il bilancio
+// La scena non aveva nessun test di performance, e senza un numero un difetto
+// cosi' cresce in silenzio: sono migliaia di mesh con la loro geometria, una per
+// arredo e una per ogni pezzo di arredo, quasi nessuna condivisa. Qui si contano
+// davvero, camminando il grafo, e si mette un tetto.
+//
+// Il tetto non e' il numero giusto: e' il numero di oggi piu' un margine. Serve
+// a fare in modo che un arredo nuovo, o un tema nuovo, non possa passare senza
+// che qualcuno guardi il conto. Il giorno in cui la geometria si fonde davvero i
+// numeri scendono, e la riga si abbassa con loro: e' una cricca, non una stima.
+const budget = (() => {
+  let meshes = 0;
+  let instanced = 0;
+  const geometries = new Set();
+  const materials = new Set();
+  const walk = (node) => {
+    if (node.geometry) {
+      meshes += 1;
+      geometries.add(node.geometry);
+      if (node.instanceMatrix) instanced += 1;
+    }
+    if (node.material) materials.add(node.material);
+    (node.children || []).forEach(walk);
+  };
+  walk(scene.scene);
+  return { meshes, instanced, geometries: geometries.size, materials: materials.size };
+})();
+
+const CEILING = { meshes: 8800, geometries: 8600, materials: 4000 };
+// Le mesh istanziate che ci sono non devono sparire: i muri, i parapetti, i
+// battiscopa, i dorsi dei libri e le palline sono l'unica cosa che oggi non
+// costa una chiamata a testa, e tornare indietro sarebbe un peggioramento.
+const INSTANCED_FLOOR = 27;
+
+if (budget.meshes > CEILING.meshes) problems.push(`mesh con geometria: ${budget.meshes}, sopra il tetto di ${CEILING.meshes}`);
+if (budget.geometries > CEILING.geometries) problems.push(`geometrie distinte: ${budget.geometries}, sopra il tetto di ${CEILING.geometries}`);
+if (budget.materials > CEILING.materials) problems.push(`materiali distinti: ${budget.materials}, sopra il tetto di ${CEILING.materials}`);
+if (budget.instanced < INSTANCED_FLOOR) problems.push(`mesh istanziate: ${budget.instanced}, sotto il minimo di ${INSTANCED_FLOOR}`);
+
 const stats = world.STATS;
 if (problems.length) {
   console.error(`harness: ${problems.length} errors`);
   problems.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${shoreInfo.props} shore props with ${shoreInfo.waves} waves starting at ${shoreInfo.group.z} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the shore, less motion ok, ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows, ${drapes.length} drapes in ${blackLodges.length} black lodges and ${bowls.length} basins in ${whiteLodges.length} white ones`);
+console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${shoreInfo.props} shore props with ${shoreInfo.waves} waves starting at ${shoreInfo.group.z} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the shore, less motion ok, ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows, ${drapes.length} drapes in ${blackLodges.length} black lodges and ${bowls.length} basins in ${whiteLodges.length} white ones, ${budget.meshes} meshes with geometry (${budget.geometries} distinct, ${budget.materials} materials, ${budget.instanced} instanced)`);
