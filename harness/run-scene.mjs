@@ -706,7 +706,9 @@ const budget = (() => {
   return { meshes, instanced, geometries: geometries.size, materials: materials.size };
 })();
 
-const CEILING = { meshes: 8800, geometries: 8600, materials: 4000 };
+// Le geometrie sono scese da 8.512 a 583 quando si e' smesso di costruirne una
+// per arredo: il tetto scende con loro, altrimenti il guadagno non e' protetto.
+const CEILING = { meshes: 8800, geometries: 700, materials: 4000 };
 // Le mesh istanziate che ci sono non devono sparire: i muri, i parapetti, i
 // battiscopa, i dorsi dei libri e le palline sono l'unica cosa che oggi non
 // costa una chiamata a testa, e tornare indietro sarebbe un peggioramento.
@@ -714,6 +716,9 @@ const INSTANCED_FLOOR = 27;
 
 if (budget.meshes > CEILING.meshes) problems.push(`mesh con geometria: ${budget.meshes}, sopra il tetto di ${CEILING.meshes}`);
 if (budget.geometries > CEILING.geometries) problems.push(`geometrie distinte: ${budget.geometries}, sopra il tetto di ${CEILING.geometries}`);
+// La condivisione deve mordere: sotto le mille geometrie per 8.726 mesh vuol dire
+// che la cache sta lavorando davvero.
+if (!(budget.geometries * 8 < budget.meshes)) problems.push(`geometrie non condivise: ${budget.geometries} per ${budget.meshes} mesh`);
 if (budget.materials > CEILING.materials) problems.push(`materiali distinti: ${budget.materials}, sopra il tetto di ${CEILING.materials}`);
 if (budget.instanced < INSTANCED_FLOOR) problems.push(`mesh istanziate: ${budget.instanced}, sotto il minimo di ${INSTANCED_FLOOR}`);
 

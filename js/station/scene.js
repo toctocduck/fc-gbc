@@ -24,6 +24,7 @@ import { placePresence } from './presence.js';
 import { makePropBuilder } from './decor.js';
 import { paintNeon } from './neon.js';
 import { textureFor, textureRepeat } from './remote.js';
+import { createGeometryCache } from './geometry.js';
 
 // Il disegno del neon vive in neon.js, senza three: qui si riesporta perche' il
 // resto della scena e gli arredi lo usano da sempre da questo modulo.
@@ -377,6 +378,11 @@ export function createScene(canvas, options = {}) {
   // e di una ventina di luci, e chiedere al sistema la scheda parsimoniosa era
   // una richiesta che il disegno smentiva. La parsimonia si fa con la nebbia e
   // con i pixel grossi, non lasciando che il lavoro finisca sull'integrata.
+  // Le geometrie si chiedono per misura: i pavimenti di due stanze uguali sono
+  // lo stesso piano, non due (vedi geometry.js). Il mare resta fuori perche' lo
+  // si anima vertice per vertice.
+  const geo = createGeometryCache(THREE);
+
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(1);
   renderer.setSize(RES.w, RES.h, false);
@@ -416,7 +422,7 @@ export function createScene(canvas, options = {}) {
     ctx.fillRect(0, 0, w, h);
   });
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(SKY_RADIUS, 16, 12),
+    geo.sphere(SKY_RADIUS, 16, 12),
     new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false, depthWrite: false }),
   );
   // La stazione non e' quadrata: il centro della pianta e' il centro della
@@ -459,7 +465,7 @@ export function createScene(canvas, options = {}) {
   const skyline = new THREE.Group();
   skylineBlocks().forEach((block) => {
     const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(block.width, block.height, block.depth),
+      geo.box(block.width, block.height, block.depth),
       skylineMaterial,
     );
     mesh.position.set(block.x, block.height / 2 - 0.4, block.z);
@@ -484,7 +490,7 @@ export function createScene(canvas, options = {}) {
   // Fondo sotto tutto: se un buco nella pianta si vede, si vede nero, non bianco.
   // Sta sotto il fondo delle vasche, altrimenti coprirebbe l'acqua.
   const base = new THREE.Mesh(
-    new THREE.PlaneGeometry(worldW, worldD),
+    geo.plane(worldW, worldD),
     new THREE.MeshBasicMaterial({ color: COLORS.fog }),
   );
   base.rotation.x = -Math.PI / 2;
@@ -507,7 +513,7 @@ export function createScene(canvas, options = {}) {
     map.wrapT = THREE.RepeatWrapping;
     map.repeat.set(Math.max(1, width / 3.2), Math.max(1, depth / 3.2));
     const piece = new THREE.Mesh(
-      new THREE.PlaneGeometry(width, depth),
+      geo.plane(width, depth),
       new THREE.MeshLambertMaterial({ map }),
     );
     const floorUrl = textureFor(room.theme.id, 'floor');
@@ -543,7 +549,7 @@ export function createScene(canvas, options = {}) {
     // subito che mancava il cielo.
     if (!room.ceiling) return;
     const ceiling = new THREE.Mesh(
-      new THREE.PlaneGeometry(width, depth),
+      geo.plane(width, depth),
       new THREE.MeshLambertMaterial({ color: room.theme.ceil }),
     );
     ceiling.rotation.x = Math.PI / 2;
@@ -575,8 +581,8 @@ export function createScene(canvas, options = {}) {
   const naveBar = (along, fix, centre, width, y0, y1, thickness, material, arch = false) => {
     const height = Math.max(0.02, y1 - y0);
     const size = along === 'x'
-      ? new THREE.BoxGeometry(width, height, thickness)
-      : new THREE.BoxGeometry(thickness, height, width);
+      ? geo.box(width, height, thickness)
+      : geo.box(thickness, height, width);
     const mesh = new THREE.Mesh(size, material);
     mesh.position.set(
       along === 'x' ? centre : fix,
@@ -720,7 +726,7 @@ export function createScene(canvas, options = {}) {
     if (nave.rose) {
       if (!roseMap) roseMap = rosone();
       const rose = new THREE.Mesh(
-        new THREE.CircleGeometry(nave.rose.radius, 16),
+        geo.circle(nave.rose.radius, 16),
         new THREE.MeshBasicMaterial({ map: roseMap }),
       );
       const spot = at(0.3, 0);
@@ -732,7 +738,7 @@ export function createScene(canvas, options = {}) {
       rose.userData.rose = { room: nave.room, y: nave.rose.y, radius: nave.rose.radius };
       scene.add(rose);
       // La ghiera di pietra intorno al vetro.
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(nave.rose.radius + 0.09, 0.12, 6, 14), naveDark);
+      const ring = new THREE.Mesh(geo.torus(nave.rose.radius + 0.09, 0.12, 6, 14), naveDark);
       ring.position.copy(rose.position);
       ring.rotation.copy(rose.rotation);
       scene.add(ring);
@@ -762,7 +768,7 @@ export function createScene(canvas, options = {}) {
     const cx = (b.x0 + b.x1) / 2;
     const cz = (b.z0 + b.z1) / 2;
 
-    const bottom = new THREE.Mesh(new THREE.PlaneGeometry(bw, bd), tileMaterial);
+    const bottom = new THREE.Mesh(geo.plane(bw, bd), tileMaterial);
     bottom.rotation.x = -Math.PI / 2;
     bottom.position.set(cx, -b.depth, cz);
     scene.add(bottom);
@@ -776,7 +782,7 @@ export function createScene(canvas, options = {}) {
       { w: 0.12, d: bd, x: b.x1, z: cz },
     ];
     wallsOfPool.forEach((side) => {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(side.w, b.depth, side.d), tileMaterial);
+      const wall = new THREE.Mesh(geo.box(side.w, b.depth, side.d), tileMaterial);
       wall.position.set(side.x, -b.depth / 2, side.z);
       scene.add(wall);
     });
@@ -792,7 +798,7 @@ export function createScene(canvas, options = {}) {
       { w: coping, d: bd, x: b.x0 - coping / 2, z: cz },
       { w: coping, d: bd, x: b.x1 + coping / 2, z: cz },
     ].forEach((side) => {
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(side.w, 0.07, side.d), stoneMaterial);
+      const edge = new THREE.Mesh(geo.box(side.w, 0.07, side.d), stoneMaterial);
       edge.position.set(side.x, 0.035, side.z);
       scene.add(edge);
     });
@@ -800,11 +806,11 @@ export function createScene(canvas, options = {}) {
     // L'acqua arriva alla sponda: prima restava 12 cm dentro, e quel filo di
     // piastrella intorno al pelo dell'acqua era la seconda cosa che faceva
     // sembrare la vasca separata dal resto della stanza.
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(bw - 0.02, bd - 0.02), waterMaterial);
+    const water = new THREE.Mesh(geo.plane(bw - 0.02, bd - 0.02), waterMaterial);
     water.rotation.x = -Math.PI / 2;
     water.position.set(cx, b.water, cz);
     scene.add(water);
-    const sheen = new THREE.Mesh(new THREE.PlaneGeometry(bw - 0.02, bd - 0.02), waterTopMaterial);
+    const sheen = new THREE.Mesh(geo.plane(bw - 0.02, bd - 0.02), waterTopMaterial);
     sheen.rotation.x = -Math.PI / 2;
     sheen.position.set(cx, b.water + 0.01, cz);
     scene.add(sheen);
@@ -828,23 +834,23 @@ export function createScene(canvas, options = {}) {
     const cx = (canal.x0 + canal.x1) / 2;
     const cz = (canal.z0 + canal.z1) / 2;
 
-    const bottom = new THREE.Mesh(new THREE.PlaneGeometry(length, width), tileMaterial);
+    const bottom = new THREE.Mesh(geo.plane(length, width), tileMaterial);
     bottom.rotation.x = -Math.PI / 2;
     bottom.position.set(cx, -canal.depth, cz);
     scene.add(bottom);
 
     // Solo le due sponde lunghe: i lati corti sono aperti, per definizione.
     [canal.z0, canal.z1].forEach((z) => {
-      const side = new THREE.Mesh(new THREE.BoxGeometry(length, canal.depth, 0.12), tileMaterial);
+      const side = new THREE.Mesh(geo.box(length, canal.depth, 0.12), tileMaterial);
       side.position.set(cx, -canal.depth / 2, z);
       scene.add(side);
     });
 
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(length, width - 0.02), waterMaterial);
+    const water = new THREE.Mesh(geo.plane(length, width - 0.02), waterMaterial);
     water.rotation.x = -Math.PI / 2;
     water.position.set(cx, canal.water, cz);
     scene.add(water);
-    const sheen = new THREE.Mesh(new THREE.PlaneGeometry(length, width - 0.02), waterTopMaterial);
+    const sheen = new THREE.Mesh(geo.plane(length, width - 0.02), waterTopMaterial);
     sheen.rotation.x = -Math.PI / 2;
     sheen.position.set(cx, canal.water + 0.01, cz);
     scene.add(sheen);
@@ -852,10 +858,10 @@ export function createScene(canvas, options = {}) {
     // Le due estremita': una fessura scura sotto il pelo dell'acqua e un filo di
     // luce sopra. E' tutto quello che serve per far leggere uno sfioro.
     [[canal.x0, 1], [canal.x1, -1]].forEach(([x, sign]) => {
-      const slot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.62, width), slotMaterial);
+      const slot = new THREE.Mesh(geo.box(0.16, 0.62, width), slotMaterial);
       slot.position.set(x - sign * 0.02, canal.water - 0.16, cz);
       scene.add(slot);
-      const lip = new THREE.Mesh(new THREE.PlaneGeometry(0.34, width - 0.16), slipMaterial);
+      const lip = new THREE.Mesh(geo.plane(0.34, width - 0.16), slipMaterial);
       lip.rotation.x = -Math.PI / 2;
       lip.position.set(x - sign * 0.2, canal.water + 0.006, cz);
       scene.add(lip);
@@ -869,7 +875,7 @@ export function createScene(canvas, options = {}) {
   thresholdMap.wrapT = THREE.RepeatWrapping;
   thresholdMap.repeat.set(1, 1);
   const thresholdMaterial = new THREE.MeshLambertMaterial({ map: thresholdMap });
-  const doorFloor = new THREE.PlaneGeometry(CELL, CELL);
+  const doorFloor = geo.plane(CELL, CELL);
   for (let y = 1; y < GRID_H - 1; y += 1) {
     for (let x = 1; x < GRID_W - 1; x += 1) {
       const cx = (x + 0.5) * CELL;
@@ -896,7 +902,7 @@ export function createScene(canvas, options = {}) {
   DOOR_CHEEKS.forEach((cheek) => {
     const width = cheek.x1 - cheek.x0;
     const depth = cheek.z1 - cheek.z0;
-    const jamb = new THREE.Mesh(new THREE.BoxGeometry(width, JAMB_H, depth), jambMaterial);
+    const jamb = new THREE.Mesh(geo.box(width, JAMB_H, depth), jambMaterial);
     jamb.position.set((cheek.x0 + cheek.x1) / 2, JAMB_H / 2, (cheek.z0 + cheek.z1) / 2);
     scene.add(jamb);
   });
@@ -913,7 +919,7 @@ export function createScene(canvas, options = {}) {
     ].filter(Boolean);
     const top = around.length ? Math.max(...around.map((room) => room.height)) : WALL_H - 0.4;
     const block = new THREE.Mesh(
-      new THREE.BoxGeometry(CELL, Math.max(0.2, top - JAMB_H), CELL),
+      geo.box(CELL, Math.max(0.2, top - JAMB_H), CELL),
       lintelMaterial,
     );
     block.position.set(door.x, (top + JAMB_H) / 2, door.z);
@@ -923,7 +929,7 @@ export function createScene(canvas, options = {}) {
   // Muri: una sola geometria instanziata, colore per cella preso dalla prima
   // stanza che la parete chiude. Una parete condivisa da due stanze tiene uno dei
   // due colori: e' il prezzo di un solo draw call invece di trecento.
-  const wallGeometry = new THREE.BoxGeometry(CELL, WALL_H, CELL);
+  const wallGeometry = geo.box(CELL, WALL_H, CELL);
   const tallCells = WALL_CELLS.filter((cell) => wallHeightAt(cell.x, cell.y) >= WALL_H
     && !CANAL_CELLS.has(`${cell.x},${cell.y}`));
   const matrix = new THREE.Matrix4();
@@ -975,7 +981,7 @@ export function createScene(canvas, options = {}) {
     canal.cells.forEach((cell) => {
       const height = Math.max(CANAL_HEAD + 0.4, wallHeightAt(cell.x, cell.y));
       const block = new THREE.Mesh(
-        new THREE.BoxGeometry(CELL, height - CANAL_HEAD, CELL),
+        geo.box(CELL, height - CANAL_HEAD, CELL),
         jambMaterial,
       );
       block.position.set((cell.x + 0.5) * CELL, (height + CANAL_HEAD) / 2, (cell.y + 0.5) * CELL);
@@ -987,7 +993,7 @@ export function createScene(canvas, options = {}) {
   // cimasa in pietra sopra, che e' quello che li fa leggere come un muro di
   // recinzione e non come un muro tagliato a meta'.
   if (LOW_WALLS.length) {
-    const parapetGeometry = new THREE.BoxGeometry(CELL, 1, CELL);
+    const parapetGeometry = geo.box(CELL, 1, CELL);
     const parapetMaterial = new THREE.MeshLambertMaterial({ map: wallTexture() });
     const parapets = new THREE.InstancedMesh(parapetGeometry, parapetMaterial, LOW_WALLS.length);
     const copingMaterial = new THREE.MeshLambertMaterial({ color: 0x6f7480 });
@@ -1001,7 +1007,7 @@ export function createScene(canvas, options = {}) {
       const room = roomAt((cell.x + 0.5) * CELL, (cell.y + 0.5) * CELL);
       tint.setHex(room ? room.theme.wall : COLORS.wall);
       parapets.setColorAt(index, tint);
-      const coping = new THREE.Mesh(new THREE.BoxGeometry(CELL, 0.12, CELL + 0.08), copingMaterial);
+      const coping = new THREE.Mesh(geo.box(CELL, 0.12, CELL + 0.08), copingMaterial);
       coping.position.set((cell.x + 0.5) * CELL, cell.height + 0.06, (cell.y + 0.5) * CELL);
       scene.add(coping);
     });
@@ -1013,7 +1019,7 @@ export function createScene(canvas, options = {}) {
   // Battiscopa: una mesh sola per tutte le pareti. 18 cm di altezza bastano a
   // far leggere dove finisce il pavimento e a dare la misura di una stanza.
   if (SKIRTS.length) {
-    const skirtGeometry = new THREE.BoxGeometry(CELL, 0.18, 0.06);
+    const skirtGeometry = geo.box(CELL, 0.18, 0.06);
     const skirtMaterial = new THREE.MeshLambertMaterial({ color: 0x171220 });
     const skirtMesh = new THREE.InstancedMesh(skirtGeometry, skirtMaterial, SKIRTS.length);
     const skirtMatrix = new THREE.Matrix4();
@@ -1034,7 +1040,7 @@ export function createScene(canvas, options = {}) {
   // e ogni parete lunga prende una riga orizzontale che la fa leggere come
   // pannellata invece che come una lastra liscia.
   if (SKIRTS.length) {
-    const dadoGeometry = new THREE.BoxGeometry(CELL, 0.07, 0.05);
+    const dadoGeometry = geo.box(CELL, 0.07, 0.05);
     const dadoMaterial = new THREE.MeshLambertMaterial({ color: 0x171220 });
     const dadoMesh = new THREE.InstancedMesh(dadoGeometry, dadoMaterial, SKIRTS.length);
     const dadoMatrix = new THREE.Matrix4();
@@ -1104,12 +1110,12 @@ export function createScene(canvas, options = {}) {
     // targa appoggiata a una stecca in mezzo a una stanza.
     const group = new THREE.Group();
     const back = new THREE.Mesh(
-      new THREE.BoxGeometry(width, height, 0.02),
+      geo.box(width, height, 0.02),
       new THREE.MeshLambertMaterial({ color: 0x6f5a16 }),
     );
     group.add(back);
     const face = new THREE.Mesh(
-      new THREE.PlaneGeometry(width, height),
+      geo.plane(width, height),
       new THREE.MeshBasicMaterial({ map }),
     );
     face.position.z = 0.012;
@@ -1178,7 +1184,7 @@ export function createScene(canvas, options = {}) {
     });
     // Una geometria, un materiale, una mesh: le palline sono tutte la stessa
     // sfera, cambiano solo per posa e colore, che vivono nelle matrici.
-    const ballGeometry = new THREE.SphereGeometry(1, 6, 4);
+    const ballGeometry = geo.sphere(1, 6, 4);
     const ballMaterial = new THREE.MeshLambertMaterial({ color: 0xffffff });
     const ballMesh = new THREE.InstancedMesh(ballGeometry, ballMaterial, Math.max(1, balls.length));
     const ballDummy = new THREE.Object3D();
@@ -1199,7 +1205,7 @@ export function createScene(canvas, options = {}) {
   }
   // Tutti i dorsi dei dischi in una sola mesh instanziata: centinaia di scatole
   // costano un draw call, che su una scheda qualsiasi del 1995 era gia' troppo.
-  const spineGeometry = new THREE.BoxGeometry(1, 1, 1);
+  const spineGeometry = geo.box(1, 1, 1);
   const spineMaterial = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const spineMesh = new THREE.InstancedMesh(spineGeometry, spineMaterial, Math.max(1, spines.length));
   const dummy = new THREE.Object3D();
@@ -1278,21 +1284,21 @@ export function createScene(canvas, options = {}) {
     if (item.outdoor) return;
     const drop = Math.max(0.3, (item.ceil || item.y + 1) - (item.y + 0.1));
     const cord = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.012, 0.012, drop, 4),
+      geo.cylinder(0.012, 0.012, drop, 4),
       new THREE.MeshLambertMaterial({ color: 0x141019 }),
     );
     cord.position.set(item.x, item.y + drop / 2 + 0.1, item.z);
     scene.add(cord);
 
     const shade = new THREE.Mesh(
-      new THREE.ConeGeometry(0.26, 0.2, 8, 1, true),
+      geo.cone(0.26, 0.2, 8, 1, true),
       new THREE.MeshLambertMaterial({ color: 0x1b1526, side: THREE.DoubleSide }),
     );
     shade.position.set(item.x, item.y + 0.1, item.z);
     scene.add(shade);
 
     const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.09, 6, 4),
+      geo.sphere(0.09, 6, 4),
       new THREE.MeshBasicMaterial({ color: item.color }),
     );
     bulb.position.set(item.x, item.y + 0.1, item.z);
@@ -1362,7 +1368,7 @@ export function createScene(canvas, options = {}) {
     ctx.fillRect(w * 0.53, h * 0.66, w * 0.11, h * 0.32);
   });
   const figure = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.95, 1.9),
+    geo.plane(0.95, 1.9),
     new THREE.MeshBasicMaterial({
       map: figureTexture, transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide,
     }),
@@ -1430,7 +1436,7 @@ export function createScene(canvas, options = {}) {
   sandMap.wrapT = THREE.RepeatWrapping;
   sandMap.repeat.set(sandW / 5, sandD / 4.5);
   const sand = new THREE.Mesh(
-    new THREE.PlaneGeometry(sandW, sandD),
+    geo.plane(sandW, sandD),
     new THREE.MeshLambertMaterial({ map: sandMap }),
   );
   sand.rotation.x = -Math.PI / 2;
@@ -1441,7 +1447,7 @@ export function createScene(canvas, options = {}) {
   // stanze, quindi non hanno pavimento: senza questo pezzo, uscendo dalla porta
   // si camminerebbe sul vuoto per sei metri e mezzo.
   const tongue = new THREE.Mesh(
-    new THREE.PlaneGeometry(CELL, 9.6),
+    geo.plane(CELL, 9.6),
     new THREE.MeshLambertMaterial({ map: sandMap }),
   );
   tongue.rotation.x = -Math.PI / 2;
@@ -1450,7 +1456,7 @@ export function createScene(canvas, options = {}) {
 
   // La battigia: la stessa sabbia ma bagnata, piu' scura, dove arriva la schiuma.
   const wetSand = new THREE.Mesh(
-    new THREE.PlaneGeometry(sandW, 6.4),
+    geo.plane(sandW, 6.4),
     new THREE.MeshLambertMaterial({ color: 0x9c8b70 }),
   );
   wetSand.rotation.x = -Math.PI / 2;
@@ -1475,7 +1481,7 @@ export function createScene(canvas, options = {}) {
   plankMap.wrapT = THREE.RepeatWrapping;
   plankMap.repeat.set(1, sandD / 1.5);
   const walkway = new THREE.Mesh(
-    new THREE.BoxGeometry(2.6, 0.09, sandD - 0.6),
+    geo.box(2.6, 0.09, sandD - 0.6),
     new THREE.MeshLambertMaterial({ map: plankMap }),
   );
   walkway.position.set(0, 0.045, (sandD - 0.6) / 2);
@@ -1485,7 +1491,7 @@ export function createScene(canvas, options = {}) {
   // accende i fianchi e lascia il resto nero. Di notte e' un muro, e va bene:
   // e' quello che si vede da una spiaggia d'inverno.
   const waves = seaWaves(WAVES);
-  const seaGeo = new THREE.PlaneGeometry(seaW, seaD, SEGMENTS.x, SEGMENTS.z);
+  const seaGeo = new THREE.PlaneGeometry(seaW, seaD, SEGMENTS.x, SEGMENTS.z); // animata: mai condivisa
   const seaMaterial = new THREE.MeshPhongMaterial({
     color: 0x243038, specular: 0x8ea4b0, shininess: 52, flatShading: false,
   });
@@ -1515,7 +1521,7 @@ export function createScene(canvas, options = {}) {
   const foamMaterial = new THREE.MeshBasicMaterial({
     map: foamMap, transparent: true, opacity: 0.4, depthWrite: false,
   });
-  const foam = new THREE.Mesh(new THREE.PlaneGeometry(seaW, 7), foamMaterial);
+  const foam = new THREE.Mesh(geo.plane(seaW, 7), foamMaterial);
   foam.rotation.x = -Math.PI / 2;
   foam.position.set(sandCX, 0.03, waterline + 3.2);
   shore.add(foam);
@@ -1527,7 +1533,7 @@ export function createScene(canvas, options = {}) {
     const width = bar.x1 - bar.x0;
     const depth = bar.z1 - bar.z0;
     const box = new THREE.Mesh(
-      new THREE.BoxGeometry(width, bar.height, depth),
+      geo.box(width, bar.height, depth),
       new THREE.MeshBasicMaterial({ color: bar.color }),
     );
     box.position.set((bar.x0 + bar.x1) / 2, bar.height / 2 - 0.4, (bar.z0 + bar.z1) / 2);
@@ -1545,7 +1551,7 @@ export function createScene(canvas, options = {}) {
     if (prop.kind === 'walkway') return;              // gia' costruita sopra
     if (prop.kind === 'puddle') {
       const puddle = new THREE.Mesh(
-        new THREE.PlaneGeometry(width, depth),
+        geo.plane(width, depth),
         new THREE.MeshBasicMaterial({ color: 0x2b3a44, transparent: true, opacity: 0.85 }),
       );
       puddle.rotation.x = -Math.PI / 2;
@@ -1554,7 +1560,7 @@ export function createScene(canvas, options = {}) {
       return;
     }
     if (prop.kind === 'rock') {
-      const rock = new THREE.Mesh(new THREE.BoxGeometry(width, prop.height, depth), shoreMat(prop.color));
+      const rock = new THREE.Mesh(geo.box(width, prop.height, depth), shoreMat(prop.color));
       rock.position.set(cx, prop.height / 2, cz);
       rock.rotation.y = 0.2;
       shore.add(rock);
@@ -1563,11 +1569,11 @@ export function createScene(canvas, options = {}) {
     if (prop.kind === 'umbrellas') {
       // Gli ombrelloni chiusi, legati a fascio: tre cilindri piegati e una legatura.
       for (let i = 0; i < 3; i += 1) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, prop.height, 6), shoreMat(prop.color));
+        const pole = new THREE.Mesh(geo.cylinder(0.11, 0.13, prop.height, 6), shoreMat(prop.color));
         pole.position.set(prop.x0 + 0.8 + i * 1.6, prop.height / 2, cz);
         pole.rotation.z = 0.16 - i * 0.08;
         shore.add(pole);
-        const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.3, 6), shoreMat(0x6c5b45));
+        const wrap = new THREE.Mesh(geo.cylinder(0.13, 0.13, 0.3, 6), shoreMat(0x6c5b45));
         wrap.position.set(prop.x0 + 0.8 + i * 1.6, prop.height * 0.42, cz);
         wrap.rotation.z = 0.16 - i * 0.08;
         shore.add(wrap);
@@ -1575,7 +1581,7 @@ export function createScene(canvas, options = {}) {
       return;
     }
     if (prop.kind === 'bin') {
-      const bin = new THREE.Mesh(new THREE.CylinderGeometry(width / 2, width / 2.3, prop.height, 8), shoreMat(prop.color));
+      const bin = new THREE.Mesh(geo.cylinder(width / 2, width / 2.3, prop.height, 8), shoreMat(prop.color));
       bin.position.set(cx, prop.height / 2, cz);
       shore.add(bin);
       return;
@@ -1583,31 +1589,31 @@ export function createScene(canvas, options = {}) {
     if (prop.kind === 'tower') {
       // La torretta del bagnino: quattro gambe, una piattaforma, una ringhiera.
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, prop.height - 1, 0.16), shoreMat(0x7d6b56));
+        const leg = new THREE.Mesh(geo.box(0.16, prop.height - 1, 0.16), shoreMat(0x7d6b56));
         leg.position.set(cx + sx * (width / 2 - 0.2), (prop.height - 1) / 2, cz + sz * (depth / 2 - 0.2));
         shore.add(leg);
       });
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(width, 0.18, depth), shoreMat(prop.color));
+      const deck = new THREE.Mesh(geo.box(width, 0.18, depth), shoreMat(prop.color));
       deck.position.set(cx, prop.height - 1, cz);
       shore.add(deck);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 0.4, 0.12, depth + 0.4), snowCover);
+      const roof = new THREE.Mesh(geo.box(width + 0.4, 0.12, depth + 0.4), snowCover);
       roof.position.set(cx, prop.height + 0.9, cz);
       shore.add(roof);
       [[-1, 0], [1, 0]].forEach(([sx]) => {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1, 0.1), shoreMat(0x7d6b56));
+        const post = new THREE.Mesh(geo.box(0.1, 1, 0.1), shoreMat(0x7d6b56));
         post.position.set(cx + sx * (width / 2 - 0.15), prop.height - 0.5, cz + depth / 2 - 0.15);
         shore.add(post);
       });
       return;
     }
     // Il bagno chiuso e la fila di cabine: una scatola con le serrande.
-    const box = new THREE.Mesh(new THREE.BoxGeometry(width, prop.height, depth), shoreMat(prop.color));
+    const box = new THREE.Mesh(geo.box(width, prop.height, depth), shoreMat(prop.color));
     box.position.set(cx, prop.height / 2, cz);
     shore.add(box);
     const shutters = Math.max(1, Math.round(width / 2.2));
     for (let i = 0; i < shutters; i += 1) {
       const shutter = new THREE.Mesh(
-        new THREE.BoxGeometry(Math.min(1.8, width / shutters - 0.3), prop.height * 0.62, 0.08),
+        geo.box(Math.min(1.8, width / shutters - 0.3), prop.height * 0.62, 0.08),
         shoreMat(0x6d7c85),
       );
       shutter.position.set(
@@ -1619,7 +1625,7 @@ export function createScene(canvas, options = {}) {
     }
     // Un filo di neve sul tetto: e' febbraio, e il vento ha portato la sabbia.
     if (prop.kind === 'bagno' || prop.kind === 'hut') {
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(width + 0.3, 0.1, depth + 0.3), snowCover);
+      const cap = new THREE.Mesh(geo.box(width + 0.3, 0.1, depth + 0.3), snowCover);
       cap.position.set(cx, prop.height + 0.05, cz);
       shore.add(cap);
     }
@@ -1629,15 +1635,15 @@ export function createScene(canvas, options = {}) {
   const gullMaterial = new THREE.MeshLambertMaterial({ color: 0xe8ecef, side: THREE.DoubleSide });
   const gulls = GULLS.map((gull) => {
     const group = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.13, 0.34), gullMaterial);
+    const body = new THREE.Mesh(geo.box(0.16, 0.13, 0.34), gullMaterial);
     group.add(body);
     [-1, 1].forEach((side) => {
-      const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.16), gullMaterial);
+      const wing = new THREE.Mesh(geo.plane(0.42, 0.16), gullMaterial);
       wing.position.set(side * 0.27, 0.03, -0.02);
       wing.rotation.z = side * 0.22;
       group.add(wing);
     });
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.1), gullMaterial);
+    const head = new THREE.Mesh(geo.box(0.09, 0.09, 0.1), gullMaterial);
     head.position.set(0, 0.11, -0.18);
     group.add(head);
     group.position.set(gull.x, 0.14, gull.z);

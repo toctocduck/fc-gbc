@@ -57,8 +57,9 @@ Nothing teleports, nothing loads: the rooms, the courtyards, the fog and the sho
 - Torch, silhouette, listening, iPod and playlist are separate small modules with numbers only, so they can be
   tested in Node.
 - The scene has a budget, not a hope: `harness/run-scene.mjs` counts the meshes, the distinct geometries and the
-  materials it builds, prints them on every run, and fails when they grow. 8,726 meshes is the ceiling on
-  everything else, and it is written down instead of estimated.
+  materials it builds, prints them on every run, and fails when they grow or when the geometry stops being shared.
+  8,726 meshes is the ceiling on everything else, and it is written down instead of estimated.
+- Geometries are shared by measurement, not built per prop: 8,512 distinct became 583 with the scene unchanged.
 
 ## Repository
 

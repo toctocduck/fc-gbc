@@ -513,14 +513,23 @@ matters: a hand object stays at the same screen fraction on every shape, 32:9 in
 
 ## The budget of the scene
 
-The scene is 8,726 meshes, each with its own geometry (8,512 distinct) and its own material (3,904): props are built
-a box at a time and nothing is shared or merged, so the number of meshes and the number of draw calls are the same
-number, and the only instanced things are the walls, the parapets, the skirtings, the book spines and the balls (27
-`InstancedMesh`). That is the ceiling on everything else — the lighting, the resolution, more rooms — and it was an
-estimate until it was measured. `harness/run-scene.mjs` now walks the built graph, prints the four numbers on every
-run and fails when they go over `CEILING`, or when the instanced meshes drop below 27. The ceilings are today's
-numbers plus a margin, not a target: a new prop or a new theme has to be a conscious decision, and the day geometry
-is merged the numbers fall and the line falls with them.
+The scene is 8,726 meshes and 3,874 materials: props are built a piece at a time and each piece is its own mesh with
+its own material, so the number of meshes and the number of draw calls are the same number. That is the ceiling on
+everything else — the lighting, the resolution, more rooms — and it was an estimate until it was measured.
+
+The geometries, though, are no longer one per piece. They used to be 8,512, most of them identical two by two: chair
+number 300 and chair number 12 have the same measurements and lived in two buffers. `js/station/geometry.js` takes a
+geometry by measurement and keeps it, and the 195 constructions in `decor.js` and the 59 in `scene.js` now ask for one
+instead of building one. It is safe because no geometry in the scene is modified after creation — the transformations
+live on the mesh, not on the geometry — and the sea is the one exception, because it is animated vertex by vertex, so
+it keeps its own. Measurements: 8,512 distinct geometries became 583, with the meshes unchanged. That is memory and
+load time, not draw calls: the merge by material is still to come, and it needs a palette of shared materials with
+per-vertex colour, which is the change nobody can check without looking at the screen.
+
+`harness/run-scene.mjs` walks the built graph, prints the four numbers on every run and fails when they go over
+`CEILING`, when the instanced meshes drop below 27, or when the geometry stops being shared (fewer than eight meshes
+per geometry). The ceilings are today's numbers plus a margin, not a target: a new prop or a new theme has to be a
+conscious decision, and the day geometry is merged the numbers fall and the line falls with them.
 
 ## Words and reduced motion
 
