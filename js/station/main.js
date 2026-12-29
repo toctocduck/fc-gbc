@@ -5,7 +5,7 @@
 // un tasto per salvare il brano che piace. Alla fine della camminata, davanti
 // alla porta in fondo, si scarica la scaletta come .m3u. Il file si costruisce
 // qui nel browser: nessun server, nessun account.
-import { KEYS, RUN, TURN } from './config.js';
+import { KEYS, RES, RUN, TURN } from './config.js';
 import { SPAWN, validateStation, roomAt, inShore, ROOMS } from './world.js';
 import { createViewer, stepViewer, focusExit, backToStart } from './sim.js';
 import { createHud } from './hud.js';
@@ -15,8 +15,10 @@ import { createKeyState, keyName } from './keys.js';
 import { createTorch } from './torch.js';
 import { createListener } from './listen.js';
 import { loadCatalog, totalTracks } from '../catalog.js';
+import { frameSize } from './viewport.js';
 
 const SAVED_KEY = 'fc-station-saved';
+const VOLUME_KEY = 'fc-station-volume';
 
 // Da dove arriva three.js. Due CDN perche' il primo puo' essere bloccato da una
 // estensione, da un firewall o da un disservizio, e il negozio non deve cadere
@@ -31,6 +33,11 @@ const canvas = document.getElementById('screen');
 // un problema: la camminata comincia lo stesso al primo clic sul canvas.
 const startButton = document.getElementById('start-go');
 const startScreen = document.getElementById('start');
+// Il lock del puntatore non esiste sempre: in un iframe senza il permesso, o
+// dietro una policy, requestPointerLock manca del tutto. Quando manca lo si sa
+// da qui, e la riga in fondo lo dice invece di chiedere un clic che non porta a
+// niente.
+const lockable = Boolean(canvas && typeof canvas.requestPointerLock === 'function');
 
 function readSaved() {
   try {
@@ -50,7 +57,31 @@ function writeSaved(ids) {
   }
 }
 
+// Il volume scelto con + e - sopravvive alla ricarica come i preferiti, e per la
+// stessa ragione: e' una scelta di chi ascolta, non una messa a punto del gioco.
+function readVolume() {
+  try {
+    const raw = globalThis.localStorage?.getItem(VOLUME_KEY);
+    const value = raw === null || raw === undefined ? NaN : Number(raw);
+    if (!Number.isFinite(value)) return 0.85;
+    return Math.max(0, Math.min(1, value));
+  } catch (error) {
+    return 0.85;
+  }
+}
+
+function writeVolume(value) {
+  try {
+    globalThis.localStorage?.setItem(VOLUME_KEY, String(value));
+  } catch (error) {
+    // modalita' privata: il volume vale per questa visita e basta
+  }
+}
+
 const audio = createStationAudio();
+// Il volume salvato vale da subito, prima che esista un brano: cosi' la prima
+// traccia parte gia' al livello scelto l'altra sera.
+audio.setVolume(readVolume());
 const viewer = createViewer(SPAWN);
 const input = createKeyState(KEYS);
 // La torcia e l'ascolto: due regole piccole, tenute fuori dalla scena e fuori
@@ -85,6 +116,14 @@ let saidListHint = false;
 let laps = 0;
 let last = 0;
 let look = { x: 0, y: 0 };
+// Guardare trascinando: l'alternativa al lock. `draggedLook` dice che ci si e'
+// riusciti almeno una volta, e serve a smettere di spiegarlo.
+let dragging = false;
+let draggedLook = false;
+let dragAt = { x: 0, y: 0 };
+// Il browser ha risposto di no al lock: non e' la stessa cosa che non averlo
+// chiesto, e la riga in fondo deve saperlo.
+let lockDenied = false;
 
 const hud = createHud({
   onClose: () => {
@@ -192,17 +231,33 @@ function persistSaved() {
   hud.setSaved(playlist.favourites().length, playlist.size);
 }
 
+// Quanti brani di fila non sono partiti. Non e' un contatore da mostrare: e' la
+// differenza fra un brano rotto e una rete rotta. Il primo si salta, il secondo
+// si salta, al terzo si smette di correre e lo si dice.
+let audioFailures = 0;
+
 function playTrack(track) {
   if (!track) return;
   if (scene) scene.nowPlaying(track);
   const accepted = audio.play(track.stream, {
-    volume: 0.85,
     onEnded: () => nextTrack(true),
-    // Un brano che non parte non e' un guasto del gioco: si dice una volta,
-    // e si dice quale tasto porta al successivo.
+    // Il brano e' partito: la serie di errori si chiude qui, altrimenti un
+    // salto di rete a meta' camminata lascerebbe il contatore carico per
+    // tutta la sera e il primo errore vero fermerebbe la musica.
+    onStart: () => { audioFailures = 0; },
+    // Un brano che non parte non e' un guasto del gioco: con 289 stream
+    // remoti capita, e chi cammina non deve premere N per rimediare. Si salta
+    // da soli. Dopo due salti di fila il problema non e' il brano: li' si
+    // smette, si scrive quello che si sa, e si lascia decidere.
     onError: () => {
+      audioFailures += 1;
+      if (audioFailures <= 2) {
+        if (audioFailures === 1) hud.toast('that track did not start: trying the next one');
+        nextTrack(true);
+        return;
+      }
       hud.setNowPlaying('AUDIO NOT AVAILABLE');
-      hud.toast('this track did not start: N for the next one');
+      hud.toast('the music stopped: N for the next track');
     },
   });
   if (!accepted) {
@@ -241,6 +296,9 @@ function togglePause() {
 function nextTrack(auto = false) {
   const track = playlist.next();
   if (!track) return;
+  // Un salto chiesto da chi cammina azzera il conto: se la musica si era
+  // fermata per due brani rotti, il terzo tentativo tocca a lui.
+  if (!auto) { audioFailures = 0; }
   playTrack(track);
   if (!auto) hud.toast('next track');
   audio.blip(880, 0.05);
@@ -249,6 +307,7 @@ function nextTrack(auto = false) {
 function prevTrack() {
   const track = playlist.prev();
   if (!track) return;
+  audioFailures = 0;
   playTrack(track);
   hud.toast('previous track');
   audio.blip(520, 0.05);
@@ -327,9 +386,12 @@ function requestLock() {
   lockAskedAt = globalThis.performance?.now?.() ?? 0;
   try {
     const promise = canvas.requestPointerLock?.();
-    if (promise && typeof promise.catch === 'function') promise.catch(() => {});
+    // Un lock che il browser rifiuta e' diverso da un lock che non esiste, ma
+    // per chi cammina e' lo stesso: si guarda trascinando, e la riga in fondo
+    // smette di chiedere un clic che non funzionera'.
+    if (promise && typeof promise.catch === 'function') promise.catch(() => { lockDenied = true; });
   } catch (error) {
-    // il browser rifiuta: si gioca comunque con la tastiera
+    lockDenied = true;
   }
 }
 
@@ -515,7 +577,11 @@ function updatePrompt(now) {
   // ancora rispondendo, e un testo che appare e sparisce e' peggio di niente.
   const asking = now - lockAskedAt < 600;
   const unlocked = started && !asking && document.pointerLockElement !== canvas;
-  const hint = focus ? 'ENTER: BACK TO THE SHOP' : unlocked ? 'CLICK TO LOOK AROUND' : '';
+  // Il suggerimento dice il gesto che funziona davvero su questa macchina, e
+  // sparisce quando il gesto e' stato capito: chi ha gia' guardato trascinando
+  // non ha bisogno di leggere ancora come si guarda.
+  let hint = focus ? 'ENTER: BACK TO THE SHOP' : '';
+  if (!hint && unlocked && !draggedLook) hint = lockable && !lockDenied ? 'CLICK TO LOOK AROUND' : 'DRAG TO LOOK AROUND';
   if (hint === lastExitPrompt) return;
   lastExitPrompt = hint;
   hud.setPrompt(hint);
@@ -655,6 +721,14 @@ window.addEventListener('keydown', (event) => {
     if (!hud.isOpen()) useExit();
     return;
   }
+  if (KEYS.volumeUp.includes(key) || KEYS.volumeDown.includes(key)) {
+    event.preventDefault();
+    const level = audio.setVolume(audio.volume() + (KEYS.volumeUp.includes(key) ? 0.1 : -0.1));
+    writeVolume(level);
+    hud.toast(level === 0 ? 'music silent: + brings it back' : `music volume ${Math.round(level * 100)}%`);
+    audio.blip(level > 0 ? 760 : 300, 0.035);
+    return;
+  }
   if (KEYS.mute.includes(key)) {
     if (!playlist) return;
     const muted = audio.toggleMuted();
@@ -690,12 +764,44 @@ startButton?.addEventListener('click', (event) => {
 // Bloccare il puntatore non deve nascondere il prompt: quello lo decide il focus.
 document.addEventListener('pointerlockchange', () => {
   lastExitPrompt = '';
+  // Ottenuto il lock, il trascinamento non serve piu' e non deve contare due
+  // volte lo stesso movimento.
+  dragging = false;
 });
 
+// Il lock del puntatore e' il modo giusto di girare la testa, ma non e' l'unico
+// che esista. Dove viene negato — un iframe senza allow="pointer-lock", una
+// macchina con una policy, un browser che lo rifiuta — senza questa riga il
+// gioco resterebbe dritto: si cammina in avanti e non si puo' guardare da
+// nessuna parte. Qui si guarda tenendo premuto e trascinando.
+canvas?.addEventListener('mousedown', (event) => {
+  if (document.pointerLockElement === canvas) return;
+  if (hud.isOpen()) return;
+  if (event.button !== 0) return;
+  // Trascinare non deve selezionare il testo della pagina sotto il gioco.
+  event.preventDefault();
+  dragging = true;
+  dragAt = { x: event.clientX || 0, y: event.clientY || 0 };
+});
+
+window.addEventListener('mouseup', () => { dragging = false; });
+
 document.addEventListener('mousemove', (event) => {
-  if (document.pointerLockElement !== canvas) return;
-  look.x += event.movementX || 0;
-  look.y += event.movementY || 0;
+  if (document.pointerLockElement === canvas) {
+    look.x += event.movementX || 0;
+    look.y += event.movementY || 0;
+    return;
+  }
+  if (!dragging) return;
+  const x = event.clientX || 0;
+  const y = event.clientY || 0;
+  const dx = x - dragAt.x;
+  const dy = y - dragAt.y;
+  if (!dx && !dy) return;
+  draggedLook = true;
+  look.x += dx;
+  look.y += dy;
+  dragAt = { x, y };
 });
 
 // ------------------------------------------------------------------ avvio
@@ -707,6 +813,30 @@ function showFallback(reason, title) {
   // toglie la schermata d'avvio e resta il catalogo, che si legge lo stesso.
   if (startScreen) startScreen.hidden = true;
 }
+
+// Il riquadro del gioco, agganciato a una scala intera sopra il 2x. La regola
+// sta in viewport.js e si prova senza browser; qui si misura lo spazio che il
+// palco lascia e si applica. Sotto il 2x non si tocca niente: la misura la
+// decide il foglio di stile.
+function fitFrame() {
+  if (!canvas || !canvas.parentElement) return;
+  const frame = canvas.parentElement;
+  const stage = frame.parentElement;
+  if (!stage || !frame.style) return;
+  const style = globalThis.getComputedStyle ? globalThis.getComputedStyle(stage) : null;
+  const padX = style ? (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0) : 0;
+  const padY = style ? (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0) : 0;
+  const size = frameSize((stage.clientWidth || 0) - padX, (stage.clientHeight || 0) - padY, RES.w, RES.h);
+  if (!size || !size.integer) {
+    frame.style.width = '';
+    frame.style.height = '';
+    return;
+  }
+  frame.style.width = `${size.width}px`;
+  frame.style.height = `${size.height}px`;
+}
+
+window.addEventListener('resize', fitFrame);
 
 async function boot() {
   const problems = validateStation();
@@ -800,6 +930,8 @@ async function boot() {
   applyTorch(torch.state(), true);
 
   if (document.body) document.body.dataset.mode = 'station';
+  // Il riquadro si aggancia solo quando c'e' qualcosa dentro da guardare.
+  fitFrame();
   requestAnimationFrame(frame);
 }
 

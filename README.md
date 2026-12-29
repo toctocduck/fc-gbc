@@ -15,12 +15,13 @@ every release linked.
 | --- | --- |
 | `WASD` or arrows | walk |
 | `Shift` | run |
-| mouse or trackpad | look |
+| mouse or trackpad | look; where the pointer lock is not allowed, hold the button and drag |
 | `F` | torch on and off: the battery drains while it is on |
 | `C` | hold to hear the room instead of the music |
 | `E` | save the track that is playing |
 | `N` / `P` | next / previous track |
 | `L` | the list, with the `.m3u` download |
+| `+` / `-` | music louder and quieter: the level is kept for the next visit |
 | `Enter` | use the door you are looking at |
 | `Space` | pause, `M` mute, `H` commands, `X` or `Esc` close |
 
@@ -45,8 +46,8 @@ Nothing teleports, nothing loads: the rooms, the courtyards, the fog and the sho
 ## How it is made
 
 - three.js 0.160.0 from a CDN through an import map, no build step, no bundler, no dependencies to install.
-- 320x240 internal resolution, scaled up with square pixels, no antialiasing, small nearest-filtered textures:
-  the look of a 32-bit console.
+- 640x480 internal resolution, scaled up with square pixels on an integer factor when the screen allows one, no
+  antialiasing, small nearest-filtered textures: the look of a 32-bit console.
 - The data lives apart from the drawing. `world.js` is the plan, the walls, the props, the lights, the shore and
   the collisions; `scene.js` turns that data into meshes. Everything that can be checked without a browser is
   checked without a browser.

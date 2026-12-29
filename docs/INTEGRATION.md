@@ -76,7 +76,7 @@ normals are recomputed every third frame: five waves, 1.5 thousand vertices, no 
 
 What is deliberately missing: reflections, refractions, caustics and depth. `jeantimex/threejs-water` (MIT, original
 work Evan Wallace 2011, modifications Yong Su 2026) does exactly that with a raytracer in a shader, and it is the
-wrong tool for a 320x240 canvas with an integrated card. The adaptation is declared in `assets/manifest.json` as a
+wrong tool for a 640x480 canvas with an integrated card. The adaptation is declared in `assets/manifest.json` as a
 modified component with its `changes` field, and `npm run licences` fails if that field goes missing.
 
 ## The floor plan does not depend on the catalogue
@@ -436,11 +436,17 @@ The fourth effect has no module: `scene.markVisited(id)` lowers to 84 per cent t
 
 ## The command bar and the help panel
 
-`js/station/commands.js` is a single table: twelve rows with the keys to show, the description, an optional note,
+`js/station/commands.js` is a single table: thirteen rows with the keys to show, the description, an optional note,
 the `KEYS` names the row documents and the `strip` flag. `hud.js` reads it two ways: `setCommands` draws in the
 bottom bar the rows with `strip` (seven: WASD, Shift, F, C, E, L, H) as `kbd` plus label, and `helpPanel` opens the
 whole table in the same panel as the playlist, with `kind: 'help'`, so it closes with H, with Esc or with the
 button, and while it is open the body does not walk and the torch does not drain.
+
+The two volume keys, `+` and `-`, change the music only, not the room hum and not the blips: lowering the music must
+not silence the signal that says a key was pressed. The level is written to `localStorage` under `fc-station-volume`,
+so it survives the reload like the favourites do, and `audio.setVolume` holds it. `play()` takes a volume only when
+the caller passes one; it used to fall back to 0.85 on every track, which quietly undid the setting at each change
+of song.
 
 N, P and the space bar stay out of the bar on purpose: seven rows are as many as the bar can hold without covering
 the walk, and the rest is one key away.
@@ -481,6 +487,18 @@ any more, and that the panel holds `2 * rows` elements. On top of that it compar
 the ones present in `index.html`: a typo there throws no console error, it gives a panel that does not open. It
 also counts the `<button>` elements of the page and wants exactly one, the start screen.
 
+## The screen
+
+The framebuffer is 640x480 and stays 640x480: the CSS scales it, and `image-rendering: pixelated` keeps the pixels
+square. A factor that is not a whole number makes them square and unequal — two columns two pixels wide and one
+three — and that reads as a grid that shimmers on the vertical edge of every door. `js/station/viewport.js` decides
+the size and holds no DOM: `scaleFor` takes the space the stage leaves and returns the whole number above 2x, and the
+largest fit below it, because at 1x a whole number would leave the game the size of a stamp. `fitFrame` in `main.js`
+measures the stage, takes the padding off, and writes the two numbers on `.frame`; on a null or fractional result it
+clears them and lets the stylesheet do what it did before. `scripts/smoke-viewport.mjs` sweeps every size from 300 to
+4200 px and fails if the frame leaves the space it was given, or if a whole scale stops being an exact multiple of
+the framebuffer.
+
 ## Words and reduced motion
 
 The words on the page follow one rule: they inform, they do not order. The HUD messages are lowercase and in
@@ -496,6 +514,14 @@ first track of the shuffle and sets `body.dataset.started`, which is what `.star
 for the pointer lock in the same gesture, because a lock asked for outside one is refused. Keys that do not walk
 (H, Tab, M) do not dismiss the screen, so a keyboard user can still read it. The screen sits at `z-index: 6`, below
 the panels at 10: when WebGL is missing, the catalogue panel opens in front of it, and `showFallback` hides it too.
+
+The pointer lock is asked for, not depended on. `main.js` keeps a second way to turn the head: pressing the left
+button on the canvas and dragging, which counts the pixels between `mousemove` events instead of reading
+`movementX`. Without it a machine that refuses the lock — an iframe without `allow="pointer-lock"`, a managed
+browser, a compositor that will not grab the pointer — would walk forward and nothing else, and the old comment that
+promised "the keyboard still works" would be describing a game nobody could aim. `lockable` picks which sentence the
+bottom row shows, `CLICK TO LOOK AROUND` or `DRAG TO LOOK AROUND`, and `draggedLook` silences it once the gesture has
+been understood instead of repeating it for the whole walk.
 
 `prefers-reduced-motion` arrives from `main.js` as `motion: false` in `createScene`, and from there to
 `eyePosition(viewer, bounce)` (amplitude of the bob, 0 = still), to `createIpod(THREE, { motion })` and to

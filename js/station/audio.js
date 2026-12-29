@@ -13,6 +13,14 @@ export function createStationAudio(options = {}) {
   let ducked = 1;      // 1 = musica a volume pieno, 0.18 = si sta ascoltando la stanza
   let baseVolume = 0.85;
 
+  // Il volume e' una preferenza di chi ascolta, non del brano: un numero fuori
+  // scala o una stringa non devono poter azzerare la musica in silenzio.
+  function clampVolume(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return baseVolume;
+    return Math.max(0, Math.min(1, number));
+  }
+
   function context() {
     if (!AudioCtor) return null;
     if (!ctx) {
@@ -101,7 +109,10 @@ export function createStationAudio(options = {}) {
     // Il muto non ferma la riproduzione: il brano va avanti zitto, cosi'
     // togliendo il muto si riprende da dove si era e non da capo.
     media.muted = muted;
-    baseVolume = typeof options.volume === 'number' ? options.volume : 0.85;
+    // Il volume lo tiene il lettore, non il brano: senza questo ogni traccia
+    // riportava la musica al valore di partenza, e i tasti + e - duravano fino
+    // al brano dopo.
+    if (typeof options.volume === 'number') baseVolume = clampVolume(options.volume);
     media.volume = baseVolume * ducked;
     // Un brano che non parte lo dice una volta sola: errore dell'elemento e
     // promessa rifiutata sono lo stesso caso, e il chiamante decide cosa
@@ -118,6 +129,14 @@ export function createStationAudio(options = {}) {
         options.onEnded();
       };
       media.addEventListener?.('ended', handler);
+    }
+    // `onStart` e' il contrario di `onError`: dice che il brano e' partito
+    // davvero. Serve a chi conta gli errori di fila per decidere se saltare.
+    if (typeof options.onStart === 'function') {
+      media.addEventListener?.('playing', () => {
+        if (element !== media) return;
+        options.onStart();
+      });
     }
     const started = media.play?.();
     if (started && typeof started.catch === 'function') {
@@ -165,6 +184,15 @@ export function createStationAudio(options = {}) {
     // Il brano non si ferma: si zittisce. Cosi' M non lo fa ripartire da capo.
     if (element) element.muted = muted;
     return muted;
+  }
+
+  // Il volume della musica, non di tutto: il ronzio della stanza e i blip
+  // restano dove sono. Altrimenti abbassare la musica spegnerebbe anche i
+  // segnali che dicono cosa ha appena fatto il tasto.
+  function setVolume(value) {
+    baseVolume = clampVolume(value);
+    if (element) element.volume = baseVolume * ducked;
+    return baseVolume;
   }
 
   // Ascoltare: la musica scende quasi a zero e il ronzio della stanza sale. Non
@@ -248,6 +276,8 @@ export function createStationAudio(options = {}) {
     resume,
     togglePause,
     setMuted,
+    setVolume,
+    volume: () => baseVolume,
     setDuck,
     listen,
     event,

@@ -79,6 +79,10 @@ export const KEYS = {
   export: ['Enter'],
   close: ['Escape', 'x', 'X'],
   mute: ['m', 'M'],
+  // Il volume: la musica si abbassa senza spegnerla, e il livello resta per la
+  // visita dopo. Il muto e' un'altra cosa e resta su M.
+  volumeUp: ['+', '='],
+  volumeDown: ['-', '_'],
   run: ['Shift', 'ShiftLeft', 'ShiftRight'],
   torch: ['f', 'F'],
   listen: ['c', 'C'],

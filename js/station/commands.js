@@ -69,6 +69,12 @@ export const COMMANDS = [
     label: 'silence',
   },
   {
+    commands: ['volumeUp', 'volumeDown'],
+    keys: '+ -',
+    label: 'the music, louder and quieter',
+    note: 'the level is kept for the next visit',
+  },
+  {
     commands: ['help'],
     keys: 'H',
     label: 'these commands',

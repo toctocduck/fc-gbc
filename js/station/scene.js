@@ -372,7 +372,11 @@ export function createScene(canvas, options = {}) {
   const { three = null, motion = true, remote = null } = options;
   if (three) installThree(three);
   ensureThree();
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'low-power' });
+  // `high-performance` e non `low-power`: la scena e' fatta di migliaia di mesh
+  // e di una ventina di luci, e chiedere al sistema la scheda parsimoniosa era
+  // una richiesta che il disegno smentiva. La parsimonia si fa con la nebbia e
+  // con i pixel grossi, non lasciando che il lavoro finisca sull'integrata.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(1);
   renderer.setSize(RES.w, RES.h, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;

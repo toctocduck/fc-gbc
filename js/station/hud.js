@@ -225,6 +225,16 @@ export function createHud(options = {}) {
     if (nodes['panel-body']) nodes['panel-body'].replaceChildren(panel.body);
     if (nodes['panel-actions']) nodes['panel-actions'].replaceChildren(...panel.actions);
     setPrompt('');
+    // Il pannello e' un dialogo: il fuoco ci va sopra, altrimenti chi naviga da
+    // tastiera resta dov'era e il pannello si apre senza che nessuno lo dica.
+    // La guardia serve al DOM finto dei test, che non ha focus().
+    if (nodes.panel && typeof nodes.panel.focus === 'function') {
+      try {
+        nodes.panel.focus({ preventScroll: true });
+      } catch (error) {
+        nodes.panel.focus();
+      }
+    }
     return panel;
   }
 
