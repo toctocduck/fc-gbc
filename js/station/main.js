@@ -15,7 +15,7 @@ import { createKeyState, keyName } from './keys.js';
 import { createTorch } from './torch.js';
 import { createListener } from './listen.js';
 import { loadCatalog, totalTracks } from '../catalog.js';
-import { frameSize } from './viewport.js';
+import { renderSize } from './viewport.js';
 
 const SAVED_KEY = 'fc-station-saved';
 const VOLUME_KEY = 'fc-station-volume';
@@ -376,6 +376,9 @@ function startListening() {
   // se ne andasse anche con Tab o con H, chi naviga da tastiera resterebbe
   // dentro il gioco senza averlo mai chiesto.
   if (document.body) document.body.dataset.started = '1';
+  // Il piè di pagina sparisce e il riquadro prende anche quei 3,2 rem: la
+  // misura interna va rifatta adesso, non al prossimo ridimensionamento.
+  fitScreen();
   armAudio();
   nextTrack(true);
   hud.toast('enjoy the walk: E saves the track, space pauses it');
@@ -814,29 +817,22 @@ function showFallback(reason, title) {
   if (startScreen) startScreen.hidden = true;
 }
 
-// Il riquadro del gioco, agganciato a una scala intera sopra il 2x. La regola
-// sta in viewport.js e si prova senza browser; qui si misura lo spazio che il
-// palco lascia e si applica. Sotto il 2x non si tocca niente: la misura la
-// decide il foglio di stile.
-function fitFrame() {
+// Lo schermo e' il gioco: non c'e' un riquadro da centrare, c'e' una misura
+// interna da scegliere. Si guarda quanto e' grande il riquadro (che ora e'
+// tutto) e si passa a scene.js la dimensione del framebuffer: la regola sta in
+// viewport.js e si prova senza browser.
+function fitScreen() {
   if (!canvas || !canvas.parentElement) return;
   const frame = canvas.parentElement;
-  const stage = frame.parentElement;
-  if (!stage || !frame.style) return;
-  const style = globalThis.getComputedStyle ? globalThis.getComputedStyle(stage) : null;
-  const padX = style ? (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0) : 0;
-  const padY = style ? (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0) : 0;
-  const size = frameSize((stage.clientWidth || 0) - padX, (stage.clientHeight || 0) - padY, RES.w, RES.h);
-  if (!size || !size.integer) {
-    frame.style.width = '';
-    frame.style.height = '';
-    return;
-  }
-  frame.style.width = `${size.width}px`;
-  frame.style.height = `${size.height}px`;
+  const box = frame.getBoundingClientRect ? frame.getBoundingClientRect() : null;
+  const width = Math.round(box && box.width ? box.width : (globalThis.innerWidth || 0));
+  const height = Math.round(box && box.height ? box.height : (globalThis.innerHeight || 0));
+  const size = renderSize(width, height, RES.h);
+  if (!size || !scene) return;
+  scene.resize(size.w, size.h);
 }
 
-window.addEventListener('resize', fitFrame);
+window.addEventListener('resize', fitScreen);
 
 async function boot() {
   const problems = validateStation();
@@ -930,8 +926,8 @@ async function boot() {
   applyTorch(torch.state(), true);
 
   if (document.body) document.body.dataset.mode = 'station';
-  // Il riquadro si aggancia solo quando c'e' qualcosa dentro da guardare.
-  fitFrame();
+  // La misura si prende solo quando c'e' qualcosa dentro da guardare.
+  fitScreen();
   requestAnimationFrame(frame);
 }
 

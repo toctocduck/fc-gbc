@@ -17,8 +17,9 @@ import {
 import { eyePosition } from './sim.js';
 import { PROPS as SHORE_PROPS, GULLS, HORIZON, WAVES, SEGMENTS } from './shore.js';
 import { seaWaves, seaHeight } from './sea.js';
-import { createIpod } from './ipod.js';
-import { createFlashlight } from './flashlight.js';
+import { createIpod, IPOD_REST } from './ipod.js';
+import { createFlashlight, TORCH_HAND } from './flashlight.js';
+import { fovFor, handStretch, FOV } from './viewport.js';
 import { placePresence } from './presence.js';
 import { makePropBuilder } from './decor.js';
 import { paintNeon } from './neon.js';
@@ -1329,6 +1330,10 @@ export function createScene(canvas, options = {}) {
   torchLight.target = torchTarget;
   camera.add(torchLight);
   let torchLevel = 1;   // 0..1, quanto e' accesa adesso
+  // Il verticale di base e di quanto vanno allontanate le mani: li decide
+  // `resize`, perche' dipendono dalla forma dello schermo e non dalla scena.
+  let baseFov = FOV;
+  let handScale = 1;
 
   // ---------------------------------------------------------------- la sagoma
   // Un pezzo di nero con il bordo morbido, grande quanto una persona, che sta
@@ -1754,7 +1759,7 @@ export function createScene(canvas, options = {}) {
 
       // Correndo il campo visivo si allarga di poco: e' l'unico segnale di velocita'
       // che non costa geometria, e a 320x240 si vede subito.
-      const targetFov = 70 + Math.min(1, (viewer.speed || 0) / 3.2) * 4;
+      const targetFov = baseFov + Math.min(1, (viewer.speed || 0) / 3.2) * 4;
       if (Math.abs(camera.fov - targetFov) > 0.01) {
         camera.fov += (targetFov - camera.fov) * 0.12;
         camera.updateProjectionMatrix();
@@ -1862,6 +1867,13 @@ export function createScene(canvas, options = {}) {
 
       ipod.tick(elapsed, (viewer.speed || 0) > 0.45);
       hand.tick(elapsed, (viewer.speed || 0) > 0.45);
+      // Larghezza dello schermo: le due cose in mano stanno al bordo, e con un
+      // orizzontale piu' largo di 4:3 ci finirebbero solo se le si allontana
+      // dall'asse. Va fatto dopo il tick, che riscrive la x a ogni frame.
+      if (handScale !== 1) {
+        ipod.group.position.x = IPOD_REST.x * handScale;
+        hand.group.position.x = TORCH_HAND.x * handScale;
+      }
       // Il fascio cresce con la mano: la torcia illumina quando e' in pugno, e
       // mentre scende si spegne. Senza questo, per mezzo secondo la stanza si
       // illuminerebbe da una torcia ancora in tasca.
@@ -1890,9 +1902,30 @@ export function createScene(canvas, options = {}) {
     // Per il banco di prova: la nebbia del momento. Un test puo' cosi' vedere
     // che entrando in un cortile la nebbia si e' davvero aperta.
     fog: () => ({ density: scene.fog.density, color: scene.fog.color.getHexString() }),
-    // La scala la fa il CSS: il framebuffer resta 320x240.
-    resize() {
-      renderer.setSize(RES.w, RES.h, false);
+    // La misura del disegno non e' piu' fissa: lo schermo e' il gioco, e il
+    // framebuffer e' lo schermo diviso un intero (la regola sta in viewport.js).
+    // Qui si applicano le tre conseguenze: la camera prende l'aspect nuovo, il
+    // verticale scende se l'orizzontale sfonderebbe il tetto, e le due cose in
+    // mano si allontanano dall'asse per restare ai bordi.
+    resize(width, height) {
+      const w = Math.max(320, Math.round(Number(width) || RES.w));
+      const h = Math.max(240, Math.round(Number(height) || RES.h));
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      baseFov = fovFor(camera.aspect);
+      camera.fov = baseFov;
+      camera.updateProjectionMatrix();
+      handScale = handStretch(camera.aspect);
+      ipod.group.position.x = IPOD_REST.x * handScale;
+      hand.group.position.x = TORCH_HAND.x * handScale;
+      // La luce parte dalla lente, che sta sulla canna: si sposta tutto lo
+      // stesso pezzo, non si moltiplica il punto. Moltiplicare anche la lente
+      // allontanerebbe il fascio dalla canna di qualche centimetro, e a schermo
+      // il fascio uscirebbe da un punto che non e' la torcia.
+      const shift = TORCH_HAND.x * (handScale - 1);
+      torchLight.position.x = hand.lens.x + shift;
+      torchTarget.position.x = hand.lens.x * 0.4 + shift;
+      return { w, h, aspect: camera.aspect, fov: baseFov, handScale };
     },
     dispose() {
       scene.traverse((node) => {

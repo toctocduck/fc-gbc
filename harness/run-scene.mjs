@@ -8,6 +8,7 @@ const THREE = installFakeThree();
 const { createScene } = await import('../js/station/scene.js');
 const world = await import('../js/station/world.js');
 const { CELL, TORCH } = await import('../js/station/config.js');
+const { renderSize, BASE } = await import('../js/station/viewport.js');
 
 const canvas = globalThis.document.createElement('canvas');
 const scene = createScene(canvas, { three: THREE });
@@ -30,6 +31,37 @@ else {
   if (!(light.x < -0.1)) problems0.push('la luce della torcia parte ancora da destra, cioe da dietro l iPod');
   const reach = Math.hypot(light.x - hands.torch.x, light.y - hands.torch.y, light.z - hands.torch.z);
   if (!(reach > 0.10 && reach < 0.25)) problems0.push(`la luce non parte dalla lente (${reach.toFixed(3)} m dal pugno)`);
+}
+
+// Lo schermo e' il gioco: la scena deve saper cambiare forma, e le due cose in
+// mano devono restare ai bordi invece di scivolare verso il centro. Si prova
+// sulle due macchine vere di chi gioca, non su un numero inventato.
+{
+  const handFraction = (x, z, fov, aspect) => (x / -z) / (Math.tan((fov * Math.PI / 180) / 2) * aspect);
+  const ipodFraction = handFraction(hands.ipod.x, hands.ipod.z, 70, 4 / 3);
+  const machines = [[1440, 900], [3440, 1440], [3840, 2160], [1366, 768]];
+  machines.forEach(([vw, vh]) => {
+    const size = renderSize(vw, vh, BASE.h);
+    if (!size) { problems0.push(`nessuna misura per ${vw}x${vh}`); return; }
+    const got = scene.resize(size.w, size.h);
+    if (got.w !== size.w || got.h !== size.h) problems0.push(`resize non applica la misura a ${vw}x${vh}`);
+    const now = scene.info().hands;
+    const light = scene.info().torchLight;
+    const fraction = handFraction(now.ipod.x, now.ipod.z, got.fov, got.aspect);
+    if (Math.abs(fraction - ipodFraction) > 0.001) {
+      problems0.push(`l iPod scivola al centro a ${vw}x${vh}: ${fraction.toFixed(3)} invece di ${ipodFraction.toFixed(3)}`);
+    }
+    if (!(got.fov > 40 && got.fov <= 70.001)) problems0.push(`campo visivo fuori misura a ${vw}x${vh}: ${got.fov}`);
+    if (!(now.torch.x < -0.15)) problems0.push(`la torcia va al centro a ${vw}x${vh}`);
+    // La canna e il fascio si spostano insieme: la distanza fra pugno a riposo
+    // e luce non deve cambiare, altrimenti la torcia illumina da un altro
+    // punto. Si misura sulla posa di riposo allargata, non su quella animata.
+    const restX = now.torch.x * got.handScale;
+    const reach = Math.hypot(light.x - restX, light.y - now.torch.y, light.z - now.torch.z);
+    if (!(reach > 0.10 && reach < 0.25)) problems0.push(`la luce si stacca dalla canna a ${vw}x${vh} (${reach.toFixed(3)} m)`);
+  });
+  // Si torna alla forma di partenza per i controlli che seguono.
+  scene.resize(640, 480);
 }
 if (info0.consoles) problems0.push('the scene still draws gadgets it should not');
 if (info0.torch !== true) problems0.push('the scene has no torch');

@@ -489,15 +489,27 @@ also counts the `<button>` elements of the page and wants exactly one, the start
 
 ## The screen
 
-The framebuffer is 640x480 and stays 640x480: the CSS scales it, and `image-rendering: pixelated` keeps the pixels
-square. A factor that is not a whole number makes them square and unequal — two columns two pixels wide and one
-three — and that reads as a grid that shimmers on the vertical edge of every door. `js/station/viewport.js` decides
-the size and holds no DOM: `scaleFor` takes the space the stage leaves and returns the whole number above 2x, and the
-largest fit below it, because at 1x a whole number would leave the game the size of a stamp. `fitFrame` in `main.js`
-measures the stage, takes the padding off, and writes the two numbers on `.frame`; on a null or fractional result it
-clears them and lets the stylesheet do what it did before. `scripts/smoke-viewport.mjs` sweeps every size from 300 to
-4200 px and fails if the frame leaves the space it was given, or if a whole scale stops being an exact multiple of
-the framebuffer.
+The screen is the game: no frame, no border, no black around it. The page used to hold a 4:3 box in the middle with
+the border and the shadow of a television in a room, and on a 13" laptop that box came out 1032x774 — four
+centimetres of black on each side, upscaled by 1.61, which with `image-rendering: pixelated` means pixels one and two
+rows tall in the same image. That was the real defect: not the size, the factor.
+
+So the framebuffer is no longer 640x480. `js/station/viewport.js` holds the rule and no DOM: `renderSize` divides the
+viewport by a whole `scale`, chosen on the height and then lowered until the width is still drawable, so the pixels
+stay square and the drawing fills the glass. A MacBook Air at 1440x900 draws 720x450 at 2x; a 3440x1440 ultrawide
+draws 1147x480 at 3x. `fitScreen` in `main.js` measures `.frame` and hands the two numbers to `scene.resize`, which
+sets the renderer, the camera aspect and everything that depends on the shape of the screen.
+
+Two things do depend on it. The vertical field of view is 70 degrees as it always was, but `fovFor` lowers it when the
+horizontal would pass 120 degrees, which only happens past 32:9. And the two hands: an object at a fixed camera x
+slides toward the centre when the horizontal grows, so the iPod would stop being held and start floating in front of
+the face. `handStretch` returns the factor that keeps it at the same fraction of the screen — not the aspect ratio,
+because above the cap the vertical drops and the denominator grows less — and `scene.resize` moves the hand, the
+light and its target by the same shift, so the beam still leaves the barrel.
+
+`scripts/smoke-viewport.mjs` checks the two real machines, the cap, the narrow-window fallback and the property that
+matters: a hand object stays at the same screen fraction on every shape, 32:9 included. `harness/run-scene.mjs` calls
+`resize` on those machines and fails if the iPod drifts or the beam leaves the barrel.
 
 ## The budget of the scene
 

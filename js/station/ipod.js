@@ -17,6 +17,11 @@
 const SCREEN_W = 256;
 const SCREEN_H = 192;
 
+// Dove sta l'iPod nella mano, in coordinate camera, quando lo schermo e' 4:3.
+// Esportato perche' la scena lo sposta quando lo schermo cambia forma: con un
+// orizzontale piu' largo, una x fissa lo porta verso il centro della vista.
+export const IPOD_REST = Object.freeze({ x: 0.155, y: -0.175, z: -0.36 });
+
 const COLORS = {
   body: 0xf2c200,
   bodyFace: 0xf7d64a,
@@ -171,7 +176,7 @@ export function createIpod(THREE, options = {}) {
   thumb.rotation.z = -0.55;
   group.add(thumb);
 
-  group.position.set(0.155, -0.175, -0.36);
+  group.position.set(IPOD_REST.x, IPOD_REST.y, IPOD_REST.z);
   group.rotation.set(-0.30, -0.20, 0.10);
   group.renderOrder = 3;
 
@@ -346,7 +351,7 @@ export function createIpod(THREE, options = {}) {
     tick(elapsed, moving) {
       state.sway += 0.016;
       const bob = still ? 0 : Math.sin(state.sway * 1.7) * (moving ? 0.006 : 0.0022);
-      group.position.y = -0.175 + bob;
+      group.position.y = IPOD_REST.y + bob;
       group.rotation.z = 0.10 + (still ? 0 : Math.sin(state.sway * 1.1) * (moving ? 0.03 : 0.012));
       const signature = `${state.track ? state.track.id || state.track.title : ''}|${Math.round(state.elapsed)}|${state.saved}|${state.paused}`;
       if (signature !== state.lastSignature || elapsed - state.lastDraw > 0.25) {

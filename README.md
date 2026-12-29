@@ -46,8 +46,9 @@ Nothing teleports, nothing loads: the rooms, the courtyards, the fog and the sho
 ## How it is made
 
 - three.js 0.160.0 from a CDN through an import map, no build step, no bundler, no dependencies to install.
-- 640x480 internal resolution, scaled up with square pixels on an integer factor when the screen allows one, no
-  antialiasing, small nearest-filtered textures: the look of a 32-bit console.
+- The screen is the game, with no frame around it: the framebuffer is the window divided by a whole number (720x450
+  at 2x on a 1440x900 laptop, 1147x480 at 3x on a 3440x1440 ultrawide), so the pixels stay square and the drawing
+  fills the glass. No antialiasing, small nearest-filtered textures: the look of a 32-bit console.
 - The data lives apart from the drawing. `world.js` is the plan, the walls, the props, the lights, the shore and
   the collisions; `scene.js` turns that data into meshes. Everything that can be checked without a browser is
   checked without a browser.

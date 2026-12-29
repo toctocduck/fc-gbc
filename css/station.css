@@ -46,25 +46,30 @@ button { font: inherit; color: inherit; }
 }
 
 /* ---------------------------------------------------------------- schermo */
+/* Lo schermo e' il gioco. Prima il gioco stava in un riquadro 4:3 al centro
+   della pagina, con il bordo e l'ombra di una televisione in una stanza: su un
+   portatile da 13" quel riquadro lasciava quattro centimetri di nero per lato e
+   veniva ingrandito di un fattore non intero, quindi i pixel uscivano larghi uno
+   o due a caso. Adesso il riquadro prende tutto e la scala la sceglie
+   viewport.js sulla misura del framebuffer. */
 .stage {
   position: fixed;
   inset: 0 0 3.2rem 0;
   display: grid;
-  place-items: center;
-  padding: 2.2vmin;
+  place-items: stretch;
+  padding: 0;
 }
+
+/* Avviata la camminata il colophon non serve piu': i crediti si leggono prima,
+   e chi sta camminando vuole i tre rem in piu'. */
+body[data-started="1"] .stage { inset: 0; }
+body[data-started="1"] .colophon { display: none; }
 
 .frame {
   position: relative;
-  width: min(100%, calc((100vh - 8.4rem) * 4 / 3));
-  aspect-ratio: 4 / 3;
-  border: 1px solid var(--line);
+  width: 100%;
+  height: 100%;
   background: #100a17;
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.6),
-    0 0 2.4rem rgba(255, 79, 163, 0.12),
-    0 2.4rem 5rem rgba(0, 0, 0, 0.7),
-    inset 0 0 6rem rgba(0, 0, 0, 0.55);
   overflow: hidden;
   cursor: crosshair;
 }
@@ -673,7 +678,7 @@ body[data-started="1"] .start { display: none; }
 
 @media (max-width: 620px) {
   html, body { font-size: 14px; }
-  .stage { inset: 0 0 2.9rem 0; padding: 0.4rem; }
+  .stage { inset: 0 0 2.9rem 0; padding: 0; }
   .frame { width: 100%; }
   .colophon { height: 2.9rem; gap: 0.8rem; letter-spacing: 0.1em; }
   .toast { bottom: 9rem; }
