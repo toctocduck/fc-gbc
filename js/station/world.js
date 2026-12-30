@@ -351,6 +351,20 @@ const SIGNATURE = (() => {
   return chosen;
 })();
 
+// La passerella non si sorteggia, si decide: un cortile per braccio, e non il
+// primo (li' c'e' il giardino zen, che ha la precedenza). Un giardino piantato
+// sopra un pozzo non sta in piedi, e un braccio con tre ponti e un altro senza
+// sarebbe una pianta sbadata: la forma del percorso e' la cosa che si nota di
+// piu', e deve arrivare con lo stesso ritmo in tutte e tre le camminate.
+LAYOUT.arms.forEach((arm) => {
+  const open = arm.order
+    .filter((index) => LAYOUT.rooms[index].outdoor)
+    .filter((index) => THEMES_BY_ROOM.get(LAYOUT.rooms[index].id).id !== 'zen');
+  if (!open.length) return;
+  const at = open[Math.floor(open.length / 2)];
+  THEMES_BY_ROOM.set(LAYOUT.rooms[at].id, THEME_BY_ID.ponte);
+});
+
 // L'ordine di cammino di ogni stanza: 0 e' l'ingresso. Non coincide con
 // l'indice, perche' le fasce dispari si percorrono al contrario.
 const ORDER_OF = new Map(LAYOUT.order.map((index, position) => [index, position]));
@@ -403,6 +417,9 @@ export const ROOMS = LAYOUT.rooms.map((room) => {
     // All'aperto la stanza non ha soffitto: la scena lo salta, e sopra il
     // parapetto si vede il cielo invece di un piano grigio.
     outdoor: !!room.outdoor,
+    // La passerella: un cortile all'aperto dove il pavimento e' una L e il
+    // resto e' vuoto. Non e' un tema come gli altri, e' una forma di percorso.
+    bridge: theme.id === 'ponte',
     ceiling: !room.outdoor,
     area,
     height: roomHeight(theme, room, area),
@@ -410,6 +427,64 @@ export const ROOMS = LAYOUT.rooms.map((room) => {
     center: { x: mid(rect.x0, rect.x1), z: mid(rect.z0, rect.z1) },
   };
 });
+
+// --------------------------------------------------------------- la passerella
+// Il pavimento di un cortile e' un rettangolo; quello di una passerella e' una
+// L. Il ballatoio corre lungo la facciata da cui si entra, e in fondo, dove c'e'
+// la porta che riporta al negozio, attraversa il vuoto fino alla facciata
+// opposta. Il resto della fascia non e' pavimento, e' un pozzo: la collisione
+// lo lascia libero perche' e' dentro la stanza, e sono le due ringhiere a
+// fermare il passo. E' l'unico posto del mondo dove si cammina su una striscia
+// di tre metri e mezzo con il vuoto di fianco.
+export const DECK_W = 3.4;
+export const PIT_DEPTH = 30;
+const RAIL = 0.06;
+
+export const BRIDGES = ROOMS.filter((room) => room.bridge).map((room) => {
+  const { x0, x1, z0, z1 } = room.rect;
+  // La porta del braccio sta all'estremo opposto a quella d'ingresso: la
+  // campata che attraversa si mette dalla parte da cui si esce.
+  const east = room.band % 2 === 0;
+  const spanX0 = east ? x1 - DECK_W : x0;
+  const spanX1 = east ? x1 : x0 + DECK_W;
+  const cavity = {
+    x0: east ? x0 : x0 + DECK_W,
+    x1: east ? x1 - DECK_W : x1,
+    z0: z0 + DECK_W,
+    z1,
+  };
+  const inner = east ? cavity.x1 : cavity.x0;
+  const legs = [
+    { id: 'ballatoio', x0, x1, z0, z1: z0 + DECK_W },
+    { id: 'attraversamento', x0: spanX0, x1: spanX1, z0, z1 },
+  ];
+  const rails = {
+    // Lungo il ballatoio: tutta la facciata, dal muro di testa al punto in cui
+    // si attraversa.
+    gallery: { x0, x1: east ? inner : x1, z0: cavity.z0 - RAIL * 2, z1: cavity.z0 },
+    // Il fianco interno dell'attraversamento.
+    crossing: {
+      x0: inner - RAIL * 2, x1: inner, z0: cavity.z0 - RAIL * 2, z1,
+    },
+  };
+  if (!east) {
+    rails.gallery = { x0: inner, x1, z0: cavity.z0 - RAIL * 2, z1: cavity.z0 };
+    rails.crossing = { x0: inner, x1: inner + RAIL * 2, z0: cavity.z0 - RAIL * 2, z1 };
+  }
+  return {
+    id: room.id, room, rect: { x0, x1, z0, z1 }, east, legs, void: cavity, rails,
+    deck: DECK_W, depth: PIT_DEPTH,
+  };
+});
+
+// Le ringhiere sono solide. Non sono arredi: non si spostano, non si contano
+// fra i props, e la validazione le guarda come muri.
+export const BRIDGE_RAILS = BRIDGES.flatMap((bridge) => [
+  { ...bridge.rails.gallery, kind: 'ringhiera', bridge: bridge.id },
+  { ...bridge.rails.crossing, kind: 'ringhiera', bridge: bridge.id },
+]);
+
+const BRIDGE_OF = new Map(BRIDGES.map((bridge) => [bridge.id, bridge]));
 
 // ------------------------------------------------ il catalogo diventa la mappa
 // Ogni stanza e' una release, e ogni release prende un numero di stanze
@@ -1482,7 +1557,7 @@ function buildProps(room) {
 
   // Un arredo in un punto preciso, non pescato a caso: fuori serve, perche' i
   // lampioni devono stare in fila e non dove capita.
-  const put = (kind, x, z, yaw = 0, width = null) => {
+  const put = (kind, x, z, yaw = 0, width = null, side = null) => {
     const size = SIZES[kind];
     if (!size) return false;
     const candidate = {
@@ -1497,7 +1572,9 @@ function buildProps(room) {
       z,
       y: 0,
       yaw,
-      side: null,
+      // `side` dice contro quale muro sta il pezzo: senza, un mobile da parete
+      // sembra messo in mezzo alla stanza anche quando tocca il muro.
+      side,
     };
     if (!fits(footprint(candidate))) return false;
     props.push(candidate);
@@ -1522,7 +1599,9 @@ function buildProps(room) {
       place('stainedGlass', null, [side]);
     });
     place('sign');
-  } else {
+  } else if (!room.bridge) {
+    // La passerella salta il blocco generale: i suoi arredi stanno tutti sul
+    // ballatoio, e qui li mette il ramo piu' sotto.
     // Una sala grande non ha gli stessi quattro mobili di un corridoio: il
     // numero di giri cresce con l'area della stanza.
     const area = (rect.x1 - rect.x0) * (rect.z1 - rect.z0);
@@ -1556,6 +1635,25 @@ function buildProps(room) {
   // prima il primo lampione, poi il secondo: e' il modo in cui un cortile lungo
   // cento metri si attraversa, e senza quella fila resterebbe un piazzale
   // vuoto con quattro oggetti in mezzo.
+  // Sulla passerella il pavimento e' una L larga 3.4 m: gli arredi dei cortili
+  // (alberi, siepi, lampioni in mezzo alla fascia) finirebbero nel vuoto. Qui
+  // si mette solo quello che sta sul ballatoio, e in fila: i lampioni contro la
+  // ringhiera come su un ponte vero, e nient'altro in mezzo ai piedi.
+  const bridge = BRIDGE_OF.get(room.id);
+  if (bridge) {
+    const lineZ = bridge.rails.gallery.z0 - 0.85;
+    for (let x = room.rect.x0 + 9; x <= room.rect.x1 - 9; x += 15) {
+      put('lamp', x, lineZ);
+    }
+    // Panca e cartello stanno contro la facciata, non a un passo da essa: la
+    // validazione vuole gli arredi da muro entro quindici centimetri dal muro,
+    // ed e' una regola giusta (un mobile da parete staccato si vede).
+    put('bench', room.center.x, room.rect.z0 + SIZES.bench.depth / 2, 0, null, 'n');
+    put('cones', room.center.x - 7.5, room.rect.z0 + 1.1);
+    put('board', room.center.x + 8.5, room.rect.z0 + SIZES.board.depth / 2, 0, null, 'n');
+    return props;
+  }
+
   if (room.outdoor) {
     (room.theme.props || []).forEach((kind) => place(kind));
     const wide = room.rect.x1 - room.rect.x0 >= room.rect.z1 - room.rect.z0;
@@ -1610,7 +1708,7 @@ function statueProps() {
   const size = SIZES.statue;
   const candidates = [
     ...ROOMS.filter((room) => room.theme.id === 'zen'),
-    ...ROOMS.filter((room) => room.outdoor && room.theme.id !== 'zen'),
+    ...ROOMS.filter((room) => room.outdoor && room.theme.id !== 'zen' && room.theme.id !== 'ponte'),
   ];
   for (const room of candidates) {
     const rect = room.rect;
@@ -1914,6 +2012,10 @@ export const PROPS = [...BASE_PROPS, ...gardenProps, ...RELEASE_PROPS, ...exitPr
 
 export const SOLIDS = [
   ...DOOR_CHEEKS.map((cheek) => ({ ...cheek, kind: 'spalla' })),
+  // Le ringhiere della passerella: fermano il passo sul bordo del vuoto. Sono
+  // l'unico solido del mondo che non ha un arredo dietro: senza, si scende nel
+  // pozzo e il gioco non ha piu' un pavimento sotto.
+  ...BRIDGE_RAILS.map((rail) => ({ ...rail })),
   // `loose` esclude: un arredo che la fisica puo' spostare non ha un posto
   // fisso da difendere, e lasciarlo qui vorrebbe dire una collisione che mente
   // appena l'oggetto si muove di un metro.
@@ -2018,10 +2120,13 @@ export const LIGHTS = ROOMS.flatMap((room) => {
     const span = room.rect.x1 - room.rect.x0;
     const count = Math.max(1, Math.round(span / 22));
     const step = span / count;
+    // Sulla passerella la luce non si alterna sui due lati: un lato e' il
+    // vuoto, e una lampada appesa al niente si vede. Resta sul ballatoio.
+    const line = BRIDGE_OF.get(room.id) ? room.rect.z0 + 1.7 : null;
     return Array.from({ length: count }, (_, index) => ({
       x: room.rect.x0 + step * (index + 0.5),
-      z: index % 2 === 0 ? room.rect.z0 + (room.rect.z1 - room.rect.z0) * 0.32 : room.rect.z0 + (room.rect.z1 - room.rect.z0) * 0.68,
-      y: 4.6,
+      z: line ?? (index % 2 === 0 ? room.rect.z0 + (room.rect.z1 - room.rect.z0) * 0.32 : room.rect.z0 + (room.rect.z1 - room.rect.z0) * 0.68),
+      y: line === null ? 4.6 : 3.9,
       ceil: null,
       outdoor: true,
       color: room.theme.light,
@@ -2236,6 +2341,25 @@ export function validateStation() {
     if (Math.min(...gaps) > 0.15) problems.push(`arredo ${prop.kind} staccato dal muro in ${prop.room}`);
   });
 
+  // La passerella: il ballatoio e' la sola parte calpestabile, il resto e' un
+  // pozzo, e quello che sta in mezzo al pozzo e' un arredo sospeso sul niente.
+  // Si controlla qui perche' e' l'unico posto dove "dentro la stanza" non vuol
+  // dire "in piedi su qualcosa".
+  BRIDGES.forEach((bridge) => {
+    const onDeck = (x, z) => bridge.legs.some((leg) => x >= leg.x0 && x <= leg.x1 && z >= leg.z0 && z <= leg.z1);
+    if (bridge.void.x1 - bridge.void.x0 < 3) problems.push(`${bridge.id}: pozzo largo ${(bridge.void.x1 - bridge.void.x0).toFixed(1)} m`);
+    if (bridge.void.z1 - bridge.void.z0 < 3) problems.push(`${bridge.id}: pozzo profondo ${(bridge.void.z1 - bridge.void.z0).toFixed(1)} m`);
+    PROPS.filter((prop) => prop.room === bridge.id).forEach((prop) => {
+      if (!onDeck(prop.x, prop.z)) problems.push(`arredo ${prop.kind} sospeso sul vuoto in ${bridge.id}`);
+    });
+    // Le due ringhiere devono chiudere il pozzo: una ringhiera corta lascia un
+    // varco e il gioco perde il pavimento da quella parte.
+    const gallery = bridge.rails.gallery;
+    const crossing = bridge.rails.crossing;
+    if (gallery.x1 - gallery.x0 < bridge.void.x1 - bridge.void.x0 - 0.1) problems.push(`${bridge.id}: ballatoio scoperto`);
+    if (crossing.z1 - crossing.z0 < bridge.void.z1 - bridge.void.z0 - 0.1) problems.push(`${bridge.id}: attraversamento scoperto`);
+  });
+
   // Due arredi non si sovrappongono.
   for (let i = 0; i < PROPS.length; i += 1) {
     for (let j = i + 1; j < PROPS.length; j += 1) {
@@ -2381,6 +2505,8 @@ export const STATS = {
   shoreSolids: SHORE.solids.length,
   waterline: SHORE.waterline,
   outdoor: ROOMS.filter((room) => room.outdoor).length,
+  bridges: BRIDGES.length,
+  bridgeVoid: Math.round(BRIDGES.reduce((sum, bridge) => sum + ((bridge.void.x1 - bridge.void.x0) * (bridge.void.z1 - bridge.void.z0)), 0)),
   lowWalls: LOW_WALLS.length,
   themes: new Set(ROOMS.map((room) => room.theme.id)).size,
   canals: CANALS.length,

@@ -400,6 +400,31 @@ export const THEMES = [
     fog: { density: 0.016, color: 0x0d1219 },
     props: ['lamp', 'car', 'planter', 'puddle', 'window'],
   },
+  {
+    // La passerella: il ballatoio di servizio che corre lungo la facciata e, in
+    // fondo, il tratto che attraversa il vuoto. Non e' un cortile con gli
+    // alberi: e' il punto in cui la stazione smette di avere un pavimento e
+    // sotto, trenta metri piu' giu', c'e' un bosco. La luce e' quella che resta
+    // in fondo a una gola: fredda e poca.
+    id: 'ponte',
+    sign: 'ACROPHOBIA',
+    label: 'SKYWAY',
+    pattern: 'wood',
+    wall: 0x313338,
+    floor: 0x221b15,
+    ceil: 0x070b12,
+    light: 0x9fb4d8,
+    intensity: 13,
+    distance: 24,
+    height: 2.6,
+    outdoor: true,
+    // `manual` perche' la passerella non si sorteggia: la decide la pianta, un
+    // cortile per braccio. Pescherla a caso vorrebbe dire un braccio con tre
+    // ponti e un braccio senza.
+    manual: true,
+    fog: { density: 0.017, color: 0x0a0d14 },
+    props: ['lamp', 'bench'],
+  },
 ];
 
 export const THEME_BY_ID = Object.fromEntries(THEMES.map((theme) => [theme.id, theme]));
@@ -420,4 +445,4 @@ export const HALL_THEMES = LIMINAL_THEMES.filter((theme) => !theme.low && !theme
 
 // Gli esterni: non stanno in un sacchetto insieme agli interni, altrimenti un
 // cortile capiterebbe in mezzo alle sale e un aeroporto in un cortile.
-export const OUTDOOR_THEMES = LIMINAL_THEMES.filter((theme) => theme.outdoor);
+export const OUTDOOR_THEMES = LIMINAL_THEMES.filter((theme) => theme.outdoor && !theme.manual);

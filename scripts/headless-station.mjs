@@ -5,7 +5,7 @@
 // porte, vasca): se un mobile chiude il passaggio, questo script lo scopre.
 import {
   SPAWN, EXITS, WINGS, ARMS, ROOMS, SEALED, SOLIDS, ARM_STATS, roomRect, pointFree,
-  SHORE, inShore, roomAt,
+  SHORE, inShore, roomAt, BRIDGES,
 } from '../js/station/world.js';
 import {
   createViewer, stepViewer, focusExit, backToStart, canStand, activeDoors,
@@ -177,6 +177,31 @@ ROOMS.forEach((room) => {
 });
 assert(unreachable.length === 0, `stanze irraggiungibili: ${unreachable.join(', ')}`);
 assert(ROOMS.filter((room) => room.outdoor).length > 0, 'nessun ambiente all aperto');
+
+// La passerella e' l'unica stanza con un buco nel pavimento: il vuoto e' dentro
+// la stanza, quindi la collisione lo lascia libero, e sono le ringhiere a
+// fermare il passo. Qui si prova a piedi che il buco non si raggiunge e che la
+// striscia si': senza questa prova, un ponte con la ringhiera dal lato sbagliato
+// passerebbe tutti gli altri controlli e si scoprirebbe solo camminandoci.
+assert(BRIDGES.length >= 2, `passerelle: ${BRIDGES.length}`);
+BRIDGES.forEach((bridge) => {
+  const deck = bridge.legs[0];
+  let onDeck = 0;
+  for (let x = deck.x0 + 0.7; x < deck.x1 - 0.4; x += 0.5) {
+    for (let z = deck.z0 + 0.7; z < deck.z1 - 0.4; z += 0.5) {
+      if (cameFrom.has(key(index(x), index(z)))) onDeck += 1;
+    }
+  }
+  assert(onDeck > 20, `${bridge.id}: il ballatoio non e' raggiungibile (${onDeck} punti)`);
+  const cavity = bridge.void;
+  let fell = 0;
+  for (let x = cavity.x0 + 0.6; x < cavity.x1 - 0.4; x += 0.8) {
+    for (let z = cavity.z0 + 0.6; z < cavity.z1 - 0.4; z += 0.8) {
+      if (cameFrom.has(key(index(x), index(z)))) fell += 1;
+    }
+  }
+  assert(fell === 0, `${bridge.id}: si scende nel vuoto da ${fell} punti`);
+});
 
 // Un giro completo per ogni braccio: si parte dallo spawn, si cammina fino alla
 // porta del ramo, si guarda la porta e si entra. La porta non chiude il gioco:

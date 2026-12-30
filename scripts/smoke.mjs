@@ -28,7 +28,7 @@ import {
   fogDensityFor, fogAt, FOG_SIGHT, FOG_MIN_INDOOR,
   skylineBlocks, stationBounds, SKYLINE_COUNT, SKYLINE_MARGIN,
   NAVES, NAVE_HALF, NAVE_BAY, NAVE_CHANCEL, NAVE_PIER,
-  navePoint,
+  navePoint, BRIDGES as STATION_BRIDGES, PIT_DEPTH as STATION_PIT_DEPTH,
 } from '../js/station/world.js';
 import {
   PROPS as SHORE_PROPS, GULLS as SHORE_GULLS, HORIZON as SHORE_HORIZON,
@@ -1944,6 +1944,103 @@ await testAsync('the two lodges are a place, not a quote: no red curtain, no che
   const all = `${themes}${decor}${scene}`.toLowerCase();
   ['chevron', 'zigzag', 'spina di pesce'].forEach((word) => {
     assert(!all.includes(word), `e comparso un pavimento a ${word}`);
+  });
+});
+
+// --------------------------------------------------------------- la passerella
+// Tre cortili non hanno piu' il pavimento: hanno un ballatoio sopra un pozzo di
+// trenta metri. E' la forma di corridoio che manca a tutte le altre camminate
+// (il cortile, la strada, il giardino): qui la stanza non si attraversa nel
+// mezzo, si costeggia.
+test('every wing has one skyway, and it is the courtyard in the middle', () => {
+  assertEqual(STATION_STATS.bridges, STATION_ARMS, 'passerelle');
+  for (let arm = 0; arm < STATION_ARMS; arm += 1) {
+    const mine = STATION_BRIDGES.filter((bridge) => bridge.room.arm === arm);
+    assertEqual(mine.length, 1, `braccio ${arm}: passerelle`);
+    const room = mine[0].room;
+    assert(room.outdoor, `braccio ${arm}: la passerella non e' all'aperto`);
+    assertEqual(room.theme.id, 'ponte', `braccio ${arm}: tema della passerella`);
+    // Non il primo cortile del braccio: li' c'e' il giardino zen, e un giardino
+    // piantato sopra un pozzo non sta in piedi.
+    const open = STATION_ROOMS.filter((entry) => entry.arm === arm && entry.outdoor);
+    assert(open[0].id !== room.id, `braccio ${arm}: la passerella e' il primo cortile`);
+  }
+});
+
+test('the deck is a narrow L, and the shaft is most of the courtyard', () => {
+  STATION_BRIDGES.forEach((bridge) => {
+    const room = bridge.room;
+    const depth = room.rect.z1 - room.rect.z0;
+    const cavity = bridge.void;
+    // Il ballatoio e' largo quanto un passo e mezzo: se fosse largo quanto la
+    // stanza non sarebbe un ponte, sarebbe un cortile con un buco in mezzo.
+    assert(bridge.deck >= 3 && bridge.deck <= 3.6, `${bridge.id}: ballatoio ${bridge.deck} m`);
+    assert(depth - bridge.deck > 6, `${bridge.id}: il cortile e' profondo solo ${depth.toFixed(1)} m`);
+    assert(cavity.z1 - cavity.z0 > 6, `${bridge.id}: pozzo profondo ${(cavity.z1 - cavity.z0).toFixed(1)} m`);
+    assertEqual(STATION_PIT_DEPTH, bridge.depth, `${bridge.id}: profondita' del pozzo`);
+    assert(bridge.depth >= 20, `${bridge.id}: pozzo di ${bridge.depth} m, non fa paura`);
+    // Le due campate stanno dentro la stanza e si toccano: il ballatoio porta
+    // all'attraversamento, altrimenti si arriva in fondo e non si passa.
+    bridge.legs.forEach((leg) => {
+      assert(leg.x0 >= room.rect.x0 - 0.01 && leg.x1 <= room.rect.x1 + 0.01
+        && leg.z0 >= room.rect.z0 - 0.01 && leg.z1 <= room.rect.z1 + 0.01,
+      `${bridge.id}: la campata ${leg.id} esce dalla stanza`);
+    });
+    const [gallery, crossing] = bridge.legs;
+    assert(gallery.x0 <= crossing.x0 + 0.01 && gallery.x1 >= crossing.x1 - 0.01,
+      `${bridge.id}: le due campate non si toccano`);
+  });
+});
+
+test('the shaft is closed: walls where the building is, rails where it is not', () => {
+  STATION_BRIDGES.forEach((bridge) => {
+    const cavity = bridge.void;
+    const cx = (cavity.x0 + cavity.x1) / 2;
+    const cz = (cavity.z0 + cavity.z1) / 2;
+    const railBoxes = STATION_SOLIDS.filter((box) => box.kind === 'ringhiera' && box.bridge === bridge.id);
+    assertEqual(railBoxes.length, 2, `${bridge.id}: ringhiere`);
+    const sides = [
+      // Nord: il bordo del ballatoio. Sud: il muro di fondo.
+      { id: 'north', x: cx, z: cavity.z0, along: 'x', from: cavity.x0, to: cavity.x1 },
+      { id: 'south', x: cx, z: cavity.z1, along: 'x', from: cavity.x0, to: cavity.x1 },
+      { id: 'west', x: cavity.x0, z: cz, along: 'z', from: cavity.z0, to: cavity.z1 },
+      { id: 'east', x: cavity.x1, z: cz, along: 'z', from: cavity.z0, to: cavity.z1 },
+    ];
+    sides.forEach((side) => {
+      const probe = side.along === 'x' ? side.z : side.x;
+      const inward = side.id === 'north' || side.id === 'west' ? probe - 0.9 : probe + 0.9;
+      const cell = side.along === 'x'
+        ? stationOpenCell(Math.floor(side.x / STATION_CELL), Math.floor(inward / STATION_CELL))
+        : stationOpenCell(Math.floor(inward / STATION_CELL), Math.floor(side.z / STATION_CELL));
+      // Aperto vuol dire che dall'altra parte si cammina: li' ci vuole la
+      // ringhiera. Chiuso vuol dire un muro, e un muro basta.
+      if (!cell) return;
+      const covered = railBoxes.some((box) => {
+        const line = side.along === 'x' ? [box.z0, box.z1] : [box.x0, box.x1];
+        const reach = side.along === 'x' ? [box.x0, box.x1] : [box.z0, box.z1];
+        return line[0] <= probe + 0.02 && line[1] >= probe - 0.02
+          && reach[0] <= side.from + 0.3 && reach[1] >= side.to - 0.3;
+      });
+      assert(covered, `${bridge.id}: lato ${side.id} del pozzo senza ringhiera`);
+    });
+  });
+});
+
+test('on the skyway the lamps line the deck, not the void', () => {
+  STATION_BRIDGES.forEach((bridge) => {
+    const onDeck = STATION_PROPS
+      .filter((prop) => prop.room === bridge.id)
+      .filter((prop) => bridge.legs.some((leg) => prop.x >= leg.x0 && prop.x <= leg.x1
+        && prop.z >= leg.z0 && prop.z <= leg.z1));
+    const offDeck = STATION_PROPS.filter((prop) => prop.room === bridge.id).length - onDeck.length;
+    assertEqual(offDeck, 0, `${bridge.id}: arredi sospesi sul vuoto`);
+    assert(onDeck.length >= 6, `${bridge.id}: ${onDeck.length} arredi sul ballatoio`);
+    // I lampioni sono in fila: se fossero sparsi non farebbero la fila che
+    // rende un ponte un ponte.
+    const lamps = onDeck.filter((prop) => prop.kind === 'lamp');
+    assert(lamps.length >= 5, `${bridge.id}: ${lamps.length} lampioni`);
+    const line = lamps[0].z;
+    lamps.forEach((lamp) => assert(Math.abs(lamp.z - line) < 0.01, `${bridge.id}: lampioni fuori fila`));
   });
 });
 

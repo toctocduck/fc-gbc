@@ -48,6 +48,10 @@ export const THEME_TEXTURES = {
   giardino: { wall: TEX('green', '01'), wallRepeat: 2, floor: TEX('green', '13') },
   zen: { wall: TEX('green', '05'), wallRepeat: 2, floor: TEX('green', '02') },
   piazzale: { wall: TEX('light', '13'), wallRepeat: 2, floor: TEX('light', '01'), floorRepeat: 2 },
+  // La passerella: piastrelle segnate come un vano scala di servizio, e in
+  // terra il quadrettato piccolo delle grate di lamiera. Il legno disegnato dal
+  // pattern resta per la soletta vista di taglio, dove una texture non arriva.
+  ponte: { wall: TEX('light', '08'), wallRepeat: 3, floor: TEX('light', '06') },
 };
 
 // I modelli GLB (tutti Kenney, CC0): la chiave la porta SIZES in world.js nel

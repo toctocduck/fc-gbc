@@ -44,6 +44,11 @@ Every third courtyard is a zen garden: moss, reeds, bamboo, step stones, pebbles
 and built as geometry, not drawn as a texture on the floor. Five of them, forty-eight to fifty-eight pieces each,
 with the central path kept clear.
 
+One courtyard per wing is a skyway instead. The floor is an L 3.4 m wide (a gallery along the facade, and at the far
+end a span across to the opposite one) and the rest of the band is a shaft thirty metres deep, with a wood growing
+at the bottom of it. The rails that keep you out of it are also the solid that stops your body: same numbers, one
+line. It is the only place in the game where you can see under the floor.
+
 Nothing teleports, nothing loads: the rooms, the courtyards, the fog and the shore are all in the same scene, and
 `pointFree(x, z, radius)` in `js/station/world.js` is the single answer to "can the body be here".
 

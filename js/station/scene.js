@@ -12,7 +12,7 @@ import {
   WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, LOOSE, SKIRTS, DOORS, DOOR_CHEEKS,
   CANALS, CANAL_CELLS, ZONES, STATUE_SCALE, GRID_W, GRID_H, EXITS, SHORE,
   isOpenCell, roomAt, roomRect, wallHeightAt, pointFree, skylineBlocks, fogDensityFor,
-  inShore, NAVES, NAVE_PIER, navePoint,
+  inShore, NAVES, NAVE_PIER, navePoint, BRIDGES,
 } from './world.js';
 import { eyePosition } from './sim.js';
 import { PROPS as SHORE_PROPS, GULLS, HORIZON, WAVES, SEGMENTS } from './shore.js';
@@ -371,6 +371,22 @@ function swapMap(material, url, rx, ry, remote, tint = null) {
   });
 }
 
+// Un rettangolo meno un altro rettangolo: fino a quattro pezzi. Serve al fondo
+// sotto tutto, che sotto una passerella non c'e' — li' il pavimento scende di
+// trenta metri e un piano a meno due e mezzo lo tapperebbe.
+function cutRect(rect, hole) {
+  if (hole.x0 >= rect.x1 - 1e-6 || hole.x1 <= rect.x0 + 1e-6
+    || hole.z0 >= rect.z1 - 1e-6 || hole.z1 <= rect.z0 + 1e-6) return [rect];
+  const pieces = [];
+  if (hole.z0 > rect.z0 + 1e-6) pieces.push({ x0: rect.x0, x1: rect.x1, z0: rect.z0, z1: hole.z0 });
+  if (hole.z1 < rect.z1 - 1e-6) pieces.push({ x0: rect.x0, x1: rect.x1, z0: hole.z1, z1: rect.z1 });
+  const z0 = Math.max(rect.z0, hole.z0);
+  const z1 = Math.min(rect.z1, hole.z1);
+  if (hole.x0 > rect.x0 + 1e-6) pieces.push({ x0: rect.x0, x1: hole.x0, z0, z1 });
+  if (hole.x1 < rect.x1 - 1e-6) pieces.push({ x0: hole.x1, x1: rect.x1, z0, z1 });
+  return pieces;
+}
+
 export function createScene(canvas, options = {}) {
   const { three = null, motion = true, remote = null } = options;
   if (three) installThree(three);
@@ -490,13 +506,20 @@ export function createScene(canvas, options = {}) {
 
   // Fondo sotto tutto: se un buco nella pianta si vede, si vede nero, non bianco.
   // Sta sotto il fondo delle vasche, altrimenti coprirebbe l'acqua.
-  const base = new THREE.Mesh(
-    geo.plane(worldW, worldD),
-    new THREE.MeshBasicMaterial({ color: COLORS.fog }),
+  const baseMaterial = new THREE.MeshBasicMaterial({ color: COLORS.fog });
+  const basePieces = BRIDGES.reduce(
+    (pieces, bridge) => pieces.flatMap((piece) => cutRect(piece, bridge.rect)),
+    [{ x0: 0, x1: worldW, z0: 0, z1: worldD }],
   );
-  base.rotation.x = -Math.PI / 2;
-  base.position.set(worldW / 2, -2.6, worldD / 2);
-  scene.add(base);
+  basePieces.forEach((piece) => {
+    const width = piece.x1 - piece.x0;
+    const depth = piece.z1 - piece.z0;
+    if (width < 0.02 || depth < 0.02) return;
+    const base = new THREE.Mesh(geo.plane(width, depth), baseMaterial);
+    base.rotation.x = -Math.PI / 2;
+    base.position.set((piece.x0 + piece.x1) / 2, -2.6, (piece.z0 + piece.z1) / 2);
+    scene.add(base);
+  });
 
   // ------------------------------------------------------- pavimenti e soffitti
   // Una stanza, un pavimento: il pattern viene dalla famiglia, il colore pure.
@@ -532,7 +555,10 @@ export function createScene(canvas, options = {}) {
   let ceilings = 0;
   ROOMS.forEach((room) => {
     const { x0, x1, z0, z1 } = room.rect;
-    if (room.basin) {
+    if (room.bridge) {
+      // Il pavimento della passerella e' una L, non un rettangolo: lo disegna
+      // il blocco qui sotto, insieme al pozzo.
+    } else if (room.basin) {
       const b = room.basin;
       floorPiece(room, x0, x1, z0, b.z0);
       floorPiece(room, x0, x1, b.z1, z1);
@@ -559,6 +585,131 @@ export function createScene(canvas, options = {}) {
     ceilings += 1;
   });
 
+
+  // ------------------------------------------------------------ la passerella
+  // Un cortile per braccio non ha piu' il pavimento: ha un ballatoio largo
+  // 3.4 m che corre lungo la facciata e, in fondo, attraversa il vuoto. Il resto
+  // della fascia e' un pozzo di trenta metri con un bosco in fondo. Non e'
+  // decorazione: e' l'unico punto del gioco in cui si vede sotto il pavimento,
+  // e la ringhiera che lo separa dal ballatoio e' anche il solido che ferma il
+  // passo (vedi BRIDGE_RAILS in world.js: la linea e' una sola).
+  const bridgeSteel = new THREE.MeshLambertMaterial({ color: 0x2c2e33 });
+  const bridgeGround = new THREE.MeshLambertMaterial({ color: 0x141f16 });
+  const bridgeLeaf = new THREE.MeshLambertMaterial({ color: 0x1f3a26 });
+  const pitSkin = new THREE.MeshLambertMaterial({ map: wallTexture(), color: 0x7e858d });
+  let bridgeRails = 0;
+  let bridgePits = 0;
+  let bridgeTrees = 0;
+  BRIDGES.forEach((bridge) => {
+    const room = bridge.room;
+    bridge.legs.forEach((leg) => {
+      floorPiece(room, leg.x0, leg.x1, leg.z0, leg.z1);
+      // Il fianco della campata: trenta centimetri di soletta, altrimenti da
+      // fuori il pavimento e' un foglio di carta.
+      const slab = new THREE.Mesh(
+        geo.box(Math.max(0.02, leg.x1 - leg.x0), 0.3, Math.max(0.02, leg.z1 - leg.z0)),
+        bridgeSteel,
+      );
+      slab.position.set((leg.x0 + leg.x1) / 2, -0.16, (leg.z0 + leg.z1) / 2);
+      scene.add(slab);
+      // Le mensole sotto il ballatoio, una ogni otto metri: senza, il piano
+      // sembra appoggiato al niente.
+      for (let x = leg.x0 + 4; x < leg.x1 - 1; x += 8) {
+        const brace = new THREE.Mesh(geo.box(0.16, 0.16, bridge.deck + 0.3), bridgeSteel);
+        brace.position.set(x, -0.36, leg.z0 + bridge.deck / 2);
+        scene.add(brace);
+      }
+    });
+
+    [bridge.rails.gallery, bridge.rails.crossing].forEach((rail) => {
+      const alongX = rail.x1 - rail.x0 > rail.z1 - rail.z0;
+      const cx = (rail.x0 + rail.x1) / 2;
+      const cz = (rail.z0 + rail.z1) / 2;
+      const length = alongX ? rail.x1 - rail.x0 : rail.z1 - rail.z0;
+      [1.02, 0.56].forEach((y) => {
+        const bar = new THREE.Mesh(
+          alongX ? geo.box(length, 0.07, 0.07) : geo.box(0.07, 0.07, length),
+          bridgeSteel,
+        );
+        bar.position.set(cx, y, cz);
+        scene.add(bar);
+        bridgeRails += 1;
+      });
+      const posts = Math.max(2, Math.round(length / 3.5));
+      for (let i = 0; i <= posts; i += 1) {
+        const t = i / posts;
+        const post = new THREE.Mesh(geo.box(0.09, 1.04, 0.09), bridgeSteel);
+        post.position.set(alongX ? rail.x0 + length * t : cx, 0.52, alongX ? cz : rail.z0 + length * t);
+        scene.add(post);
+        bridgeRails += 1;
+      }
+    });
+
+    // Il pozzo: quattro pareti che continuano la facciata verso il basso, il
+    // fondo, e il bosco che e' cresciuto li' sotto.
+    const cavity = bridge.void;
+    const cw = cavity.x1 - cavity.x0;
+    const cd = cavity.z1 - cavity.z0;
+    const deep = bridge.depth;
+    const pitWall = (w, d, x, z) => {
+      const piece = new THREE.Mesh(geo.box(w, deep, d), pitSkin);
+      piece.position.set(x, -deep / 2, z);
+      scene.add(piece);
+    };
+    pitWall(cw + 0.6, 0.3, (cavity.x0 + cavity.x1) / 2, cavity.z0);
+    pitWall(cw + 0.6, 0.3, (cavity.x0 + cavity.x1) / 2, cavity.z1);
+    pitWall(0.3, cd, cavity.x0, (cavity.z0 + cavity.z1) / 2);
+    pitWall(0.3, cd, cavity.x1, (cavity.z0 + cavity.z1) / 2);
+    const pitFloor = new THREE.Mesh(geo.plane(cw, cd), bridgeGround);
+    pitFloor.rotation.x = -Math.PI / 2;
+    pitFloor.position.set((cavity.x0 + cavity.x1) / 2, -deep, (cavity.z0 + cavity.z1) / 2);
+    scene.add(pitFloor);
+    bridgePits += 1;
+
+    // Il bosco: coni istanziati, cinquantaquattro per pozzo, alti fra sette e
+    // diciotto metri. Da trenta metri sotto la chioma arriva a dieci metri dal
+    // ballatoio, che e' la quota giusta perche' ci si sporga a guardarla.
+    const trunks = 54;
+    const trunks3 = new THREE.InstancedMesh(geo.cone(1, 1, 5), bridgeLeaf, trunks);
+    let seed = (0x2f6b1d ^ Math.round(cavity.x0 * 7 + cavity.z0 * 13)) >>> 0;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return (seed >>> 8) / 0x1000000;
+    };
+    const matrix = new THREE.Matrix4();
+    for (let i = 0; i < trunks; i += 1) {
+      const tall = 7 + rand() * 11;
+      const wide = 0.9 + rand() * 1.4;
+      matrix.makeScale(wide, tall, wide);
+      matrix.setPosition(
+        cavity.x0 + 0.9 + rand() * (cw - 1.8),
+        -deep + tall / 2,
+        cavity.z0 + 0.9 + rand() * (cd - 1.8),
+      );
+      trunks3.setMatrixAt(i, matrix);
+    }
+    trunks3.instanceMatrix.needsUpdate = true;
+    scene.add(trunks3);
+    bridgeTrees += trunks;
+
+    // Due veli di foschia dentro il pozzo: la nebbia della stanza e' tarata
+    // sulla stanza, e a trenta metri sotto serve un'aria diversa.
+    [0.34, 0.68].forEach((at, index) => {
+      const haze = new THREE.Mesh(
+        geo.plane(cw + 1.2, cd + 1.2),
+        new THREE.MeshBasicMaterial({
+          color: room.theme.fog.color,
+          transparent: true,
+          opacity: 0.52 - index * 0.14,
+          depthWrite: false,
+          fog: false,
+        }),
+      );
+      haze.rotation.x = -Math.PI / 2;
+      haze.position.set((cavity.x0 + cavity.x1) / 2, -deep * at, (cavity.z0 + cavity.z1) / 2);
+      scene.add(haze);
+    });
+  });
 
   // ----------------------------------------------------------------- le navate
   // La cattedrale era la stanza con due colonne sparse e il soffitto piatto: si
@@ -1970,6 +2121,13 @@ export function createScene(canvas, options = {}) {
       rooms: ROOMS.length,
       walls: tallCells.length,
       parapets: LOW_WALLS.length,
+      // Le passerelle: quante, quanti pezzi di ringhiera, quanti pozzi e quanti
+      // alberi in fondo. Un numero solo non basta a dire se una passerella e'
+      // stata costruita: senza ringhiere sarebbe un buco e basta.
+      bridges: BRIDGES.length,
+      bridgeRails,
+      bridgePits,
+      bridgeTrees,
       props: PROPS.length,
       // Quanti arredi possono essere spostati, e quanti corpi rigidi esistono
       // adesso: zero finche' il motore fisico non e' arrivato.

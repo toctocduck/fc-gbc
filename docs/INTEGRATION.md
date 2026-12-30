@@ -214,6 +214,41 @@ The garden is not a screen of grass: it is eight kinds of thing, each where it m
 through rather than at. Which is also the answer to the question the critique asked — the way to make a walking
 simulator not boring is not a shader, it is having something to look at.
 
+### The skyway: a courtyard with no floor
+
+Every so often a courtyard is not a courtyard. One per wing, always the second of the three: the floor becomes an
+L, 3.4 m wide, and the rest of the 12.8-19.2 m band is a shaft thirty metres deep with a wood at the bottom. The
+gallery runs along the facade you come in from, and at the far end, where the door back to the shop is, it crosses
+the void to the opposite facade. You walk the long way round, hugging a rail, and the courtyard stops being a room
+you cross and becomes a room you edge along.
+
+Three decisions make it work, and two of them are the kind that break the game if you get them wrong.
+
+**The rail is one line, not two.** `BRIDGES` in `world.js` computes the two legs and the rectangle of the shaft; the
+gallery rail runs along the shaft's north edge and the crossing rail along its inner side. Those same rectangles are
+the bars in `scene.js` and the solids in `SOLIDS`, exported once as `BRIDGE_RAILS`. If the body could walk through
+the line the eye sees, the courtyard would have no floor and no one would notice until they were standing in the
+air. `scripts/headless-station.mjs` is the test that matters: it samples the shaft on a 0.8 m grid and asserts that
+not one point is reachable from the spawn, and that the gallery is. A rail on the wrong side passes every other
+check in the repository.
+
+**The base plane has holes.** Under everything else there is a fog-coloured plane at y = -2.6, so that a gap in the
+floor plan reads as black rather than white. Over a shaft it would cap the pit at three metres and the whole thing
+would be a drain. `cutRect` in `scene.js` subtracts each bridge's rectangle from that plane before it is built: up to
+four pieces per hole, thirteen planes instead of one. Then the pit: four walls in the same skin as the facades, a
+floor, fifty-four instanced cones per shaft between seven and eighteen metres tall, and two translucent sheets of
+haze at -10 and -20, because the room's fog is tuned for a room, not for thirty metres of air below it.
+
+**Nothing else may live there.** The courtyard furniture (trees, hedges, lamps in the middle of the band) would
+stand in the void, so a bridge skips the whole general prop block and places its own: lamps every 15 m along the
+rail, a bench and a sign board against the facade, a few cones. `validateStation` refuses any prop whose centre is
+not on one of the two legs, which is stricter than "inside the room" — on a bridge those are different questions.
+The lights move too: an outdoor room normally lights both sides of the band in alternation, and here one side is
+a hole.
+
+The cost is 143 meshes and one instanced draw: 11,426 against 11,283. The trees are the reason it can be this cheap
+and still be a wood — 162 cones in three instanced meshes, not in three hundred meshes.
+
 ### The pool that crosses the walls, and the ball pit
 
 Two places in `world.js` are not furniture but geometry of the room, and both are declared as data so the tests can
@@ -568,7 +603,7 @@ matters: a hand object stays at the same screen fraction on every shape, 32:9 in
 
 ## The budget of the scene
 
-The scene is 11,283 meshes and 4,296 materials: props are built a piece at a time and each piece is its own mesh with
+The scene is 11,426 meshes and 4,291 materials: props are built a piece at a time and each piece is its own mesh with
 its own material, so the number of meshes and the number of draw calls are the same number. That is the ceiling on
 everything else — the lighting, the resolution, more rooms — and it was an estimate until it was measured.
 
@@ -577,7 +612,7 @@ number 300 and chair number 12 have the same measurements and lived in two buffe
 geometry by measurement and keeps it, and the 195 constructions in `decor.js` and the 59 in `scene.js` now ask for one
 instead of building one. It is safe because no geometry in the scene is modified after creation — the transformations
 live on the mesh, not on the geometry — and the sea is the one exception, because it is animated vertex by vertex, so
-it keeps its own. Measurements: 8,512 distinct geometries became 624, with the meshes unchanged. That is memory and
+it keeps its own. Measurements: 8,512 distinct geometries became 648, with the meshes unchanged. That is memory and
 load time, not draw calls: the merge by material is still to come, and it needs a palette of shared materials with
 per-vertex colour, which is the change nobody can check without looking at the screen.
 
