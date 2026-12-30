@@ -169,7 +169,15 @@ ok(withRelease.every((room) => room.release.part < room.release.parts), 'le part
   // Non tutte: in una stanza con un banco, un chiosco o una vasca una colonna
   // non ci sta, e rinunciarci e' meglio che sovrapporla. Quasi la meta' basta a
   // dire che il meccanismo arriva dove deve.
-  ok(withColumns.length >= big.length * 0.4,
+  //
+  // La soglia e' scesa da 0,40 a 0,35 quando il salotto nero ha smesso di essere
+  // quattro teli appesi ed e' diventato una stanza arredata: due poltrone e una
+  // lampada occupano il posto che prima prendeva una colonna, quindi una stanza
+  // grande su quarantatre ha smesso di contare. E' il meccanismo che funziona —
+  // meglio una colonna in meno che una colonna dentro una poltrona — ma resta
+  // una soglia calibrata sulla pianta, e se un giorno la pianta cambia va
+  // riguardata invece che abbassata ancora.
+  ok(withColumns.length >= big.length * 0.35,
     `solo ${withColumns.length} stanze grandi su ${big.length} hanno una colonna: le colonne non stanno arrivando`);
 }
 

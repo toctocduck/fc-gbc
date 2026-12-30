@@ -10,6 +10,7 @@
 import {
   RES, CELL, WALL_H, FOG_DENSITY, COLORS, TORCH, ALBEDO_CURVE, AMBIENT,
 } from './config.js';
+import { chevronZig, curtainWave } from './profile.js';
 import {
   WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, LOOSE, SKIRTS, DOORS, DOOR_CHEEKS,
   CANALS, CANAL_CELLS, ZONES, STATUE_SCALE, GRID_W, GRID_H, EXITS, SHORE,
@@ -248,6 +249,31 @@ export function patternTexture(pattern = 'concrete', base = 0xcccccc, accent = n
         ctx.fillStyle = 'rgba(255,255,255,0.035)';
         ctx.fillRect(Math.random() * w, Math.random() * h, 3 + Math.random() * 9, 1);
       }
+    } else if (pattern === 'chevron') {
+      // Il pavimento a zigzag della stanza rossa: due colori, una V sola. Si
+      // disegna con una spezzata per banda e non riga per riga, perche' una
+      // banda e' un poligono e un poligono si riempie una volta — la versione a
+      // rettangoli faceva quattromila fillRect per tessera, e le tessere sono
+      // una per stanza.
+      //
+      // La V ha periodo `w/2` e ampiezza una banda: a 64 px combacia con se
+      // stessa sul bordo, quindi il pavimento si puo' ripetere senza cuciture.
+      // L'ombra della fuga non c'e': la stanza e' gia' buia, e un pavimento che
+      // si scurisce due volte diventa grigio.
+      const dark = accent ? hex(accent) : 'rgba(0,0,0,0.62)';
+      const band = Math.max(6, Math.round(h / 5));
+      const period = w / 2;
+      const zig = (x) => chevronZig(x, period, band);
+      const stripe = (offset) => {
+        ctx.beginPath();
+        ctx.moveTo(0, zig(0) + offset);
+        for (let x = 1; x <= w; x += 1) ctx.lineTo(x, zig(x) + offset);
+        for (let x = w; x >= 0; x -= 1) ctx.lineTo(x, zig(x) + offset + band);
+        ctx.closePath();
+        ctx.fill();
+      };
+      ctx.fillStyle = dark;
+      for (let offset = -band * 2; offset < h + band * 2; offset += band * 2) stripe(offset);
     } else if (pattern === 'marble') {
       // Marmo chiaro: venature lunghe, non macchie. Si disegnano come linee
       // spezzate che attraversano la lastra, poi una seconda passata piu' tenue
@@ -642,7 +668,10 @@ export function createScene(canvas, options = {}) {
     // Il canale tocca i due lati corti della stanza: due dei quattro pezzi di
     // pavimento hanno larghezza zero, e un piano largo zero non si disegna.
     if (width < 0.02 || depth < 0.02) return;
-    const map = patternTexture(room.theme.pattern, lifted(room.theme.floor));
+    // `patternAccent` esiste per i pavimenti a due colori: senza, lo zigzag non
+    // avrebbe il secondo colore da cui prendere il nome.
+    const accent = room.theme.patternAccent === undefined ? null : lifted(room.theme.patternAccent);
+    const map = patternTexture(room.theme.pattern, lifted(room.theme.floor), accent);
     map.wrapS = THREE.RepeatWrapping;
     map.wrapT = THREE.RepeatWrapping;
     map.repeat.set(Math.max(1, width / 3.2), Math.max(1, depth / 3.2));
@@ -1319,6 +1348,75 @@ export function createScene(canvas, options = {}) {
     if (dadoMesh.instanceColor) dadoMesh.instanceColor.needsUpdate = true;
     scene.add(dadoMesh);
   }
+
+  // ---------------------------------------------------------------- le tende
+  // Il salotto nero non ha quattro tende appese: ha tende al posto delle pareti.
+  // Ogni cella di muro di una stanza con `curtain` prende un pannello di pieghe
+  // dal pavimento al soffitto, e tutte le celle di tutte le stanze con lo stesso
+  // colore finiscono in una InstancedMesh sola: duecento pannelli costano un
+  // disegno, non duecento. E' il motivo per cui le tende sono passate da arredo
+  // (era `drape`, quattro per stanza, con la parete che si vedeva in mezzo) a
+  // trattamento del muro.
+  //
+  // Il pannello e' una striscia di vertici con il profilo a onda: le pieghe sono
+  // geometria e non una texture, perche' la luce radente della torcia deve
+  // trovare un fianco di piega da illuminare. Una tenda piatta con una striscia
+  // chiara dipinta sopra si vede subito che e' un disegno.
+  const curtained = [...new Map(ROOMS.filter((room) => room.theme.curtain)
+    .map((room) => [room.theme.id, room.theme])).values()];
+  curtained.forEach((theme) => {
+    const spots = SKIRTS.filter((skirt) => {
+      const room = ROOMS.find((entry) => entry.id === skirt.room);
+      return room && room.theme.id === theme.id;
+    });
+    if (!spots.length) return;
+    // Una piega ogni 26 cm: piu' fitta diventa un frullato a 320 pixel di
+    // risoluzione interna, piu' larga sembra una colonna.
+    const folds = Math.max(4, Math.round(CELL / 0.26));
+    const height = theme.height - 0.12;
+    const wave = curtainWave(folds);
+    const columns = wave.length;
+    const positions = [];
+    const indices = [];
+    for (let i = 0; i < columns; i += 1) {
+      const x = -CELL / 2 + (CELL * i) / (columns - 1);
+      const z = wave[i];
+      positions.push(x, 0, z, x, height, z);
+    }
+    for (let i = 0; i < columns - 1; i += 1) {
+      const a = i * 2;
+      indices.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const material = new THREE.MeshLambertMaterial({
+      color: theme.curtain.color,
+      // La stanza sta da una parte sola, ma il pannello e' visto anche di
+      // taglio dal vano della porta: una faccia sola lascerebbe un buco nero.
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.InstancedMesh(geometry, material, spots.length);
+    const curtainMatrix = new THREE.Matrix4();
+    const curtainTint = new THREE.Color();
+    spots.forEach((spot, index) => {
+      // Lo spot del battiscopa e' gia' 3,5 cm dentro la stanza; altri 7 cm
+      // portano le pieghe fuori dal muro, se no meta' onda e' dentro la parete.
+      const normal = { x: Math.sin(spot.yaw), z: Math.cos(spot.yaw) };
+      curtainMatrix.makeRotationY(spot.yaw);
+      curtainMatrix.setPosition(spot.x - normal.x * 0.07, 0.06, spot.z - normal.z * 0.07);
+      mesh.setMatrixAt(index, curtainMatrix);
+      // Nessun pannello ha lo stesso tono del vicino: una fila identica si legge
+      // come una texture, e la stoffa appesa non lo e' mai.
+      curtainTint.setHex(theme.curtain.color).multiplyScalar(0.9 + ((index * 37) % 11) / 55);
+      mesh.setColorAt(index, curtainTint);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.userData = { curtain: theme.id, panels: spots.length };
+    scene.add(mesh);
+  });
 
   // ---------------------------------------------------------------- arredi
   const spines = [];

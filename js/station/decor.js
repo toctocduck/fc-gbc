@@ -726,36 +726,53 @@ function buildProp(prop) {
     group.add(cap);
   }
 
-  // ---------------------------------------------------------------- le logge
-  else if (prop.kind === 'drape') {
-    // Una tenda non e' una lastra: sono pieghe. Sette cilindri verticali
-    // schiacciati sull'asse z, uno avanti e uno indietro, danno il profilo di un
-    // tessuto appeso; il colore cambia di piega in piega perche' la luce non
-    // cade uguale su tutte. In cima un bastone, se no le pieghe escono dal muro
-    // e sembrano strisce di carta attaccate.
-    const folds = 7;
-    const step = w / folds;
-    const base = [0x2a, 0x20, 0x38];
-    for (let i = 0; i < folds; i += 1) {
-      const deep = 0.05 + (i % 2 === 0 ? 0.04 : 0.01) + (i % 3) * 0.006;
-      const shade = 0.78 + ((i * 29) % 10) / 34;
-      const colour = (Math.round(base[0] * shade) << 16)
-        | (Math.round(base[1] * shade) << 8)
-        | Math.round(base[2] * shade);
-      const fold = new THREE.Mesh(
-        geo.cylinder(step * 0.6, step * 0.6, h, 6),
-        new THREE.MeshLambertMaterial({ color: colour }),
-      );
-      fold.position.set(-w / 2 + step * (i + 0.5), h / 2, deep / 2);
-      fold.scale.z = deep / (step * 0.6);
-      group.add(fold);
-    }
-    const rod = new THREE.Mesh(geo.cylinder(0.035, 0.035, w, 6), materials.metal);
-    rod.rotation.z = Math.PI / 2;
-    rod.position.set(0, h - 0.03, 0.06);
-    group.add(rod);
+  // ---------------------------------------------------------------- i salotti
+  else if (prop.kind === 'armchair') {
+    // La poltrona a schienale alto: gambe sottili e spalliera che arriva oltre
+    // la testa di chi si siede. Non e' una sedia comoda, e' una sagoma: nella
+    // stanza rossa le poltrone si riconoscono controluce, prima di capire che
+    // cosa sono. Quattro pezzi soli (seduta, schienale, due braccioli) e il
+    // legno a vista sul bordo, perche' e' il contrasto fra il velluto scuro e il
+    // legno chiaro a farla leggere come un mobile e non come un blocco.
+    const fabric = new THREE.MeshLambertMaterial({ color: 0x3c1a20 });
+    const frameWood = new THREE.MeshLambertMaterial({ color: 0x5a4536 });
+    const seat = new THREE.Mesh(geo.box(w, 0.22, d * 0.86), fabric);
+    seat.position.y = 0.46;
+    group.add(seat);
+    const cushion = new THREE.Mesh(geo.box(w * 0.84, 0.12, d * 0.72), fabric);
+    cushion.position.y = 0.62;
+    group.add(cushion);
+    const back = new THREE.Mesh(geo.box(w, h - 0.58, 0.16), fabric);
+    back.position.set(0, 0.58 + (h - 0.58) / 2, -d / 2 + 0.1);
+    group.add(back);
+    // Lo schienale si inclina di sei gradi: dritto sembra un pannello.
+    back.rotation.x = -0.1;
+    [-1, 1].forEach((side) => {
+      const arm = new THREE.Mesh(geo.box(0.14, 0.3, d * 0.8), fabric);
+      arm.position.set(side * (w / 2 - 0.07), 0.72, 0.02);
+      group.add(arm);
+      const leg = new THREE.Mesh(geo.box(0.07, 0.34, 0.07), frameWood);
+      leg.position.set(side * (w / 2 - 0.09), 0.17, 0.02);
+      group.add(leg);
+    });
+  } else if (prop.kind === 'floorLamp') {
+    // La lampada da terra: una base pesante, uno stelo sottile, un paralume di
+    // stoffa. Il paralume e' emissive, non una luce: le luci della scena sono
+    // contate e una lampada in piu' per stanza le raddoppierebbe. Basta che il
+    // cono sia chiaro perche' l'occhio lo legga come la sorgente.
+    const metal = new THREE.MeshLambertMaterial({ color: 0x2a2430 });
+    const shade = new THREE.MeshLambertMaterial({ color: 0xf3e2bd, emissive: 0xffc780, emissiveIntensity: 0.35 });
+    const base = new THREE.Mesh(geo.cylinder(0.2, 0.24, 0.06, 10), metal);
+    base.position.y = 0.03;
+    group.add(base);
+    const stem = new THREE.Mesh(geo.cylinder(0.025, 0.025, h - 0.5, 6), metal);
+    stem.position.y = (h - 0.5) / 2 + 0.06;
+    group.add(stem);
+    const cone = new THREE.Mesh(geo.cylinder(0.16, 0.3, 0.4, 10), shade);
+    cone.position.y = h - 0.2;
+    group.add(cone);
   } else if (prop.kind === 'dais') {
-    // Il palco della loggia nera: un rialzo in due pezzi, il fianco piu' scuro e
+    // Il palco del salotto nero: un rialzo in due pezzi, il fianco piu' scuro e
     // il piano rientrato di nove centimetri per lato, cosi' da vicino si vede
     // che e' costruito e non che e' un tappeto.
     const platform = new THREE.Mesh(geo.box(w, h - 0.04, d), materials.dark);
@@ -768,7 +785,7 @@ function buildProp(prop) {
     top.position.y = h - 0.02;
     group.add(top);
   } else if (prop.kind === 'stoneBowl') {
-    // La vasca della loggia bianca: pietra chiara e acqua ferma. Non e' una
+    // La vasca del salotto bianco: pietra chiara e acqua ferma. Non e' una
     // fontana: non c'e' zampillo e non c'e' rumore, la superficie e' un disco.
     const radius = w / 2;
     const stone = new THREE.MeshLambertMaterial({ color: 0xd9d2c4 });

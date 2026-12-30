@@ -52,6 +52,11 @@ class Obj {
   copy(other) { return this; }
   dispose() {}
   setAttribute() {}
+  // Le tende sono una striscia di vertici costruita a mano: la geometria finta
+  // deve accettare un indice e calcolare le normali, se no la scena vera non si
+  // costruisce nel banco di prova.
+  setIndex() {}
+  computeVertexNormals() {}
   setFromPoints() { return this; }
   getContext() { return null; }
 }

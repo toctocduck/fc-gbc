@@ -18,22 +18,34 @@ function ok(condition, message) {
 
 const RAW_PREFIX = 'https://raw.githubusercontent.com/';
 
-// Ogni tema ha wall e floor, e sono URL raw validi.
+// Ogni tema ha la parete, e sono URL raw validi.
+//
+// Il pavimento puo' mancare, ma solo dove il disegno e' in due colori
+// (`patternAccent`, cioe' lo zigzag dei due salotti): li' una texture remota
+// coprirebbe il pavimento disegnato, che e' tutto il punto della stanza. Ogni
+// altro tema senza pavimento remoto resta un errore.
 THEMES.forEach((theme) => {
   const entry = THEME_TEXTURES[theme.id];
   ok(entry, `il tema ${theme.id} non ha texture remote`);
   if (!entry) return;
-  ['wall', 'floor'].forEach((part) => {
-    const url = entry[part];
-    ok(typeof url === 'string' && url.startsWith(RAW_PREFIX) && url.endsWith('.png'),
-      `${theme.id}.${part} non e' un PNG su raw.githubusercontent.com: ${url}`);
-  });
+  const drawn = theme.patternAccent !== undefined;
+  ok(typeof entry.wall === 'string' && entry.wall.startsWith(RAW_PREFIX) && entry.wall.endsWith('.png'),
+    `${theme.id}.wall non e' un PNG su raw.githubusercontent.com: ${entry.wall}`);
+  if (drawn) {
+    ok(entry.floor === undefined,
+      `${theme.id}: il pavimento e' disegnato in due colori, una texture remota lo coprirebbe`);
+  } else {
+    ok(typeof entry.floor === 'string' && entry.floor.startsWith(RAW_PREFIX) && entry.floor.endsWith('.png'),
+      `${theme.id}.floor non e' un PNG su raw.githubusercontent.com: ${entry.floor}`);
+    ok(textureFor(theme.id, 'floor') === entry.floor, `textureFor(${theme.id}, floor) deve tornare la stessa URL`);
+    ok(textureRepeat(theme.id, 'floor') > 0 && Number.isFinite(textureRepeat(theme.id, 'floor')),
+      `${theme.id}: floorRepeat deve essere un numero positivo`);
+  }
   ok(textureFor(theme.id, 'wall') === entry.wall, `textureFor(${theme.id}, wall) deve tornare la stessa URL`);
-  ok(textureFor(theme.id, 'floor') === entry.floor, `textureFor(${theme.id}, floor) deve tornare la stessa URL`);
   ok(textureRepeat(theme.id, 'wall') > 0 && Number.isFinite(textureRepeat(theme.id, 'wall')),
     `${theme.id}: wallRepeat deve essere un numero positivo`);
-  ok(textureRepeat(theme.id, 'floor') > 0 && Number.isFinite(textureRepeat(theme.id, 'floor')),
-    `${theme.id}: floorRepeat deve essere un numero positivo`);
+  ok(!THEME_TEXTURES[theme.id].floor || textureFor(theme.id, 'floor') === THEME_TEXTURES[theme.id].floor,
+    `textureFor(${theme.id}, floor) deve tornare undefined quando il pavimento e' disegnato`);
 });
 
 // Niente tema senza entry e niente entry per un tema che non esiste.
@@ -46,6 +58,9 @@ Object.keys(THEME_TEXTURES).forEach((id) => {
 const AMMESSE = new Set(['01', '02', '03', '04', '05', '06', '07', '08', '13']);
 Object.entries(THEME_TEXTURES).forEach(([id, entry]) => {
   ['wall', 'floor'].forEach((part) => {
+    // Un pavimento assente non e' una texture mancante: e' un pavimento
+    // disegnato (vedi sopra).
+    if (part === 'floor' && entry[part] === undefined) return;
     const m = /texture_(\d+)\.png$/.exec(entry[part] || '');
     ok(m && AMMESSE.has(m[1]), `${id}.${part}: texture ${m ? m[1] : 'mancante'} non ammessa (09-12 hanno testo disegnato)`);
   });

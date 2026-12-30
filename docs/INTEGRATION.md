@@ -374,36 +374,49 @@ piece of the nave outside the room rectangle.
 
 Two of the environments are not a place, they are a passage: a black room, a door, a white room. They are the only
 pair in the plan that has to be adjacent, so `assignThemes` cannot place them the way it places a cathedral. The
-cathedral is one room at a fraction of the arm; a lodge is half of a couple. `signatureHalls(arm)` returns the halls
+cathedral is one room at a fraction of the arm; a parlour is half of a couple. `signatureHalls(arm)` returns the halls
 of an arm in walking order (the rooms a walk goes through, not the corridors), and `world.js` looks for the first
 pair of consecutive halls that are both still free and are joined by a door (`DOORS.between` holds the two room
-indices), closest to 55% of the arm. The first one becomes `loggianera`, the second `loggiabianca`. If no pair
-qualifies the arm gets no lodges at all: two identical black rooms in two distant corners of the same walk would be
+indices), closest to 55% of the arm. The first one becomes `salottonero`, the second `salottobianco`. If no pair
+qualifies the arm gets no parlours at all: two identical black rooms in two distant corners of the same walk would be
 a coincidence, not a passage.
 
-Both themes carry `manual: true` and `HALL_THEMES` excludes them from the draw bags, or a lodge would turn up in the
-middle of an office floor. `fogDensityFor` measures the diagonal of the room for every other interior, so the two
-lodges get 0.032 and 0.031: they are small rooms, and the fog is the same as any other. What changes between them is
-the colour of the fog (`theme.fog.color`, 0x08070c against 0xf4f0e4) and that is why the two themes declare a fog
+Both themes carry `manual: true` and `HALL_THEMES` excludes them from the draw bags, or a parlour would turn up in
+the middle of an office floor. `fogDensityFor` measures the diagonal of the room for every other interior, so the two
+get 0.032 and 0.031: they are small rooms, and the fog is the same as any other. What changes between them is the
+colour of the fog (`theme.fog.color`, 0x08070c against 0xf4f0e4) and that is why the two themes declare a fog
 without a density: with one they would be the only rooms in the building that could lose their own far wall.
 
-The black room is four drapes, a dais and a bench under a 4.6-metre ceiling, walls 0x1d1726, one lamp at 0xffb27a
-with intensity 11 and a reach of twelve metres, and a slate floor. The white room is a stone basin, two columns and
-a bench under a 7.4-metre ceiling, white light at intensity 34 and thirty metres of reach, a marble floor. Slate and
-marble are two new cases in `patternTexture`: slabs of dark stone with the joints left darker, and a base colour
-with veins drawn as random polylines in a lighter pass. No texture is loaded; they are canvas patterns like the
-other twenty.
+The rooms are a red room, and they are one on purpose: crimson velvet on every wall, a black-and-white zigzag floor,
+a low dark ceiling, armchairs, a floor lamp and a stage that stays empty. The white one is the same plan
+with the sign inverted — ivory curtains, a zigzag floor that is barely a suggestion, twice the ceiling, light from
+everywhere at once, a stone basin — which is why the ceilings are 4.6 and 7.4 metres and the lamps 11 and 34.
 
-The drapes are the first thing in this project that is cloth. Seven cylinders per drape, `scale.z` pushed to a fifth
-of the radius so each fold is an ellipse in plan, the radius narrowing towards the top, a shade per fold
-(`0.78 + ((i * 29) % 10) / 34`) so the light does not fall on all of them equally, and a rod along the top, because
-without it the folds end in mid-air and read as strips of paper stuck to the wall. `test:scene` counts eight pieces
-per drape: fewer is a flat cloth.
+The curtains are not a prop. They used to be: a `drape` of 2.8 metres repeated four times per room, and between the
+four drapes you could see the wall, so the room read as a room with four curtains in it. A theme now declares
+`curtain: { color }`, and `scene.js` walks `SKIRTS` — one entry per wall cell of the plan, the same list the
+skirting boards come from — and hangs a panel on every cell of every room with that theme. Same colour, one
+`InstancedMesh`: ninety-four panels, two draw calls, no per-room bookkeeping.
 
-Deliberately absent, and `smoke.mjs` fails if any of them appears: red curtains, a chevron floor, a character, the
-name of the series. The two signs say DISSOCIATION and FASCINANS (Otto's two faces of the numinous), the labels say
-BLACK LODGE and WHITE LODGE, and the two absurd objects are a machine that asks `PLEASE SPEAK ONE AT A TIME.` and a
-postbox that says `RETURN TO SENDER. ALWAYS.`.
+Each panel is a vertex strip with a sine profile, one pleat every 26 centimetres, both ends open, normals computed
+from the surface. Geometry and not a texture, because the torch is a raking light: it has to find a flank of a pleat
+to light up, and a flat curtain with a bright stripe painted on it is visible as a drawing from two metres away. The
+pleat count is the one real trade-off in the room — denser turns into a milkshake at the 320x240 internal
+resolution, wider reads as a column — and the panels sit seven centimetres proud of the wall so half the wave is not
+buried in it.
+
+The floor is `patternTexture('chevron')`, drawn as one polyline per band rather than a grid of rectangles: the tooth
+is a V of period half the tile and amplitude one band, so `chevronZig()` — which lives in `config.js`, no three
+import — tiles exactly at the edge and `smoke.mjs` checks the periodicity. A theme may declare `patternAccent`, and
+the two parlours are the only ones that do; that is also why they no longer take a floor texture from
+`raw.githubusercontent.com`, and `smoke-remote.mjs` now allows a missing remote floor only where the floor is drawn.
+
+The names are the part that took the longest to decide. The rooms are the ones from Twin Peaks and the reference is
+the point; the word is not. `lodge` is the thing a copy keeps and a place loses, so the labels say BLACK PARLOUR and
+WHITE PARLOUR, the ids say `salottonero` and `salottobianco`, and `smoke.mjs` walks every theme label and sign
+looking for the word. The two signs still say DISSOCIATION and FASCINANS (Otto's two faces of the numinous), the two
+absurd objects are still a machine that asks `PLEASE SPEAK ONE AT A TIME.` and a postbox that says `RETURN TO
+SENDER. ALWAYS.`
 
 One placement bug is worth writing down, because it is the kind that hides. The white room places its basin first
 and the columns after; with the columns first, in one arm out of three they landed near the middle of the room and

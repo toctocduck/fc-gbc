@@ -630,27 +630,48 @@ if (thinDoors.length) problems.push(...thinDoors);
   if (info.naveArches !== archesSeen) problems.push(`archi: ${info.naveArches} contati, ${archesSeen} disegnati`);
 }
 
-// Le due logge. Si passa dalla nera alla bianca, e il passaggio deve vedersi:
-// la nebbia della stanza in cui si sta cambia colore, le tende sono pieghe di
-// stoffa (sette cilindri e un bastone) e non un telo piatto, e la vasca sta
-// nella stanza luminosa.
-const blackLodges = world.ROOMS.filter((room) => room.theme.id === 'loggianera');
-const whiteLodges = world.ROOMS.filter((room) => room.theme.id === 'loggiabianca');
-if (blackLodges.length !== world.ARMS) problems.push(`logge nere: ${blackLodges.length} per ${world.ARMS} bracci`);
-if (whiteLodges.length !== world.ARMS) problems.push(`logge bianche: ${whiteLodges.length} per ${world.ARMS} bracci`);
+// I due salotti. Si passa dal nero al bianco, e il passaggio deve vedersi: la
+// nebbia della stanza in cui si sta cambia colore, ogni cella di muro delle due
+// sale e' coperta da un pannello di pieghe (non quattro teli appesi in mezzo
+// alla parete), e la vasca sta nella stanza luminosa.
+const blackParlours = world.ROOMS.filter((room) => room.theme.id === 'salottonero');
+const whiteParlours = world.ROOMS.filter((room) => room.theme.id === 'salottobianco');
+if (blackParlours.length !== world.ARMS) problems.push(`salotti neri: ${blackParlours.length} per ${world.ARMS} bracci`);
+if (whiteParlours.length !== world.ARMS) problems.push(`salotti bianchi: ${whiteParlours.length} per ${world.ARMS} bracci`);
+
+// Un pannello per ogni cella di muro: e' la differenza fra una stanza rossa e
+// una stanza con quattro tende, e si conta.
+const panelsFor = (id) => world.SKIRTS.filter((skirt) => {
+  const room = world.ROOMS.find((entry) => entry.id === skirt.room);
+  return room && room.theme.id === id;
+}).length;
+const curtains = [];
+const collectCurtains = (node) => {
+  if (node.userData && node.userData.curtain) curtains.push(node);
+  (node.children || []).forEach(collectCurtains);
+};
+scene.scene.children.forEach(collectCurtains);
+if (curtains.length !== 2) problems.push(`tende: ${curtains.length} gruppi, attesi due (nero e bianco)`);
+curtains.forEach((mesh) => {
+  const expected = panelsFor(mesh.userData.curtain);
+  if (mesh.count !== expected) {
+    problems.push(`tende ${mesh.userData.curtain}: ${mesh.count} pannelli su ${expected} celle di muro`);
+  }
+});
+
 const draped = [];
 const collectProps = (node) => {
   if (node.userData && node.userData.prop) draped.push(node);
   (node.children || []).forEach(collectProps);
 };
 scene.scene.children.forEach(collectProps);
-const drapes = draped.filter((node) => node.userData.prop.kind === 'drape');
-if (!(drapes.length >= blackLodges.length * 2)) problems.push(`tende disegnate: ${drapes.length} in ${blackLodges.length} logge nere`);
-drapes.forEach((node) => {
-  if (!(node.children.length >= 8)) problems.push(`tenda in ${node.userData.prop.room}: ${node.children.length} pezzi, e un telo piatto`);
+const chairs = draped.filter((node) => node.userData.prop.kind === 'armchair');
+if (chairs.length < blackParlours.length * 2) problems.push(`poltrone disegnate: ${chairs.length} in ${blackParlours.length} salotti neri`);
+chairs.forEach((node) => {
+  if (!(node.children.length >= 5)) problems.push(`poltrona in ${node.userData.prop.room}: ${node.children.length} pezzi, e un blocco`);
 });
 const bowls = draped.filter((node) => node.userData.prop.kind === 'stoneBowl');
-if (bowls.length !== whiteLodges.length) problems.push(`vasche disegnate: ${bowls.length} in ${whiteLodges.length} logge bianche`);
+if (bowls.length !== whiteParlours.length) problems.push(`vasche disegnate: ${bowls.length} in ${whiteParlours.length} salotti bianchi`);
 
 const fogOf = (room) => {
   // La nebbia si avvicina al colore della stanza un poco per frame: serve il
@@ -662,20 +683,20 @@ const fogOf = (room) => {
 };
 let darkColour = null;
 let lightColour = null;
-if (blackLodges.length) darkColour = fogOf(blackLodges[0]).color;
-if (whiteLodges.length) lightColour = fogOf(whiteLodges[0]).color;
+if (blackParlours.length) darkColour = fogOf(blackParlours[0]).color;
+if (whiteParlours.length) lightColour = fogOf(whiteParlours[0]).color;
 ['dark', 'light'].forEach((which) => {
   const colour = which === 'dark' ? darkColour : lightColour;
   if (!colour) return;
   const value = parseInt(colour, 16);
   const sum = (value >> 16) + ((value >> 8) & 0xff) + (value & 0xff);
-  if (which === 'dark' && sum > 120) problems.push(`la nebbia della loggia nera e chiara (${colour})`);
-  if (which === 'light' && sum < 620) problems.push(`la nebbia della loggia bianca e scura (${colour})`);
+  if (which === 'dark' && sum > 120) problems.push(`la nebbia del salotto nero e chiara (${colour})`);
+  if (which === 'light' && sum < 620) problems.push(`la nebbia del salotto bianco e scura (${colour})`);
 });
 if (darkColour && lightColour) {
   const d = parseInt(darkColour, 16);
   const l = parseInt(lightColour, 16);
-  if (l <= d) problems.push('le due logge hanno la stessa aria');
+  if (l <= d) problems.push('i due salotti hanno la stessa aria');
 }
 
 // ---------------------------------------------------------------- il bilancio
@@ -769,4 +790,4 @@ if (problems.length) {
   problems.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${shoreInfo.props} shore props with ${shoreInfo.waves} waves starting at ${shoreInfo.group.z} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the shore, less motion ok, ${info.bridges} skyways (${info.bridgeRails} rail pieces over ${info.bridgePits} shafts, ${info.bridgeTrees} trees), ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows, ${drapes.length} drapes in ${blackLodges.length} black lodges and ${bowls.length} basins in ${whiteLodges.length} white ones, ${budget.meshes} meshes with geometry (${budget.geometries} distinct, ${budget.materials} materials, ${budget.instanced} instanced), ${info.physics.active} shoveable bodies in the shop and the crate moved ${info.physics.moved} m when shoved`);
+console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${shoreInfo.props} shore props with ${shoreInfo.waves} waves starting at ${shoreInfo.group.z} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the shore, less motion ok, ${info.bridges} skyways (${info.bridgeRails} rail pieces over ${info.bridgePits} shafts, ${info.bridgeTrees} trees), ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows, ${curtains.length} curtain bands over ${world.SKIRTS.length} wall cells (${curtains.reduce((sum, mesh) => sum + mesh.count, 0)} panels) for ${blackParlours.length} black parlours, ${chairs.length} armchairs and ${bowls.length} basins in ${whiteParlours.length} white ones, ${budget.meshes} meshes with geometry (${budget.geometries} distinct, ${budget.materials} materials, ${budget.instanced} instanced), ${info.physics.active} shoveable bodies in the shop and the crate moved ${info.physics.moved} m when shoved`);

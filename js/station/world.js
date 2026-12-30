@@ -337,8 +337,8 @@ const SIGNATURE = (() => {
       if (!best || distance < best.distance) best = { from, to, distance };
     }
     if (!best) return;
-    THEMES_BY_ROOM.set(LAYOUT.rooms[best.from].id, THEME_BY_ID.loggianera);
-    THEMES_BY_ROOM.set(LAYOUT.rooms[best.to].id, THEME_BY_ID.loggiabianca);
+    THEMES_BY_ROOM.set(LAYOUT.rooms[best.from].id, THEME_BY_ID.salottonero);
+    THEMES_BY_ROOM.set(LAYOUT.rooms[best.to].id, THEME_BY_ID.salottobianco);
     chosen.push(best.from, best.to);
   });
 
@@ -1180,14 +1180,21 @@ const SIZES = {
   stone: { width: 1.8, depth: 1.5, height: 0.95, place: 'floor', solid: true },
   lantern: { width: 0.7, depth: 0.7, height: 1.9, place: 'floor', solid: true },
 
-  // Le due logge. La tenda non e' un mobile: e' un pezzo di parete che si puo'
-  // spostare, alto quasi quanto la stanza e appeso al muro, e non si attraversa
-  // con la spalla perche' e' tessuto. Il palco e' un rialzo di venti centimetri
-  // che si calpesta: solido sarebbe un ostacolo in mezzo alla sala. La vasca
-  // della loggia bianca, al contrario, e' pietra e si gira attorno.
-  drape: { width: 2.8, depth: 0.16, place: 'wall', height: 4.2, solid: false },
+  // I due salotti. Le tende non sono piu' qui: sono la parete (vedi `curtain` in
+  // themes.js), e un arredo che ripete la parete era il motivo per cui le stanze
+  // sembravano quattro teli in una scatola. Resta il palco, che e' un rialzo di
+  // venti centimetri e si calpesta — solido sarebbe un ostacolo in mezzo alla
+  // sala — e la vasca del salotto bianco, che al contrario e' pietra e si gira
+  // attorno.
   dais: { width: 6.0, depth: 4.0, height: 0.22, place: 'floor', solid: false, big: true },
   stoneBowl: { width: 3.4, depth: 3.4, height: 0.55, place: 'floor', solid: true, big: true },
+  // La poltrona a schienale alto: la sagoma che si riconosce controluce. E' la
+  // prima cosa che si vede entrando nella stanza rossa, e serve che sia una
+  // poltrona e non una panca, perche' una panca non ha spalle.
+  armchair: { width: 1.15, depth: 1.05, height: 1.55, place: 'floor', solid: true },
+  // La lampada da terra: stelo sottile e paralume di stoffa, l'unica luce della
+  // sala che non arriva dal soffitto.
+  floorLamp: { width: 0.62, depth: 0.62, height: 1.8, place: 'floor', solid: true },
 
   // --------------------------------------------------- gli oggetti che non servono
   // Un oggetto per ambiente, e non e' un arredo: e' la cosa che qualcuno ha
@@ -1322,8 +1329,8 @@ const ABSURD = {
   // Nelle due logge l'oggetto assurdo e' l'unica cosa che si puo' usare, ed e'
   // inutile in tutti e due i casi: un registratore che chiede la parola, una
   // buca delle lettere che restituisce tutto al mittente.
-  loggianera: { kind: 'machine', text: 'PLEASE SPEAK ONE AT A TIME.' },
-  loggiabianca: { kind: 'postbox', text: 'RETURN TO SENDER. ALWAYS.' },
+  salottonero: { kind: 'machine', text: 'PLEASE SPEAK ONE AT A TIME.' },
+  salottobianco: { kind: 'postbox', text: 'RETURN TO SENDER. ALWAYS.' },
 };
 export const ABSURD_PROPS = ABSURD;
 // Chi ha gia' ricevuto il suo oggetto: e' un insieme di temi, non di stanze.
@@ -1455,7 +1462,7 @@ function buildProps(room) {
     // qualche scarto sull'asse corto, nei due versi di rotazione, finche' entra.
     if (size.big) {
       // Un solo arredo grande per stanza: con i giri che crescono con l'area,
-      // in una loggia enorme la vasca verrebbe posata due volte (il harness la
+      // in un salotto enorme la vasca verrebbe posata due volte (il harness la
       // conta una per stanza), e un arredo che occupa la stanza non si sdoppia.
       if (props.some((prop) => SIZES[prop.kind] && SIZES[prop.kind].big)) return false;
       // Il verso lungo dell'arredo va sul verso lungo della stanza: una scala

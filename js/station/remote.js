@@ -41,8 +41,11 @@ export const THEME_TEXTURES = {
   gate: { wall: TEX('light', '01'), wallRepeat: 2, floor: TEX('light', '02') },
   cattedrale: { wall: TEX('light', '03'), wallRepeat: 2, floor: TEX('light', '02') },
   parco: { wall: TEX('green', '08'), wallRepeat: 2, floor: TEX('green', '07') },
-  loggianera: { wall: TEX('light', '05'), wallRepeat: 2, floor: TEX('light', '07') },
-  loggiabianca: { wall: TEX('light', '02'), wallRepeat: 2, floor: TEX('light', '07') },
+  // I due salotti non prendono il pavimento da qui: lo zigzag e' disegnato in
+  // scene.js e una texture di Kenney sopra lo cancellerebbe. Il muro resta,
+  // perche' sotto le tende si vede solo agli angoli.
+  salottonero: { wall: TEX('light', '05'), wallRepeat: 2 },
+  salottobianco: { wall: TEX('light', '02'), wallRepeat: 2 },
   cortile: { wall: TEX('light', '01'), wallRepeat: 2, floor: TEX('light', '13') },
   strada: { wall: TEX('light', '08'), wallRepeat: 2, floor: TEX('light', '02') },
   giardino: { wall: TEX('green', '01'), wallRepeat: 2, floor: TEX('green', '13') },

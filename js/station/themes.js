@@ -269,48 +269,62 @@ export const THEMES = [
     props: ['slide', 'climbingFrame', 'softBlock', 'bench'],
   },
   {
-    // La loggia nera: tende dal soffitto al pavimento, un palco vuoto, una luce
-    // sola. Non e' una stanza buia, e' una stanza illuminata per qualcun altro:
-    // si vede il bordo del palco e il resto arriva a pezzi. Le tende non sono un
-    // arredo, sono la parete: `drape` e' pieno e appeso, e la stanza non ha
-    // nessun altro decoro da guardare.
-    id: 'loggianera',
+    // Il salotto nero. La stanza e' quella di Twin Peaks — velluto rosso su tutte
+    // le pareti, pavimento a zigzag — ma il nome non lo e': "lodge" e' la parola
+    // che si copia peggio, e un salotto dice gia' quello che serve (una stanza
+    // di ricevimento, con qualcuno che aspetta).
+    //
+    // Le tende non sono quattro teli appesi: `curtain` vuol dire che ogni cella
+    // di muro della stanza prende una gonna di pieghe (scene.js, una sola
+    // InstancedMesh per colore), dal pavimento al soffitto. Prima erano un
+    // arredo da 2,8 m ripetuto quattro volte, e si vedeva la parete negli spazi
+    // in mezzo: la stanza non era una stanza rossa, era una stanza con quattro
+    // tende.
+    id: 'salottonero',
     sign: 'DISSOCIATION',
-    label: 'BLACK LODGE',
-    pattern: 'slate',
+    label: 'BLACK PARLOUR',
+    pattern: 'chevron',
+    // Le due bande del pavimento: il chiaro e' `floor`, lo scuro e'
+    // `patternAccent`. Il disegno sta nella texture e non nel materiale, cosi'
+    // la stanza puo' restare buia mentre il pavimento resta leggibile — che e'
+    // esattamente il trucco della stanza originale.
+    patternAccent: 0x121118,
     wall: 0x1d1726,
-    floor: 0x14101b,
+    floor: 0xf0ece4,
     ceil: 0x0a0710,
+    curtain: { color: 0x8f1d2a },
     light: 0xffb27a,
     intensity: 11,
     distance: 12,
     height: 4.6,
     fog: { color: 0x08070c },
-    // Solo a mano: le due logge sono un passaggio, e un passaggio che capita
-    // due volte in un braccio non e' un passaggio. Fuori dai sacchetti del
+    // Solo a mano: le due sale sono un passaggio, e un passaggio che capita due
+    // volte in un braccio non e' un passaggio. Fuori dai sacchetti del
     // sorteggio, le mette `SIGNATURE` in world.js, in coppia e in fila.
     manual: true,
-    props: ['drape', 'drape', 'drape', 'drape', 'dais', 'bench'],
+    props: ['armchair', 'armchair', 'dais', 'floorLamp'],
   },
   {
-    // La loggia bianca: la stessa pianta con il segno opposto. Nessuna tenda,
-    // nessun angolo, il soffitto il doppio, una luce che non fa ombre perche'
-    // viene da tutte le parti. E' la stanza in cui si sta bene e non si capisce
-    // perche' se ne debba uscire.
-    id: 'loggiabianca',
+    // Il salotto bianco: la stessa pianta col segno opposto, le stesse tende in
+    // avorio, un pavimento a zigzag appena accennato. Nessun angolo, il soffitto
+    // il doppio, una luce che non fa ombre perche' viene da tutte le parti. E'
+    // la stanza in cui si sta bene e non si capisce perche' se ne debba uscire.
+    id: 'salottobianco',
     sign: 'FASCINANS',
-    label: 'WHITE LODGE',
-    pattern: 'marble',
+    label: 'WHITE PARLOUR',
+    pattern: 'chevron',
+    patternAccent: 0xcac2b3,
     wall: 0xf2efe6,
-    floor: 0xe6e2d6,
+    floor: 0xfbf8f1,
     ceil: 0xfbf9f2,
+    curtain: { color: 0xefe8da },
     light: 0xffffff,
     intensity: 34,
     distance: 30,
     height: 7.4,
     fog: { color: 0xf4f0e4 },
     manual: true,
-    props: ['stoneBowl', 'column', 'column', 'bench'],
+    props: ['stoneBowl', 'column', 'column', 'bench', 'armchair'],
   },
   // ------------------------------------------------------------- all'aperto
   // Quattro esterni, non quattro giapponesi: un cortile interno, una strada,

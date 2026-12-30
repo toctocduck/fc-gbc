@@ -29,7 +29,7 @@ every release linked.
 
 There is one world, with absolute coordinates and one collision function. A generated floor plan of 178 rooms on a
 grid of 3.2 m cells: a small record shop, an antechamber that hands out three wings, and every wing a complete walk
-of its own (cathedral, shopping centre, gate, play area, zen garden, the two lodges as a pair). Each wing ends at a
+of its own (cathedral, shopping centre, gate, play area, zen garden, the two parlours as a pair). Each wing ends at a
 door that takes you back to the counter with one more lap counted: 1796, 1645 and 1694 metres on foot, 17.6, 16.1
 and 16.6 minutes at walking pace, measured with the real collisions.
 
