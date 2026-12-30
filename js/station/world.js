@@ -1474,15 +1474,102 @@ function buildProps(room) {
   // succede che un arredo su dieci non capiti in nessuna stanza — e un arredo
   // che non c'e' e' codice morto travestito da contenuto — mentre la ruota
   // garantisce che ogni pezzo esca, e due stanze vicine restano diverse.
-  const spareTurn = (count) => {
+  const spareTurn = (count, prefer = null) => {
     const pool = room.theme.extra || [];
     if (!pool.length) return [];
-    const start = room.index % pool.length;
-    const picked = [];
-    for (let i = 0; i < Math.min(count, pool.length); i += 1) {
-      picked.push(pool[(start + i) % pool.length]);
+    // Un giro sulla ruota di una lista.
+    const turn = (list, take) => {
+      const picked = [];
+      if (!list.length) return picked;
+      const start = room.index % list.length;
+      for (let i = 0; i < Math.min(take, list.length); i += 1) {
+        picked.push(list[(start + i) % list.length]);
+      }
+      return picked;
+    };
+    if (!prefer) return turn(pool, count);
+    // Con una preferenza si prende prima un pezzo che la rispetta e poi il
+    // resto dal calderone intero: la stanza resta varia, ma ha quello che serve.
+    // Serve ai corridoi: sui muri ci sono gia' i cartelli, e un orologio in piu'
+    // non cambia una stanza — un mobile a terra si'.
+    const preferred = turn(pool.filter(prefer), 1);
+    return [...preferred, ...turn(pool.filter((kind) => !prefer(kind)), Math.max(0, count - preferred.length))];
+  };
+
+  // Una stanza stretta non si chiude. In un corridoio — una cella, 3,2 m di
+  // profondita' — basta poco: un mucchio di gomme da un metro addossato a un
+  // muro e un bancale dall'altra parte lasciano sessantasei centimetri, e le
+  // spalle sono larghe 34 per lato. La misura che conta non e' l'ingombro, e'
+  // che da un capo all'altro si passi ancora; e vale per tutti i rami di questa
+  // funzione, non solo per quello a terra, perche' un arredo da muro profondo
+  // mangia corridoio quanto uno da pavimento.
+  //
+  // Le due volte che ho provato a stimare il varco (un margine di qua, un
+  // varco di la') la stima sbagliava di venti centimetri e quattordici corridoi
+  // si chiudevano: la validazione piantava "uscita non raggiungibile" e aveva
+  // ragione. Qui si misura: griglia da un quarto di metro, raggio del corpo
+  // 0,34, muri e ingombri veri.
+  const narrowRoom = Math.min(rect.x1 - rect.x0, rect.z1 - rect.z0) <= CELL + 0.01;
+  // `clearance` e' quanto spazio si pretende ai lati del corpo (0,34). Per gli
+  // arredi che un corridoio ce l'ha sempre avuti — il letto, la panca,
+  // l'armadietto: roba appoggiata al muro — basta il corpo. Per quello che ci si
+  // aggiunge sopra, no: si chiede un varco di un metro e quaranta.
+  //
+  // Il numero non e' gusto, e' la griglia: la validazione cammina a passi da
+  // mezzo metro, quindi un varco piu' stretto di un metro e quaranta puo' cadere
+  // tutto fra due punti e sembrare chiuso anche quando non lo e'. Con sessantotto
+  // centimetri di gioco (le spalle e basta) un distributore in un corridoio
+  // d'ospedale pieno di letti chiudeva l'ala; con un metro e quaranta il varco
+  // contiene sempre un punto di passaggio, e la stanza resta aperta per davvero.
+  const walkable = (box, clearance = 0.34) => {
+    const along = (rect.x1 - rect.x0) >= (rect.z1 - rect.z0);
+    const radius = clearance;
+    const grid = 0.25;
+    const cols = Math.floor((rect.x1 - rect.x0) / grid);
+    const rows = Math.floor((rect.z1 - rect.z0) / grid);
+    // Ostacoli veri: solo gli arredi solidi. Un cartello, una bacheca, i tubi
+    // sono appesi al muro e nessuno ci sbatte; contandoli, un corridoio
+    // d'ufficio risultava pieno anche quando la stanza era vuota.
+    const areas = [...props
+      .filter((prop) => SIZES[prop.kind] && SIZES[prop.kind].solid)
+      .map((prop) => footprint(prop)), box];
+    const open = (i, j) => {
+      const x = rect.x0 + (i + 0.5) * grid;
+      const z = rect.z0 + (j + 0.5) * grid;
+      if (x < rect.x0 + radius || x > rect.x1 - radius) return false;
+      if (z < rect.z0 + radius || z > rect.z1 - radius) return false;
+      return !areas.some((area) => x > area.x0 - radius && x < area.x1 + radius
+        && z > area.z0 - radius && z < area.z1 + radius);
+    };
+    const seen = new Set();
+    const queue = [];
+    const push = (i, j) => {
+      if (i < 0 || j < 0 || i >= cols || j >= rows) return;
+      const key = `${i},${j}`;
+      if (seen.has(key) || !open(i, j)) return;
+      seen.add(key);
+      queue.push([i, j]);
+    };
+    // Si parte dalla prima fascia utile e si arriva all'ultima. "Utile" vuol
+    // dire dentro il margine: le prime colonne di griglia stanno a dodici
+    // centimetri dal muro, cioe' dentro il raggio, e partendo da li' non si
+    // partiva mai — la misura diceva sempre no e nessun arredo entrava.
+    const first = Math.ceil((radius - grid / 2) / grid);
+    const last = Math.floor(((along ? rect.x1 - rect.x0 : rect.z1 - rect.z0) - radius - grid / 2) / grid);
+    for (let k = 0; k < 2; k += 1) {
+      for (let j = 0; j < rows; j += 1) push(along ? first + k : j, along ? j : first + k);
     }
-    return picked;
+    for (let head = 0; head < queue.length; head += 1) {
+      const [i, j] = queue[head];
+      push(i + 1, j);
+      push(i - 1, j);
+      push(i, j + 1);
+      push(i, j - 1);
+    }
+    return [...seen].some((key) => {
+      const [i, j] = key.split(',').map(Number);
+      return along ? i >= last - 1 : j >= last - 1;
+    });
   };
 
   const place = (kind, text = null, sides = null) => {
@@ -1523,9 +1610,11 @@ function buildProps(room) {
           const candidate = { ...base, x: slot.x, z: slot.z, yaw: slot.yaw, side: slot.side, y };
           // Un cartello appeso non deve passare per il soffitto.
           if (y + base.height > room.height - 0.1) continue;
-          if (!fits(footprint(candidate))) continue;
+          const box = footprint(candidate);
+          if (!fits(box)) continue;
+          if (size.solid && narrowRoom && !walkable(box)) continue;
           props.push(candidate);
-          taken.push(footprint(candidate));
+          taken.push(box);
           return true;
         }
       }
@@ -1591,6 +1680,44 @@ function buildProps(room) {
       props.push(candidate);
       taken.push(box);
       return true;
+    }
+
+    // Il corridoio. La griglia qui sopra parte da 2,6 m dal muro e un corridoio
+    // e' profondo 3,2: non ha nemmeno un punto. Per questo in cento stanze di
+    // corridoio non c'era un mobile a terra, solo cartelli, ed e' la ragione per
+    // cui attraversarle sembrava attraversare un disegno. Qui il pezzo piccolo si
+    // appoggia al muro lungo, e `walkable` decide se ci puo' stare.
+    if (narrowRoom && Math.max(size.width, size.depth) <= 1.7) {
+      const along = (rect.x1 - rect.x0) >= (rect.z1 - rect.z0);
+      const length = along ? rect.x1 - rect.x0 : rect.z1 - rect.z0;
+      const walls = along ? [rect.z0, rect.z1] : [rect.x0, rect.x1];
+      // Contro il muro, non a venti centimetri: `insideRoom` vuole un margine
+      // che serve agli arredi in mezzo alla stanza, ma qui il muro e' il posto
+      // giusto e il mobile ci va appoggiato.
+      const hugging = (box) => box.x0 >= rect.x0 + 0.02 && box.x1 <= rect.x1 - 0.02
+        && box.z0 >= rect.z0 + 0.02 && box.z1 <= rect.z1 - 0.02;
+      for (const side of [0, 1]) {
+        for (const at of [0.5, 0.3, 0.7, 0.42, 0.58, 0.2, 0.8]) {
+          // Lo spessore va contato sull'asse corto: con la rotazione il lato
+          // lungo dell'arredo finisce lungo il corridoio.
+          const across = side === 0
+            ? walls[0] + size.width / 2 + 0.04
+            : walls[1] - size.width / 2 - 0.04;
+          const candidate = {
+            ...base,
+            x: along ? rect.x0 + length * at : across,
+            z: along ? across : rect.z0 + length * at,
+            yaw: along ? Math.PI / 2 : 0,
+          };
+          const box = footprint(candidate);
+          if (!hugging(box)) continue;
+          if (!fits(box, !!size.inPit)) continue;
+          if (size.solid && !walkable(box, 0.7)) continue;
+          props.push(candidate);
+          taken.push(box);
+          return true;
+        }
+      }
     }
     return false;
   };
@@ -1734,7 +1861,11 @@ function buildProps(room) {
     // una stanza. Nelle sale grandi ne arriva un secondo, perche' il pavimento
     // li' e' grande e due arredi non bastano a riempire il vuoto.
     if (!room.outdoor && spare.length) {
-      lateSpare = spareTurn(area > 220 ? 2 : 1);
+      // In un corridoio si guarda per terra: il muro e' gia' pieno di targhe.
+      const narrowHere = Math.min(rect.x1 - rect.x0, rect.z1 - rect.z0) <= CELL + 0.01;
+      const floorFirst = (kind) => SIZES[kind] && SIZES[kind].place === 'floor';
+      lateSpare = spareTurn(area > 220 ? 2 : 1, narrowHere ? floorFirst : null);
+      if (narrowHere) lateSpare = spareTurn(2, floorFirst);
     }
     // Nei corridoi i pezzi da parete si ripetono lungo il muro, uno ogni
     // 8 m circa: un solo cartello in 105 m di corridoio e' un corridoio vuoto.

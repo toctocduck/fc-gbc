@@ -775,7 +775,10 @@ const budget = (() => {
 // erba, muschio, bambu', sassi, pietre d'inciampo, steccato. Il tetto sale con
 // loro, ma di poco: le densita' sono state misurate, e un ciuffo ogni tre metri
 // portava la scena a diciannovemila mesh -- bella e ingiocabile.
-const CEILING = { meshes: 13000, geometries: 760, materials: 5000 };
+// Il tetto sale di duecento mesh per gli arredi dei corridoi: centootto stanze
+// che prima avevano solo cartelli, adesso hanno un mobile a terra ciascuna. E'
+// la prima volta che il numero sale per del contenuto e non per una riparazione.
+const CEILING = { meshes: 13200, geometries: 760, materials: 5000 };
 // Le mesh istanziate che ci sono non devono sparire: i muri, i parapetti, i
 // battiscopa, i dorsi dei libri e le palline sono l'unica cosa che oggi non
 // costa una chiamata a testa, e tornare indietro sarebbe un peggioramento.

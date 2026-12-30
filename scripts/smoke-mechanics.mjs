@@ -9,8 +9,9 @@ import { createListener } from '../js/station/listen.js';
 import { KEYS, TORCH, SIT, EYE } from '../js/station/config.js';
 import {
   ROOMS, roomRect, roomAt, pointFree, ZONES, zoneAt,
-  SLEEVE_PROPS, COLLECTION, SEATS,
+  SLEEVE_PROPS, COLLECTION, SEATS, PROPS, PROP_SIZES, SPAWN,
 } from '../js/station/world.js';
+import { CELL } from '../js/station/config.js';
 import {
   createViewer, stepViewer, eyePosition, focusSleeve, focusSlot, focusSeat, sit, standUp,
 } from '../js/station/sim.js';
@@ -204,6 +205,49 @@ const blockedSpot = placePresence(
   { anchor: { x: ahead.x, z: ahead.z }, free: () => false },
 );
 equal(blockedSpot.visible, false, 'un posto occupato da un mobile non tiene');
+
+// ------------------------------------------------------- i corridoi, a piedi
+// Un corridoio e' profondo una cella, 3,2 m: la griglia degli arredi parte da
+// 2,6 m dal muro, quindi li' non capitava mai un mobile a terra e in cento
+// stanze di corridoio c'erano solo cartelli. Adesso ce ne va uno, appoggiato al
+// muro lungo, e la misura che lo ammette e' quella vera: che da un capo
+// all'altro si passi ancora. Il test la rifa' da fuori, con il raggio del corpo
+// e gli ingombri veri, perche' e' l'unico modo in cui questa cosa puo'
+// rompersi — ed e' gia' successo due volte: quattordici corridoi chiusi, la
+// validazione che pianta "uscita non raggiungibile" e tre ali del palazzo
+// irraggiungibili.
+const corridors = ROOMS.filter((room) => !room.outdoor
+  && Math.min(room.rect.x1 - room.rect.x0, room.rect.z1 - room.rect.z0) <= CELL + 0.01);
+ok(corridors.length > 90, `corridoi: ${corridors.length}`);
+let stuck = 0;
+let furnished = 0;
+corridors.forEach((room) => {
+  const { x0, x1, z0, z1 } = room.rect;
+  const along = x1 - x0 >= z1 - z0;
+  const across = along ? [z0, z1] : [x0, x1];
+  const from = along ? x0 : z0;
+  const to = along ? x1 : z1;
+  // Tre sezioni, a un quarto a meta' e a tre quarti: in ognuna deve restare un
+  // punto in cui il corpo ci sta. Non e' una prova di attraversabilita' — quella
+  // la fanno `validateStation` (che cammina tutta la mappa a passi da mezzo
+  // metro) e `test:scene`, che porta a piedi fino a tutte e tre le porte — ma e'
+  // il difetto che si e' visto davvero: un arredo messo di traverso che tappa il
+  // corridoio in un punto, e la stanza diventa un vicolo cieco.
+  const open = [0.25, 0.5, 0.75].every((t) => {
+    const at = from + (to - from) * t;
+    for (let s = across[0] + 0.05; s <= across[1] - 0.05; s += 0.05) {
+      if (pointFree(along ? at : s, along ? s : at)) return true;
+    }
+    return false;
+  });
+  if (!open) stuck += 1;
+  if (PROPS.some((prop) => prop.room === room.id && PROP_SIZES[prop.kind].place === 'floor')) furnished += 1;
+});
+equal(stuck, 0, `corridoi con la sezione tappata: ${stuck}`);
+// Meta' dei corridoi basta: alcuni sono d'ospedale, pieni di letti addossati, e
+// li' un mobile in piu' chiuderebbe il passaggio — che e' esattamente la regola
+// che questo test difende. Prima erano cinque su centootto.
+ok(furnished > corridors.length * 0.4, `corridoi con un mobile a terra: ${furnished} su ${corridors.length}`);
 
 // ------------------------------------------------------------- le palline
 // Nella piscina di palline si cammina piano e la testa scende. Sono le due cose

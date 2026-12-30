@@ -525,6 +525,37 @@ could still be *walked*. A 16 cm radiator on a corridor wall passed every check 
 133 metres, because the walking line grazes the wall. It is now non-solid: the wall behind it is already solid, and a
 body brushing a radiator should not be a wall.
 
+## Corridors
+
+A corridor is one cell deep, 3.2 metres. The furniture grid starts 2.6 metres from the wall, so a corridor had no grid
+points at all: in a hundred corridors the only things standing in them were signs on the wall. That is a large part of
+why walking one felt like walking a drawing.
+
+Floor furniture in a corridor now goes against a long wall, small and flat, and the rule that admits it is not a
+margin — it is a measurement. Before an object is placed, a flood fill at 25 cm with a radius of 70 cm asks whether you
+can still get from one end to the other. The number is not the body (34 cm): it is the body plus the width of the
+validation grid, because the map's own walkability test moves in half-metre steps, and a gap narrower than a metre and
+forty can fall entirely between two of them and read as closed while being open. Fifty-three of a hundred and eight
+corridors now have something on the floor.
+
+Getting there took three attempts, and each failed in a way worth naming.
+
+The first placed furniture on a fine grid against the wall with no measurement at all: fourteen corridors closed,
+`validateStation` reported "exit not reachable" and three wings of the palace became unreachable. The second estimated
+the passage — a margin here, a clearance there — and was wrong by twenty centimetres, which was enough. The third
+measured properly but started its flood fill at the room's first grid column, which is twelve centimetres from the
+wall and therefore *inside* the radius: the start set was empty, the answer was always "no", and five corridors looked
+furnished while the rest silently refused everything.
+
+Two smaller mistakes came out of the same afternoon. The measurement counted every prop as an obstacle, including
+signs and noticeboards hanging at two metres; a corridor of empty air read as full. And a stack of tyres was declared
+wall furniture at a metre deep, so it ate a third of the corridor without ever being measured as floor furniture. The
+`walkable` check now belongs to the placement itself, so it applies to whichever branch is placing the prop.
+
+`smoke-mechanics.mjs` guards the result cheaply — three cross-sections per corridor must keep a point where the body
+fits — but the real guard is older than this work: `validateStation` walks the whole map at half-metre steps, and
+`npm run test:scene` walks to all three doors on foot. Both of them would have caught the fourteen closed corridors.
+
 ## Sitting down
 
 The walk had one verb: move. Everything else — save, torch, listen, shove — was a switch, and a room full of
