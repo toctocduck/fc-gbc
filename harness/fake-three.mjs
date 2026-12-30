@@ -10,6 +10,14 @@ class Vec {
   multiplyScalar(v) { return this.set(this.x * v, this.y * v, this.z * v); }
 }
 class Euler extends Vec { constructor() { super(); this.order = 'XYZ'; } }
+// Un quaternione, perche' adesso c'e' la fisica: quando un oggetto si ribalta
+// non basta piu' una rotazione di Eulero per dire come sta messo.
+class Quat {
+  constructor(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
+  set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; }
+  copy(other) { return this.set(other.x, other.y, other.z, other.w); }
+  setFromEuler() { return this; }
+}
 class Obj {
   constructor(...args) {
     this.args = args;
@@ -18,6 +26,7 @@ class Obj {
     else if (args.length === 1) { this.geometry = args[0]; }
     this.position = new Vec();
     this.rotation = new Euler();
+    this.quaternion = new Quat();
     this.scale = new Vec(1, 1, 1);
     this.children = [];
     this.userData = {};

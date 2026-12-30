@@ -602,6 +602,52 @@ the bot stopped forty metres short of the door. The deck is 2.5 m now, and the b
 (lookahead shortened after a jam, sideways slide instead of pushing against the rim) before the three laps ran
 clean.
 
+## What can be shoved, and why it is not all of it
+
+Seventeen props are rigid bodies: the shop's umbrella stand and the two crates of records that arrived the day
+before, the traffic cones, the trolley, the wet floor sign, the barrier, the foam blocks of the play areas, the
+deckchair, the gnome and the box that belongs on the roof. Everything else in the station is still furniture, and
+stays where it was put. A world where everything can be moved is a world where nothing has a place; these are the
+objects that are out of place on purpose, and there are few enough of them that meeting one is an event.
+
+The engine is `cannon-es` 0.20.0, MIT, one ES module, 346 KB raw and 74 KB over the wire, vendored in
+`js/vendor/cannon-es.js` and declared in `assets/manifest.json`. Vendored rather than fetched from a CDN like
+three.js, for one reason: the tests. A CDN import cannot be run in Node, and a physics engine tested against a fake
+engine is tested against nothing — the whole point of a physics engine is that it does the arithmetic, not that the
+calls are spelled right. `scripts/smoke-physics.mjs` imports the real one and drops a real box on a real floor.
+
+`loose: kg` in the sizes table is a different thing from `solid`. `solid` says the prop takes up floor and belongs
+in `SOLIDS`, the list that stops the walker; `loose` says the prop can go for a walk of its own, and then it has no
+fixed place left to defend. The two cannot both be true: if a crate moves and the walking collision still believes
+it is where you left it, the player walks through the space where nothing is any more. So anything with `loose`
+is filtered out of `SOLIDS`, and the mass is what makes a two-kilo sign fly and a twenty-kilo trolley barely move.
+
+The player is not a rigid body, and this is the decision that shaped the module. A kinematic body that follows the
+walk looks like the obvious answer and it fails in a specific way: the grid lets the player walk into a crate,
+because a crate that moves has no footprint to stop them; the engine then sees the two bodies interpenetrating and
+resolves it the only way it can, by ejecting the crate. Measured: nine metres per second. Not a parameter to tune —
+the engine doing its job on bad data. So the contact between the player and an object is computed here: a circle at
+the player's feet against the object's footprint, and an impulse capped at walking speed. The walk asks the physics
+one question in return (`blocked(x, z, radius)`), so the player stops against the crate instead of passing through
+it. The bot that walks the arms in `headless-station.mjs` has no physics at all and asks nobody: its numbers are the
+same as before, which is the point of keeping the grid as the truth for walking.
+
+Two more things were measured and then written down as such rather than guessed at. The engine's own friction is
+unusable here: with any plausible coefficient, from 0.1 to 0.8, a crate shoved at 2.8 m/s stopped inside a
+centimetre, and neither the coefficient nor the equation stiffness changed that. Engine friction is therefore off
+(`friction = 0`) and the braking is six lines in `physics.js`: a constant deceleration of `mu * g` on the horizontal
+component, applied only to what is sliding rather than falling. Shoved at 2.8 m/s a crate now travels 0.66 m and
+stops, which is a number the harness prints on every run. Same story for the shove itself: applied above the centre
+of mass, as it first was, the crate picked up 4.7 rad/s, tipped over on the spot, bounced off its own edge and was
+back where it started a second and a half later.
+
+The cost is paid only where it is used. A room's shell — floor and four walls, with a gap where the doors are —
+and its bodies are built the first time the player walks in, and a room with nothing to shove does not cost a
+single integration step. On leaving, the bodies are put to sleep where they stopped: they stay there, and they cost
+nothing until someone comes back and pushes them again. A body that ends up below the floor, through a doorway and
+off the edge of the shell, is put back where it was found rather than lost: an object that disappears is a bug, an
+object that reappears where you found it is a rule.
+
 ## State of the streams
 
 `data/catalog.json` holds the full discography: 59 releases, 289 tracks, 86192 seconds, 59 covers. Every track has

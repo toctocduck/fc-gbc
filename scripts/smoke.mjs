@@ -1133,7 +1133,11 @@ test('one absurd object per environment, each with its plaque', () => {
   const props = STATION_PROPS;
   const sizes = STATION_SIZES;
   const present = new Set(rooms.map((room) => room.theme.id));
-  const gags = props.filter((prop) => Object.values(ABSURD_PROPS).some((def) => def.kind === prop.kind)
+  // Un oggetto assurdo e' un oggetto *con la sua targa*: la regola e' quella, e
+  // il tipo da solo non basta piu' da quando il negozio ha due casse di dischi
+  // (senza targa, arredo ordinario) che sono lo stesso tipo dell'oggetto assurdo
+  // del magazzino. Contare i tipi direbbe che il negozio ha due battute.
+  const gags = props.filter((prop) => Object.values(ABSURD_PROPS).some((def) => def.kind === prop.kind && def.text === prop.text)
     && prop.kind !== 'statue');
   // Un oggetto per tema presente, nessuno per i temi che il sorteggio non ha
   // messo in mappa: la pianta non e' tenuta a usarli tutti.

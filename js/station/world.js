@@ -932,6 +932,19 @@ export function skylineBlocks(count = SKYLINE_COUNT) {
 // dove capitava: gli espositori di dischi in mezzo al pavimento, a metri dal
 // muro piu' vicino, e ogni stanza sembrava arredata da qualcuno che se ne era
 // andato via.
+//
+// `loose: kg` e' un'altra cosa da `solid`. `solid` dice che l'arredo ingombra il
+// pavimento e va messo fra i SOLIDS, cioe' fra le cose che fermano il corpo del
+// giocatore; `loose` dice che quell'arredo se ne puo' andare in giro, e allora
+// non ha piu' un posto fisso da difendere. Le due cose non possono valere
+// insieme: se una cassa si sposta e la collisione a piedi la crede ancora dove
+// l'hai messa all'inizio, il giocatore attraversa l'aria dove non c'e' piu'
+// niente e sbatte contro dove non c'e' mai stato. Quindi chi ha `loose` esce dai
+// SOLIDS (vedi il filtro li' sotto) e a fermarlo ci pensa la fisica.
+//
+// Il numero e' la massa in chili, e conta: la spinta e' un impulso fisso di 11
+// N*s, quindi sotto i 5 kg l'oggetto vola, sopra i 15 si sposta di venti
+// centimetri e sembra pesante. Non sono chili veri, sono chili che si sentono.
 const SIZES = {
   desk: { width: 1.8, depth: 0.8, height: 0.74, place: 'wall', solid: true, model: 'desk' },
   sign: { width: 2.6, depth: 0.06, height: 0.55, place: 'wall', y: 2.1, solid: false },
@@ -987,7 +1000,7 @@ const SIZES = {
   // Il parco giochi: tutto sovradimensionato, e tutto dentro le palline.
   slide: { width: 4.2, depth: 6.0, height: 5.2, place: 'floor', solid: true, inPit: true, big: true },
   climbingFrame: { width: 3.6, depth: 3.6, height: 2.8, place: 'floor', solid: true, inPit: true },
-  softBlock: { width: 2.2, depth: 2.2, height: 0.9, place: 'floor', solid: true, inPit: true },
+  softBlock: { width: 2.2, depth: 2.2, height: 0.9, place: 'floor', solid: true, inPit: true, loose: 4.0 },
 
   // Il centro commerciale abbandonato: il chiosco in mezzo alla galleria. La
   // scala mobile e' stata tolta: nove metri di rampa in mezzo alla stanza che non
@@ -1014,21 +1027,21 @@ const SIZES = {
   // lasciato li' e che nessuno ha piu' spostato. Sono piccoli di proposito:
   // devono stare in un angolo, non riempire la stanza. Fanno eccezione il
   // carosello, che e' un cerchio da due metri e mezzo, e la statua.
-  umbrellaStand: { width: 0.9, depth: 0.9, height: 1.6, place: 'floor', solid: true },
+  umbrellaStand: { width: 0.9, depth: 0.9, height: 1.6, place: 'floor', solid: true, loose: 6.0 },
   chairWall: { width: 0.8, depth: 0.8, height: 1.1, place: 'floor', solid: true },
   ducks: { width: 2.0, depth: 1.0, height: 0.8, place: 'floor', solid: true },
-  wetSign: { width: 0.7, depth: 0.6, height: 0.9, place: 'floor', solid: true },
-  trolley: { width: 1.1, depth: 0.7, height: 1.1, place: 'floor', solid: true },
+  wetSign: { width: 0.7, depth: 0.6, height: 0.9, place: 'floor', solid: true, loose: 2.0 },
+  trolley: { width: 1.1, depth: 0.7, height: 1.1, place: 'floor', solid: true, loose: 20.0 },
   machine: { width: 1.1, depth: 0.8, height: 1.6, place: 'floor', solid: true },
-  cones: { width: 1.7, depth: 0.8, height: 0.75, place: 'floor', solid: false },
+  cones: { width: 1.7, depth: 0.8, height: 0.75, place: 'floor', solid: false, loose: 3.0 },
   carousel: { width: 2.7, depth: 2.7, height: 1.2, place: 'floor', solid: true },
-  boxes: { width: 1.5, depth: 1.0, height: 1.5, place: 'floor', solid: true },
-  barrier: { width: 2.0, depth: 0.5, height: 1.0, place: 'floor', solid: false },
-  roofBox: { width: 0.9, depth: 0.7, height: 1.2, place: 'floor', solid: true },
+  boxes: { width: 1.5, depth: 1.0, height: 1.5, place: 'floor', solid: true, loose: 12.0 },
+  barrier: { width: 2.0, depth: 0.5, height: 1.0, place: 'floor', solid: false, loose: 6.0 },
+  roofBox: { width: 0.9, depth: 0.7, height: 1.2, place: 'floor', solid: true, loose: 5.0 },
   // La sedia a sdraio sta dentro le palline come lo scivolo: e' il posto in cui
   // un adulto aspetta un bambino che non arrivera' mai.
-  deckchair: { width: 1.0, depth: 1.8, height: 1.0, place: 'floor', solid: true, inPit: true },
-  gnome: { width: 0.7, depth: 0.7, height: 1.3, place: 'floor', solid: true },
+  deckchair: { width: 1.0, depth: 1.8, height: 1.0, place: 'floor', solid: true, inPit: true, loose: 5.0 },
+  gnome: { width: 0.7, depth: 0.7, height: 1.3, place: 'floor', solid: true, loose: 7.0 },
   busStop: { width: 0.7, depth: 0.7, height: 2.4, place: 'floor', solid: true },
   scarecrow: { width: 1.6, depth: 0.6, height: 2.1, place: 'floor', solid: true },
   rake: { width: 0.9, depth: 1.8, height: 1.5, place: 'floor', solid: false },
@@ -1610,11 +1623,35 @@ export const PROPS = [...BASE_PROPS, ...exitProps(), ...STATUE_PROPS];
 
 export const SOLIDS = [
   ...DOOR_CHEEKS.map((cheek) => ({ ...cheek, kind: 'spalla' })),
-  ...PROPS.filter((prop) => SIZES[prop.kind] && SIZES[prop.kind].solid)
+  // `loose` esclude: un arredo che la fisica puo' spostare non ha un posto
+  // fisso da difendere, e lasciarlo qui vorrebbe dire una collisione che mente
+  // appena l'oggetto si muove di un metro.
+  ...PROPS.filter((prop) => SIZES[prop.kind] && SIZES[prop.kind].solid && !SIZES[prop.kind].loose)
     .map((prop) => ({ ...footprint(prop), kind: prop.kind })),
   ...ROOMS.filter((room) => room.basin)
     .map((room) => ({ x0: room.basin.x0, x1: room.basin.x1, z0: room.basin.z0, z1: room.basin.z1, kind: 'vasca' })),
 ];
+
+// Gli arredi che si possono spostare: ingombro, massa e stanza, quello che serve
+// a costruire un corpo rigido. Sono pochi di proposito (una ventina in tutta la
+// stazione): un mondo dove si sposta tutto e' un mondo dove niente ha un posto,
+// e questi sono gli oggetti che in un posto del genere ci stanno per sbaglio.
+export const LOOSE = PROPS
+  .map((prop, index) => ({ prop, index }))
+  .filter(({ prop }) => SIZES[prop.kind] && SIZES[prop.kind].loose)
+  .map(({ prop, index }) => ({
+    id: `p${index}`,
+    kind: prop.kind,
+    room: prop.room,
+    x: prop.x,
+    y: prop.y,
+    z: prop.z,
+    yaw: prop.yaw || 0,
+    width: prop.width,
+    depth: prop.depth,
+    height: prop.height,
+    mass: SIZES[prop.kind].loose,
+  }));
 
 
 // Battiscopa: un filo di 18 cm lungo ogni parete di ogni stanza. Sembra un

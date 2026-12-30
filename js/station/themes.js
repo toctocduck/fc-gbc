@@ -38,7 +38,11 @@ export const THEMES = [
     // Basso come allora: un negozio, non una galleria. 3,6 e' il minimo che
     // lascia stare la vetrina (1,5 + 1,8) sotto il soffitto.
     height: 3.6,
-    props: ['desk', 'sign', 'window'],
+    // `boxes` non e' arredo: sono le casse di dischi arrivate ieri e non ancora
+    // aperte. Stanno li' perche' il negozio ne ha bisogno per sembrare un
+    // negozio, e perche' sono la prima cosa spostabile che si incontra: si
+    // entra, si urta la pila, e la pila si sposta.
+    props: ['desk', 'sign', 'window', 'boxes'],
   },
   {
     // Una stanza con una panca e niente da fare: il posto in cui ci si ferma ad

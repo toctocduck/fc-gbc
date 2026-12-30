@@ -706,6 +706,43 @@ const budget = (() => {
   return { meshes, instanced, geometries: geometries.size, materials: materials.size };
 })();
 
+// ------------------------------------------------------------------- fisica
+// Il motore vero, la scena vera, gli arredi veri: la fisica si accende sulla
+// scena costruita e deve muovere gli arredi che il mondo ha dichiarato
+// spostabili. Senza questo il cablaggio (gruppi catturati, ids che combaciano,
+// porte passate al guscio) resterebbe provato solo a pezzi, e sono proprio i
+// pezzi che si possono sbagliare in silenzio.
+{
+  const CANNON = await import('../js/vendor/cannon-es.js');
+  const layer = scene.physics(CANNON);
+  if (!layer) problems.push('il motore fisico non si aggancia alla scena');
+  else {
+    const shop = world.ROOMS[0];
+    const spawn = world.SPAWN;
+    const idle = layer.info();
+    if (idle.bodies !== 0) problems.push(`la fisica costruisce corpi prima di entrare in una stanza: ${idle.bodies}`);
+    for (let i = 0; i < 120; i += 1) layer.step(1 / 60, { x: spawn.x, z: spawn.z, yaw: spawn.yaw || 0 }, shop, false);
+    const inside = layer.info();
+    if (inside.active !== 2) problems.push(`nel negozio la fisica non ha due corpi attivi: ${inside.active}`);
+    if (inside.statics < 5) problems.push(`il guscio del negozio non ha pavimento e quattro lati: ${inside.statics} corpi fermi`);
+    if (inside.awake !== 0) problems.push(`gli arredi del negozio non si sono addormentati: ${inside.awake} svegli`);
+    // La spinta: si guarda la cassa e si preme K. Deve muoversi.
+    const crate = world.LOOSE.find((prop) => prop.room === shop.id && prop.kind === 'boxes');
+    const toward = { x: crate.x, z: crate.z + 1.4, yaw: 0 };
+    if (!world.pointFree(toward.x, toward.z, 0.34)) problems.push('il punto di prova della spinta finisce dentro un muro');
+    layer.step(1 / 60, toward, shop, false);
+    const shoved = layer.shove(toward);
+    if (!shoved) problems.push('a un metro e mezzo dalla cassa la spinta non la trova');
+    for (let i = 0; i < 90; i += 1) layer.step(1 / 60, toward, shop, false);
+    // shove() restituisce l'arredo con il suo gruppo: la posizione viva sta li',
+    // non nel descrittore di LOOSE, che e' quella di nascita e non si muove.
+    const live = (shoved && shoved.group && shoved.group.position) || crate;
+    const moved = Math.abs(live.x - crate.x) + Math.abs(live.z - crate.z);
+    if (!(moved > 0.15)) problems.push(`la cassa non si e' spostata: ${moved.toFixed(2)} m`);
+    info.physics = { ...layer.info(), shoved: shoved ? shoved.kind : null, moved: Number(moved.toFixed(2)) };
+  }
+}
+
 // Le geometrie sono scese da 8.512 a 583 quando si e' smesso di costruirne una
 // per arredo: il tetto scende con loro, altrimenti il guadagno non e' protetto.
 const CEILING = { meshes: 9000, geometries: 700, materials: 4000 };
@@ -728,4 +765,4 @@ if (problems.length) {
   problems.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${shoreInfo.props} shore props with ${shoreInfo.waves} waves starting at ${shoreInfo.group.z} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the shore, less motion ok, ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows, ${drapes.length} drapes in ${blackLodges.length} black lodges and ${bowls.length} basins in ${whiteLodges.length} white ones, ${budget.meshes} meshes with geometry (${budget.geometries} distinct, ${budget.materials} materials, ${budget.instanced} instanced)`);
+console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${shoreInfo.props} shore props with ${shoreInfo.waves} waves starting at ${shoreInfo.group.z} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the shore, less motion ok, ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows, ${drapes.length} drapes in ${blackLodges.length} black lodges and ${bowls.length} basins in ${whiteLodges.length} white ones, ${budget.meshes} meshes with geometry (${budget.geometries} distinct, ${budget.materials} materials, ${budget.instanced} instanced), ${info.physics.active} shoveable bodies in the shop and the crate moved ${info.physics.moved} m when shoved`);

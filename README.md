@@ -60,6 +60,11 @@ Nothing teleports, nothing loads: the rooms, the courtyards, the fog and the sho
   materials it builds, prints them on every run, and fails when they grow or when the geometry stops being shared.
   8,726 meshes is the ceiling on everything else, and it is written down instead of estimated.
 - Geometries are shared by measurement, not built per prop: 8,512 distinct became 583 with the scene unchanged.
+- Seventeen props can be shoved: `cannon-es` 0.20.0 (MIT, 74 KB gzipped, vendored in `js/vendor/`) gives them mass
+  and gravity, while the floor under their feet stays the grid. You walk into a crate and it slides out of the
+  way; press `K` and the one you are looking at goes further, and a heavy one barely moves. The engine is loaded
+  after the first frame and, if it does not arrive, the shop is the shop it was before, with everything standing
+  still.
 
 ## Repository
 

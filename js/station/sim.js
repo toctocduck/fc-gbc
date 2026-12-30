@@ -33,7 +33,12 @@ export function canStand(x, z, radius = RADIUS) {
 }
 
 // intent: { forward: -1..1, strafe: -1..1, speedMul }
-export function stepViewer(viewer, intent = {}, dt = 0.016) {
+// blocked: (x, z, radius) => true se li' c'e' un oggetto che la fisica sta
+// spostando. E' un ostacolo che cambia posto, quindi non puo' stare nella
+// griglia dei muri: la griglia e' la stessa per il giocatore e per il bot che
+// prova il giro a piedi, e il bot la fisica non ce l'ha. Il controllo passa
+// quindi da qui, dove vale solo per chi cammina davvero.
+export function stepViewer(viewer, intent = {}, dt = 0.016, blocked = null) {
   const step = Math.min(Math.max(dt, 0), 0.05);
   const forward = clamp(intent.forward || 0);
   const strafe = clamp(intent.strafe || 0);
@@ -63,12 +68,21 @@ export function stepViewer(viewer, intent = {}, dt = 0.016) {
   viewer.vx += (wishX * speed - viewer.vx) * blend;
   viewer.vz += (wishZ * speed - viewer.vz) * blend;
 
+  // Chi e' gia' dentro un oggetto non e' piu' fermato da quell'oggetto: se un
+  // urto lo fa scivolare sotto ai piedi, senza questa riga ogni direzione
+  // sarebbe bloccata e il giocatore resterebbe fermo per sempre dentro la cassa.
+  // Vale il contrario della regola dei muri, e per la stessa ragione: da un muro
+  // non ci si entra, da un oggetto che ti e' finito addosso si esce.
+  const stuck = Boolean(blocked && blocked(viewer.x, viewer.z, RADIUS));
+  const free = (x, z) => canStand(x, z)
+    && (stuck || !(blocked && blocked(x, z, RADIUS)));
+
   const nextX = viewer.x + viewer.vx * step;
-  if (canStand(nextX, viewer.z)) viewer.x = nextX;
+  if (free(nextX, viewer.z)) viewer.x = nextX;
   else viewer.vx = 0;
 
   const nextZ = viewer.z + viewer.vz * step;
-  if (canStand(viewer.x, nextZ)) viewer.z = nextZ;
+  if (free(viewer.x, nextZ)) viewer.z = nextZ;
   else viewer.vz = 0;
 
   const speedNow = Math.hypot(viewer.vx, viewer.vz);

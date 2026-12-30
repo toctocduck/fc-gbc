@@ -97,6 +97,9 @@ let listenShown = false;
 let catalog = { site: '', releases: [] };
 let playlist = null;
 let scene = null;
+// Il motore fisico e il livello che lo usa. Restano null finche' il motore non e'
+// arrivato: tutto il resto del gioco funziona identico, con gli arredi fermi.
+let physics = null;
 let started = false;
 let lastRoomLabel = null;
 // Quante stanze erano state viste l'ultima volta che l'HUD lo ha saputo.
@@ -595,6 +598,10 @@ function updatePrompt(now) {
   // sparisce quando il gesto e' stato capito: chi ha gia' guardato trascinando
   // non ha bisogno di leggere ancora come si guarda.
   let hint = focus ? 'ENTER: BACK TO THE SHOP' : '';
+  // Poi la spinta: solo se c'e' davvero qualcosa nel cono, e solo se il motore
+  // fisico e' arrivato. Un tasto che non fa niente e' peggio di un tasto che non
+  // si sa di avere.
+  if (!hint && physics && physics.aimed(viewer)) hint = 'K: SHOVE IT';
   if (!hint && unlocked && !draggedLook) hint = lockable && !lockDenied ? 'CLICK TO LOOK AROUND' : 'DRAG TO LOOK AROUND';
   if (hint === lastExitPrompt) return;
   lastExitPrompt = hint;
@@ -609,7 +616,24 @@ function frame(now) {
     viewer.pitch = Math.max(-1.1, Math.min(1.1, viewer.pitch - look.y * TURN));
     look = { x: 0, y: 0 };
   }
-  if (!hud.isOpen()) stepViewer(viewer, intent(), dt);
+  // Il passo del giocatore conosce anche gli ostacoli che si spostano: la
+  // griglia dei muri piu' quello che la fisica dice di avere davanti adesso. E
+  // la fisica avanza solo se il giocatore sta cercando di camminare, altrimenti
+  // resterebbe a spingere un oggetto appoggiato a un muro per l'eternita'.
+  const want = hud.isOpen() ? null : intent();
+  if (want) stepViewer(viewer, want, dt, physics ? physics.blocked : null);
+  if (physics && !hud.isOpen()) {
+    const here = roomAt(viewer.x, viewer.z);
+    const pressing = Boolean(want && (want.forward || want.strafe));
+    try {
+      physics.step(dt, viewer, here, pressing);
+    } catch (error) {
+      // Se il motore inciampa, la fisica si spegne e la camminata resta: e'
+      // l'unica cosa che non si puo' permettere di perdere.
+      physics = null;
+      console.warn('fisica spenta', error);
+    }
+  }
 
   // La torcia si consuma camminando e si ricarica da spenta, piu' in fretta se
   // si cammina: fermarsi ad aspettare non conviene mai. Col pannello aperto il
@@ -682,6 +706,14 @@ window.addEventListener('keydown', (event) => {
   if (KEYS.help.includes(key)) {
     event.preventDefault();
     toggleHelp();
+    return;
+  }
+  if (KEYS.shove.includes(key)) {
+    event.preventDefault();
+    // Spingere non fa partire niente: e' un gesto dentro la camminata, e senza
+    // motore fisico non esiste. Il prompt lo dice solo quando c'e' qualcosa a
+    // portata, quindi qui non serve nessun messaggio d'errore.
+    if (physics && started && !hud.isOpen()) physics.shove(viewer);
     return;
   }
   if (KEYS.torch.includes(key)) {
@@ -935,6 +967,17 @@ async function boot() {
   }
   scene.torch(torch.state());
   applyTorch(torch.state(), true);
+
+  // Il motore fisico arriva dopo la prima immagine, non prima: sono 346 KB di
+  // JavaScript, e la camminata non deve aspettarli. Se non arrivano (rete,
+  // firewall, estensione) il gioco e' quello di prima, con gli arredi fermi.
+  import('../vendor/cannon-es.js')
+    .then((engine) => {
+      if (scene && scene.physics) physics = scene.physics(engine);
+    })
+    .catch((error) => {
+      console.warn('motore fisico non caricato', error);
+    });
 
   if (document.body) document.body.dataset.mode = 'station';
   // La misura si prende solo quando c'e' qualcosa dentro da guardare.

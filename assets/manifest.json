@@ -14,6 +14,17 @@
       "usedFor": "WebGL renderer for the first-person walk: rooms, courtyard, iPod, torch light"
     },
     {
+      "id": "cannon-es",
+      "name": "cannon-es 0.20.0",
+      "kind": "code",
+      "author": "Stefan Hedman e contributori (fork di cannon.js di Stefan Hedman)",
+      "source": "https://github.com/pmndrs/cannon-es",
+      "license": "MIT",
+      "file": null,
+      "modified": false,
+      "usedFor": "il motore fisico degli oggetti che si spostano (caselle, cartelli, coni, blocchi di gommapiuma), in js/vendor/cannon-es.js: file integrale, non modificato, versione 0.20.0, importato a runtime da js/station/main.js e passato a physics.js per iniezione come si fa con three"
+    },
+    {
       "id": "fc-gbc-code",
       "name": "fc-gbc",
       "kind": "code",

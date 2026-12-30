@@ -17,7 +17,7 @@
   "scripts": {
     "test": "node scripts/smoke.mjs",
     "licences": "node scripts/check-licences.mjs",
-    "check": "node scripts/smoke.mjs && node scripts/smoke-keys.mjs && node scripts/smoke-mechanics.mjs && node scripts/smoke-help.mjs && node scripts/smoke-remote.mjs && node scripts/smoke-viewport.mjs && node scripts/check-licences.mjs && node scripts/headless-station.mjs && node harness/run-scene.mjs",
+    "check": "node scripts/smoke.mjs && node scripts/smoke-keys.mjs && node scripts/smoke-mechanics.mjs && node scripts/smoke-physics.mjs && node scripts/smoke-help.mjs && node scripts/smoke-remote.mjs && node scripts/smoke-viewport.mjs && node scripts/check-licences.mjs && node scripts/headless-station.mjs && node harness/run-scene.mjs",
     "catalog": "node scripts/catalog-from-m3u.mjs",
     "serve": "node scripts/serve.mjs",
     "test:station": "node scripts/headless-station.mjs",
@@ -26,7 +26,8 @@
     "test:mechanics": "node scripts/smoke-mechanics.mjs",
     "test:help": "node scripts/smoke-help.mjs",
     "test:remote": "node scripts/smoke-remote.mjs",
-    "test:viewport": "node scripts/smoke-viewport.mjs"
+    "test:viewport": "node scripts/smoke-viewport.mjs",
+    "test:physics": "node scripts/smoke-physics.mjs"
   },
   "keywords": [
     "first-person",

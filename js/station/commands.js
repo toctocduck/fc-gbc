@@ -42,6 +42,16 @@ export const COMMANDS = [
     strip: true,
   },
   {
+    // `shove` compare nella barra in fondo perche' e' l'unico comando che non si
+    // scopre camminando: senza una riga scritta, la fisica del gioco sarebbe una
+    // cosa che succede agli altri.
+    commands: ['shove'],
+    keys: 'K',
+    label: 'shove what you are looking at',
+    note: 'crates and signs slide and then stop: the heavy ones barely move',
+    strip: true,
+  },
+  {
     commands: ['next', 'prev'],
     keys: 'N P',
     label: 'next and previous track',

@@ -9,7 +9,7 @@
 // nessuna stanza e' l'iPod: sta in mano, attaccato alla camera.
 import { RES, CELL, WALL_H, FOG_DENSITY, COLORS, TORCH } from './config.js';
 import {
-  WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, SKIRTS, DOORS, DOOR_CHEEKS,
+  WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, LOOSE, SKIRTS, DOORS, DOOR_CHEEKS,
   CANALS, CANAL_CELLS, ZONES, STATUE_SCALE, GRID_W, GRID_H, EXITS, SHORE,
   isOpenCell, roomAt, roomRect, wallHeightAt, pointFree, skylineBlocks, fogDensityFor,
   inShore, NAVES, NAVE_PIER, navePoint,
@@ -18,6 +18,7 @@ import { eyePosition } from './sim.js';
 import { PROPS as SHORE_PROPS, GULLS, HORIZON, WAVES, SEGMENTS } from './shore.js';
 import { seaWaves, seaHeight } from './sea.js';
 import { createIpod, IPOD_REST } from './ipod.js';
+import { createPhysics } from './physics.js';
 import { createFlashlight, TORCH_HAND } from './flashlight.js';
 import { fovFor, handStretch, FOV } from './viewport.js';
 import { placePresence } from './presence.js';
@@ -1156,7 +1157,16 @@ export function createScene(canvas, options = {}) {
     statueScale: STATUE_SCALE,
     loadModel: remote ? (url, cb) => remote.model(url, cb) : null,
   });
-  PROPS.forEach(buildProp);
+  // Gli arredi si costruiscono tutti, ma quelli spostabili si ricordano il loro
+  // gruppo: sono gli unici che qualcuno ha il diritto di muovere. La chiave e'
+  // l'indice in PROPS, che e' anche l'id che world.js da' a LOOSE: due liste
+  // costruite dalla stessa enumerazione, e la corrispondenza si vede qui.
+  const propGroups = new Map();
+  PROPS.forEach((prop, index) => { propGroups.set(`p${index}`, buildProp(prop)); });
+  const loose = LOOSE.map((prop) => ({ ...prop, group: propGroups.get(prop.id) }));
+  // Il livello fisico, quando arriva il motore. Fino ad allora e' null e nessuno
+  // se ne accorge: gli arredi stanno dove sono nati.
+  let physicsLayer = null;
 
   // -------------------------------------------------------------- le palline
   // Una piscina di palline sono duemila sfere: una mesh sola, istanziata, e il
@@ -1933,6 +1943,14 @@ export function createScene(canvas, options = {}) {
       torchTarget.position.x = hand.lens.x * 0.4 + shift;
       return { w, h, aspect: camera.aspect, fov: baseFov, handScale };
     },
+    // La fisica si accende qui, quando il motore e' arrivato. Arriva per
+    // iniezione, come three: questo file non sa da dove viene ne' che versione
+    // sia, riceve qualcosa che sa fare World e Body.
+    physics(engine) {
+      if (!loose.length || !engine || physicsLayer) return physicsLayer;
+      physicsLayer = createPhysics({ CANNON: engine, loose, doors: DOORS });
+      return physicsLayer;
+    },
     dispose() {
       scene.traverse((node) => {
         if (node.geometry) node.geometry.dispose();
@@ -1953,6 +1971,10 @@ export function createScene(canvas, options = {}) {
       walls: tallCells.length,
       parapets: LOW_WALLS.length,
       props: PROPS.length,
+      // Quanti arredi possono essere spostati, e quanti corpi rigidi esistono
+      // adesso: zero finche' il motore fisico non e' arrivato.
+      loose: loose.length,
+      physics: physicsLayer ? physicsLayer.info() : null,
       spines: spines.length,
       ceilings,
       stars: starCount,

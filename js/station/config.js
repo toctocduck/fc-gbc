@@ -66,6 +66,45 @@ export const TORCH = {
   dimVisited: 0.6, // quanto resta accesa una stanza gia attraversata
 };
 
+// La fisica degli oggetti che si spostano. Non e' la collisione del giocatore:
+// quella resta la griglia di pointFree(), che e' esatta, costa niente ed e'
+// quella che il bot attraversa a piedi in prova. Qui dentro ci sta solo la roba
+// leggera che si spinge, rotola e si ferma.
+export const PHYSICS = {
+  // Piu' della terra (9,81): un barattolo che cade deve posarsi, non planare.
+  // A -18 una cassa arriva a terra in mezzo secondo e non sembra di essere
+  // sulla luna, che e' l'unico difetto che la gravita' vera dava a questa scala.
+  gravity: -18,
+  step: 1 / 60,
+  substeps: 3,
+  // Il giocatore non e' un corpo rigido dentro la fisica, e non per pigrizia:
+  // la sua collisione e' la griglia di pointFree(), e un oggetto spostabile non
+  // la blocca -- se la bloccasse, al primo metro di spostamento la collisione
+  // mentirebbe. Ma un motore fisico, se gli metti davanti un corpo che avanza
+  // dentro una cassa, la espelle: nove metri al secondo, misurati. Quindi la
+  // spinta del corpo si calcola qui, con un cerchio ai piedi che da' un impulso
+  // limitato alla velocita' di camminata. La fisica fa la parte sua (cadere,
+  // ribaltarsi, sbattere contro un muro); l'incontro fra corpo e oggetto lo
+  // decidiamo noi, che e' l'unico punto in cui i due sistemi si toccano.
+  touch: 0.45,       // raggio del cerchio che spinge, in metri
+  walkPush: 2.2,     // la velocita' massima che il corpo puo' dare a un oggetto
+                     // (1,7 e' il passo: un po' di piu', cosi' l'oggetto si leva
+                     // di torno invece di farsi attraversare)
+  pushGain: 14,      // quanto conta la compenetrazione: piu' alto, piu' pronto
+  reach: 2.4,        // quanto lontano arriva una spinta volontaria, in metri
+  aim: 0.55,         // il coseno del cono: si spinge quello che si guarda
+  // Una spinta e' una velocita' piu' un tetto di quantita' di moto: il cartello
+  // da due chili parte a 2,8 m/s, il carrello da venti a 1,4. Vedi physics.js.
+  shoveSpeed: 2.8,
+  shoveMomentum: 34,
+  linearDamping: 0.04,   // quasi niente: la frenata e' l'attrito, che e' costante
+  angularDamping: 0.8,
+  friction: 0.34,
+  restitution: 0.06, // niente rimbalzi: gli oggetti di questa stazione sono morti
+  sleepSpeed: 0.16,  // sotto questa velocita' un corpo si sta fermando
+  sleepTime: 0.45,   // e dopo mezzo secondo dorme, e non costa piu' niente
+};
+
 export const KEYS = {
   forward: ['ArrowUp', 'w', 'W'],
   back: ['ArrowDown', 's', 'S'],
@@ -86,5 +125,8 @@ export const KEYS = {
   run: ['Shift', 'ShiftLeft', 'ShiftRight'],
   torch: ['f', 'F'],
   listen: ['c', 'C'],
+  // Spingere: si guarda l'oggetto e si preme K. La K sta dove sta il dito, e non
+  // ruba niente a nessun altro comando (E salva, F e' la torcia, C ascolta).
+  shove: ['k', 'K'],
   help: ['h', 'H'],
 };
