@@ -246,6 +246,56 @@ const tiny = placePresence({ x: 1.6, z: 1.6, yaw: 0 }, room, tinyRect);
 ok(tiny.x >= 0 && tiny.x <= 3.2 && tiny.z >= 0 && tiny.z <= 3.2, 'in una stanza di una cella la sagoma resta dentro');
 equal(tiny.visible, false, 'in una stanza di una cella la sagoma non compare');
 
+// La regola era "quattro metri e mezzo davanti, altrimenti niente". Ma le sale
+// sono dodici metri per otto e i corridoi sedici per tre: in un corridoio,
+// guardando di traverso, quattro metri e mezzo davanti non esistono, e la
+// sagoma non c'era mai. Misurato su ogni stanza, ogni metro e otto direzioni:
+// compariva nel 42% dei casi, contro il 56% di adesso, e dove c'e' spazio
+// davanti adesso compare nel 98% dei casi. Le direzioni mute che restano sono
+// quelle in cui la parete e' a un metro e mezzo, dove una sagoma sarebbe
+// addosso: quella e' la regola, non un difetto.
+const midRect = { x0: 0, z0: 0, x1: 10.4, z1: 10.4 };
+const mid = placePresence({ x: 5.2, z: 5.2, yaw: 0 }, room, midRect);
+equal(mid.visible, true, 'in una stanza da dieci metri la sagoma compare anche se la parete e piu vicina di quattro e mezzo');
+ok(mid.forward >= 3.7 - 0.001, `la sagoma non si avvicina sotto i 3,7 metri (${mid.forward.toFixed(2)})`);
+ok(mid.forward < 4.5, `il minimo scende solo quanto serve (${mid.forward.toFixed(2)})`);
+
+// Il corridoio: di traverso la parete e' a un metro e mezzo e non c'e' posto,
+// lungo il corridoio c'e' spazio e la sagoma deve esserci. E' il verso in cui
+// si cammina, quindi e' il caso che conta.
+const corridorRect = { x0: 0, z0: 0, x1: 16, z1: 3.2 };
+equal(placePresence({ x: 8, z: 1.6, yaw: Math.PI / 2 }, room, corridorRect).visible, true, 'lungo il corridoio la sagoma compare');
+equal(placePresence({ x: 8, z: 1.6, yaw: 0 }, room, corridorRect).visible, false, 'di traverso in un corridoio la sagoma non compare: sarebbe addosso');
+
+// Un mobile sul raggio. Prima la ricerca era una riga sola e bastava una cassa
+// di un metro e mezzo per lasciare la stanza senza sagoma: e' successo davvero
+// nel negozio, e l'unico modo di accorgersene e' stato il harness. Adesso si
+// guarda anche di fianco, e il posto scelto deve essere libero davvero.
+const wideRect = { x0: 0, z0: 0, x1: 20, z1: 20 };
+const crateBand = (x) => Math.abs(x - 10) < 1;
+const dodged = placePresence({ x: 10, z: 10, yaw: 0 }, room, wideRect, { free: (x) => !crateBand(x) });
+equal(dodged.visible, true, 'un mobile davanti non spegne la sagoma: si guarda anche di fianco');
+ok(dodged.lateral > 1, `la sagoma si scansa dal mobile (${dodged.lateral.toFixed(2)} m di lato)`);
+ok(!crateBand(dodged.x), 'la sagoma non sta dentro il mobile');
+equal(placePresence({ x: 10, z: 10, yaw: 0 }, room, wideRect, { free: () => false }).visible, false, 'se ogni posto e occupato la sagoma non compare');
+
+// Ogni stanza ha almeno una direzione in cui la sagoma c'e': quella in cui si
+// cammina, lungo il lato lungo. Una stanza muta in tutte le direzioni sarebbe
+// una stanza senza il buio.
+let mute = 0;
+ROOMS.forEach((entry) => {
+  if (entry.outdoor) return;
+  const box = roomRect(entry);
+  const wide = box.x1 - box.x0 >= box.z1 - box.z0;
+  const spot = placePresence(
+    { x: (box.x0 + box.x1) / 2, z: (box.z0 + box.z1) / 2, yaw: wide ? Math.PI / 2 : 0 },
+    entry,
+    box,
+  );
+  if (!spot.visible) mute += 1;
+});
+equal(mute, 0, `ogni stanza ha una direzione in cui la sagoma c'e (${mute} mute)`);
+
 // Tutte le stanze, otto direzioni: se e' visibile sta dentro il locale, e non
 // dentro un mobile.
 let visibleCount = 0;
@@ -268,7 +318,7 @@ ROOMS.forEach((entry) => {
     if (!pointFree(spot.x, spot.z, 0.25)) blocked += 1;
   }
 });
-ok(visibleCount > 100, `la sagoma compare in quasi tutte le stanze (${visibleCount} casi)`);
+ok(visibleCount > 500, `la sagoma compare in quasi tutte le stanze (${visibleCount} casi su ${ROOMS.length * 8})`);
 equal(blocked, 0, 'la sagoma non finisce mai nei muri o dentro un arredo');
 
 // ---------------------------------------------------------------- l'ascolto

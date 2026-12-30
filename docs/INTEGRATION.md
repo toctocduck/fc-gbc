@@ -473,12 +473,23 @@ forty characters, the title in the first, ENTER and E in the second, and the del
 not land on top of the first.
 
 Placing the crate turned up something worth writing down. The first position tried was a corner, and the harness
-failed: **the silhouette had stopped appearing in the shop.** `placePresence` needs a free spot between 4.5 and 9.5
-metres ahead with a metre and a quarter of margin from the walls; in a room of 12.8 by 9.6 metres there are only a
-few, and the crate had taken the last one in the fan it searches. Nothing crashed and nothing looked broken — the
-game simply lost the only thing the dark adds. The crate now sits in the middle of the wall of covers instead of the
-corner, and `npm run test:scene` guards it: any future prop that eats that spot fails the build. The deeper fix,
-still open, is that `placePresence` should shorten its minimum distance in small rooms instead of giving up.
+failed: **the silhouette had stopped appearing in the shop.** Nothing crashed and nothing looked broken — the game
+simply lost the only thing the dark adds.
+
+The cause was in `presence.js`, and it was two mistakes wearing one coat. The spot was chosen along a single line,
+the direction you are facing, so any prop wider than a chair sitting on that line took the whole room's silhouette
+with it. And the minimum distance was a constant: 4.5 metres ahead or nothing. In a corridor sixteen metres by three,
+looking across it, 4.5 metres ahead do not exist, so that direction was mute in every corridor of the map.
+
+Now the search walks a fan — dead ahead first, then a metre and a half to either side, then wider, then closer — and
+the minimum distance falls with the space actually available, stopping at 3.7 metres. That floor is not taste: below
+`closeBy` the silhouette retreats on the next frame and would flicker in and out, which is worse than not seeing it.
+Measured over every room, every metre and eight directions: visible in 42% of cases before, 56% now, and 98% of the
+cases that have room ahead. Every room still has the direction you actually walk in, and `smoke-mechanics.mjs` now
+checks that no room is mute along its long axis.
+
+What is left muted is deliberate: in a corridor, looking at the wall a metre and a half away, the silhouette would be
+in your face. That is the rule, not a bug — so the test asserts the silence as well as the appearance.
 
 ## Sitting down
 
