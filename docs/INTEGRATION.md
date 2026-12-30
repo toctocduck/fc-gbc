@@ -733,6 +733,20 @@ What is derived from the data, and why it is not decoration:
   the room and the wall change together and the wall costs no extra drawing. Found records are remembered in
   `fc-station-found`, next to the saved tracks, for the same reason: a collection that empties on reload is a demo.
 
+  **Taking is a gesture, not a passage.** Walking through a room does not collect its record: you look at the
+  sleeve on the wall and press ENTER. The first version collected on entry, and the wall filled itself up while you
+  were busy walking — the difference between picking something up and passing through a room. E is the obvious key
+  and it already means "save the track", so Enter does it, which is what Enter means on a door too: *use what you
+  are looking at*. `focusSleeve` and `focusSlot` in `sim.js` are the same test as `focusExit` (distance, cosine)
+  with one addition that turned out to matter: **the vertical**. The wall's slots are stacked three high and share
+  their footprint, so a flat aim from above always returned the top row. `aim()` builds the forward vector from
+  yaw *and* pitch, the cone is 30 degrees (`AIM_DOT` 0.86), and the tests check that aiming at the second row
+  returns the second row, that five metres away nothing answers, and that the ceiling is not a sleeve.
+
+  A lit slot plays its record: `playRelease` finds the release's first track in the playlist and picks it, because
+  a record is listened to from the start. An empty slot answers with the title — the dark cells are the map of what
+  is still out there.
+
   The covers were on walls once already, above the shop's terminals, and they went away with the terminals in
   `86cd3b7`. `scripts/smoke.mjs` used to assert that the scene no longer drew them; the assertion is now reversed,
   with the reason written next to it, because a test that says "no" without saying why becomes a rule nobody dares
