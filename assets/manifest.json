@@ -90,6 +90,42 @@
       "file": "assets/covers/",
       "modified": false,
       "usedFor": "le 59 copertine dei dischi, copiate verbatim dal sito dell'autore in assets/covers/ e servite dalla stessa origine della pagina: tommascroce.it non manda Access-Control-Allow-Origin e WebGL rifiuta un'immagine senza quel permesso come texture, quindi la copertina appesa sarebbe un quadrato vuoto. Sono dell'autore e seguono la licenza del repository: se un file manca, la scena resta la busta dipinta da js/station/sleeve.js"
+    },
+    {
+      "id": "instrument-serif",
+      "name": "Instrument Serif",
+      "kind": "font",
+      "author": "Instrument (Rodrigo Fuenzalida, Jordan Egstad)",
+      "source": "https://fonts.google.com/specimen/Instrument+Serif",
+      "license": "OFL-1.1",
+      "file": "assets/fonts/",
+      "modified": false,
+      "attribution": "Instrument Serif, by Instrument, SIL Open Font License 1.1",
+      "usedFor": "la voce dei titoli: schermata d'avvio, nome del disco nella HUD, titolo del pannello. File woff2 latin+latin-ext in assets/fonts/, scaricati da scripts/fetch-fonts.mjs col testo integrale della OFL accanto (OFL-instrument-serif.txt)"
+    },
+    {
+      "id": "instrument-sans",
+      "name": "Instrument Sans",
+      "kind": "font",
+      "author": "Instrument (Rodrigo Fuenzalida, Jordan Egstad)",
+      "source": "https://fonts.google.com/specimen/Instrument+Sans",
+      "license": "OFL-1.1",
+      "file": "assets/fonts/",
+      "modified": false,
+      "attribution": "Instrument Sans, by Instrument, SIL Open Font License 1.1",
+      "usedFor": "la voce della prosa: aiuti, descrizioni, testi lunghi. Variable 400-700 in un file solo per sottogruppo, assets/fonts/, licenza in OFL-instrument-sans.txt"
+    },
+    {
+      "id": "ibm-plex-mono",
+      "name": "IBM Plex Mono",
+      "kind": "font",
+      "author": "IBM, disegnato da Mike Abbink con Paul van der Laan e Pieter van Rosmalen",
+      "source": "https://fonts.google.com/specimen/IBM+Plex+Mono",
+      "license": "OFL-1.1",
+      "file": "assets/fonts/",
+      "modified": false,
+      "attribution": "IBM Plex Mono, by IBM, SIL Open Font License 1.1",
+      "usedFor": "la voce dei dati: tasti, durate, contatori, pulsanti del pannello. Solo il 400 e solo latin, assets/fonts/, licenza in OFL-ibm-plex-mono.txt"
     }
   ]
 }

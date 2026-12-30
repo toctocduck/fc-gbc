@@ -2296,8 +2296,74 @@ await testAsync('the type has three voices, and each one has a job', async () =>
   });
   // I tasti restano dati, e i dati restano mono.
   assert(blockOf('.keys kbd').includes('var(--mono)'), 'i tasti non usano il mono');
-  // E nessuno chiede un font remoto: la pagina deve scrivere senza rete.
+  // E nessuno chiede un font remoto: i caratteri stanno in assets/fonts/.
   assert(!/@import|fonts\.googleapis|\.woff2/.test(css), 'il foglio chiede un font remoto');
+
+  // I tre caratteri sono in casa, e ognuno ha il suo file: il foglio e' generato
+  // da scripts/fetch-fonts.mjs, quindi il test non si fida e ricontrolla quello
+  // che il generatore ha scritto.
+  const fonts = await readFile('css/fonts.css', 'utf8');
+  assert(!/fonts\.googleapis|fonts\.gstatic|fonts\.bunny\.net|@import/.test(fonts),
+    'css/fonts.css rimanda a un CDN: i caratteri devono stare in casa');
+
+  const faces = [...fonts.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((match) => match[1]);
+  assert(faces.length >= 3, `solo ${faces.length} @font-face: le voci sono tre`);
+  const served = new Set();
+  faces.forEach((face) => {
+    const family = /font-family:\s*'([^']+)'/.exec(face);
+    assert(family, 'un @font-face senza font-family');
+    assert(['Instrument Serif', 'Instrument Sans', 'IBM Plex Mono'].includes(family[1]),
+      `${family[1]} non e' una delle tre voci`);
+    const src = /src:\s*url\('\.\.\/(assets\/fonts\/[^']+\.woff2)'\)/.exec(face);
+    assert(src, `${family[1]}: la sorgente non e' un file in assets/fonts/`);
+    assert(/unicode-range:/.test(face), `${family[1]}: senza unicode-range si scarica tutto`);
+    assert(/font-display:\s*swap/.test(face), `${family[1]}: senza font-display il primo fotogramma aspetta`);
+    served.add(src[1]);
+  });
+
+  // Ogni file servito esiste, e ogni woff2 in assets/fonts/ e' servito: un file
+  // che nessuno dichiara e' peso che si spedisce per niente.
+  for (const file of served) await access(file);
+  const onDisk = (await readdir('assets/fonts')).filter((file) => file.endsWith('.woff2'));
+  assertEqual(onDisk.length, served.size, `in assets/fonts ci sono ${onDisk.length} file e ${served.size} dichiarati`);
+  onDisk.forEach((file) => assert(served.has(`assets/fonts/${file}`), `${file} non e' dichiarato in css/fonts.css`));
+
+  // Le tre voci devono essere la prima scelta nei due fogli, non un ripiego
+  // dietro il sistema: se il nome non combacia, il browser non le usa mai.
+  ['Instrument Serif', 'Instrument Sans', 'IBM Plex Mono'].forEach((family) => {
+    assert(css.includes(`"${family}"`), `station.css non nomina ${family}`);
+  });
+  const plain = await readFile('css/style.css', 'utf8');
+  ['Instrument Serif', 'Instrument Sans', 'IBM Plex Mono'].forEach((family) => {
+    assert(plain.includes(`"${family}"`), `style.css non nomina ${family}`);
+  });
+
+  // La OFL vuole il testo della licenza accanto al carattere. In un forEach async
+  // l'await non fermerebbe nessuno: un controllo che non aspetta non controlla.
+  for (const slug of ['instrument-serif', 'instrument-sans', 'ibm-plex-mono']) {
+    await access(`assets/fonts/OFL-${slug}.txt`);
+  }
+  // ...e la dichiarazione nel manifest, con la voce giusta.
+  const manifest = JSON.parse(await readFile('assets/manifest.json', 'utf8'));
+  ['instrument-serif', 'instrument-sans', 'ibm-plex-mono'].forEach((id) => {
+    const asset = manifest.assets.find((entry) => entry.id === id);
+    assert(asset, `${id}: non dichiarato nel manifest`);
+    assertEqual(asset.kind, 'font', `${id}: kind sbagliato`);
+    assertEqual(asset.license, 'OFL-1.1', `${id}: licenza sbagliata`);
+  });
+
+  // Il preload e' l'unica cosa che il documento deve sapere dei caratteri: se
+  // punta a un file che non c'e', il browser spreca un giro e basta. E senza
+  // crossorigin il font si scarica due volte.
+  const html = await readFile('index.html', 'utf8');
+  const preloads = [...html.matchAll(/<link rel="preload" href="([^"]+\.woff2)"[^>]*>/g)];
+  assert(preloads.length >= 1 && preloads.length <= 4, `${preloads.length} preload: troppi o nessuno`);
+  preloads.forEach(([, href]) => assert(served.has(href), `preload di ${href}, che non e' dichiarato`));
+  const preloadTags = html.match(/<link rel="preload" href="[^"]+\.woff2"[^>]*>/g) || [];
+  preloadTags.forEach((tag) => assert(/crossorigin/.test(tag), `preload senza crossorigin: ${tag}`));
+  assert(/<link rel="stylesheet" href="css\/fonts\.css">/.test(html), 'index.html non carica css/fonts.css');
+  const credits = await readFile('credits.html', 'utf8');
+  assert(/<link rel="stylesheet" href="css\/fonts\.css">/.test(credits), 'credits.html non carica css/fonts.css');
 });
 
 // --------------------------------------------------------------------- fine

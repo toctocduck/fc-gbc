@@ -1,5 +1,6 @@
 /* Night Records. One page, taken up by the walk: the canvas sits in the middle in
-   4:3, the rest is readable text. No remote fonts, no images.
+   4:3, the rest is readable text. Fonts (css/fonts.css) and images (assets/) are in
+   the repository: the page loads nothing from a third party to draw itself.
    Palette: night violet, neon magenta, shop-window cyan, tungsten at the counter. */
 :root {
   --ink: #ece1f7;
@@ -19,13 +20,22 @@
      etichette. Sans per la prosa: si legge, non si decifra. Mono resta ai dati:
      tasti, durate, contatori, codice.
 
-     Sono pile di sistema e non font remoti: la pagina non deve chiedere niente a
-     nessuno per scrivere, e questo repo non ha un build step che possa
-     impacchettare un woff2. Il prezzo e' che il disegno esatto cambia fra macOS
-     e Windows; il ruolo di ogni voce no. */
-  --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
-  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+     Erano pile di sistema, per non chiedere niente a nessuno, con il prezzo che
+     la voce esatta cambiava fra macOS e Windows: Georgia contro Iowan Old Style
+     non sono lo stesso titolo, sono due. Ora i caratteri stanno in
+     assets/fonts/, dichiarati da css/fonts.css e scaricati in repository da
+     scripts/fetch-fonts.mjs: il vincolo di prima e' rispettato meglio, perche'
+     la cosa che non si chiede a un CDN e' proprio il font. Il ripiego qui sotto
+     resta per i primi cinquanta millisecondi, mentre il file arriva.
+
+     Bunny Fonts era la scorciatoia: stessa API di Google, nessun tracciamento,
+     una riga di <link>. Ma resta una terza parte a runtime — un CDN lento o
+     bloccato e il gioco resta senza voce, e offline non c'e' proprio. Sono
+     caratteri OFL: si servono da soli. La cartella pesa 86 KB, di cui 64 sopra
+     il fold (latin soltanto; latin-ext arriva se compare Š, ì, ñ). */
+  --serif: "Instrument Serif", ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 }
 
 * { box-sizing: border-box; }
@@ -156,7 +166,10 @@ body[data-started="1"] .colophon { display: none; }
   flex: 1;
   text-align: center;
   font-family: var(--serif);
-  font-size: 0.82rem;
+  /* Instrument Serif ha aste sottili di proposito: a 0.82rem su fondo scuro si
+     sfalda, a 0.95rem regge. Il nome del disco e' l'unica cosa in serif che
+     vive nella HUD, quindi vale il pixel in piu'. */
+  font-size: 0.95rem;
   letter-spacing: 0.01em;
   text-transform: none;
   color: var(--amber);
