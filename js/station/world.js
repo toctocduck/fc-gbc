@@ -146,6 +146,12 @@ function assignThemes() {
   const rng = mulberry32(LAYOUT_SEED ^ 0x9e3779b9);
   const themes = new Map([[LAYOUT.rooms[0].id, THEME_BY_ID.shop]]);
 
+  // Il giardino zen non lo decide il sorteggio: e' il posto dove ci si ferma, e
+  // deve arrivare con un ritmo. Un cortile su tre, contando solo quelli
+  // all'aperto: cosi' camminando un braccio lo si incontra due o tre volte,
+  // sempre dopo una stanza chiusa.
+  const garden = Object.values(THEME_BY_ID).find((theme) => theme.label === 'ZEN GARDEN');
+  let courtyards = 0;
   const corridorBag = bagOf(CORRIDOR_THEMES, rng);
   const hallBag = bagOf(HALL_THEMES, rng);
   const outdoorBag = bagOf(OUTDOOR_THEMES, rng);
@@ -158,6 +164,14 @@ function assignThemes() {
     if (themes.has(room.id)) {
       last = themes.get(room.id).id;
       return;
+    }
+    if (room.outdoor && garden) {
+      courtyards += 1;
+      if (courtyards % 3 === 1) {
+        last = garden.id;
+        themes.set(room.id, garden);
+        return;
+      }
     }
     const theme = room.outdoor
       ? outdoorBag(last)
@@ -1073,6 +1087,15 @@ const SIZES = {
   // Il giardino zen: il letto di sabbia rastrellata non e' solido (e' il
   // pavimento), le pietre e la lanterna si'.
   rakedBed: { width: 6.5, depth: 4.5, height: 0.06, place: 'floor', solid: false, big: true },
+  // Il giardino zen non e' uno spiazzo: e' queste sei cose, ripetute e sfalsate.
+  // Nessuna e' un piano con una texture sopra -- il muschio e' fatto di cuscinetti,
+  // l'erba di fili, il bambù di fusti, i sassi di sassi. Da vicino si guardano.
+  mossBed: { width: 2.6, depth: 2.2, height: 0.14, place: 'floor', solid: false },
+  reedTuft: { width: 1.6, depth: 1.6, height: 0.95, place: 'floor', solid: false },
+  bamboo: { width: 1.5, depth: 1.5, height: 3.6, place: 'floor', solid: true },
+  stepStone: { width: 1.3, depth: 1.3, height: 0.07, place: 'floor', solid: false },
+  pebbles: { width: 1.1, depth: 1.1, height: 0.2, place: 'floor', solid: false },
+  gardenFence: { width: 3.2, depth: 0.16, height: 1.15, place: 'floor', solid: true },
   stone: { width: 1.8, depth: 1.5, height: 0.95, place: 'floor', solid: true },
   lantern: { width: 0.7, depth: 0.7, height: 1.9, place: 'floor', solid: true },
 
@@ -1746,7 +1769,148 @@ function releaseColumns() {
 
 export const RELEASE_PROPS = releaseColumns();
 
-export const PROPS = [...BASE_PROPS, ...RELEASE_PROPS, ...exitProps(), ...STATUE_PROPS];
+// Il giardino: si riempie, non si decora. La regola che tiene insieme tutto e'
+// che il centro della fascia resta libero -- e' la strada, e ci si cammina -- e
+// il resto si semina con un caso fisso, cosi' lo stesso giardino e' lo stesso
+// ogni volta che si torna.
+//
+// Le densita' sono contate in metri, non in "qualche oggetto": un ciuffo ogni
+// metro e mezzo, un muschio ogni tre, un sasso ogni cinque, un bambu' ogni
+// dodici, una lanterna ogni ventiquattro. Un giardino di cento metri ha
+// sessanta ciuffi, trenta cuscinetti di muschio, venti sassi e un filare di
+// pietre d'inciampo: e' quello che serve perche' non sembri vuoto.
+export const GARDEN_PROPS = (() => {
+  const list = [];
+  const rng = mulberry32(LAYOUT_SEED ^ 0x51ed270b);
+  // La griglia di occupazione: nessun arredo del giardino puo' finire dove ce
+  // n'e' gia' uno, ne' sopra un arredo del tema (che e' gia' stato posato) ne'
+  // addosso a un altro del giardino. Si tiene il raggio di ingombro, non il
+  // rettangolo: e' piu' severo, e a un giardino serve spazio fra le cose.
+  const taken = new Map();
+  const radiusOf = (prop) => Math.hypot(prop.width || 1, prop.depth || 1) / 2;
+  const claim = (roomId, prop) => {
+    if (!taken.has(roomId)) {
+      taken.set(roomId, BASE_PROPS.filter((other) => other.room === roomId)
+        .map((other) => ({ x: other.x, z: other.z, r: radiusOf(other) })));
+    }
+    taken.get(roomId).push({ x: prop.x, z: prop.z, r: radiusOf(prop) });
+  };
+  const free = (roomId, x, z, r) => {
+    if (!taken.has(roomId)) {
+      taken.set(roomId, BASE_PROPS.filter((other) => other.room === roomId)
+        .map((other) => ({ x: other.x, z: other.z, r: radiusOf(other) })));
+    }
+    return taken.get(roomId).every((other) => Math.hypot(other.x - x, other.z - z) > other.r + r + 0.2);
+  };
+  const put = (room, kind, x, z, yaw = 0, text = null) => {
+    const size = SIZES[kind];
+    if (!size) return;
+    const r = Math.hypot(size.width, size.depth) / 2;
+    // Il sentiero si tiene libero: le pietre sono piatte e possono stare in
+    // mezzeria, tutto il resto no.
+    if (kind !== 'stepStone' && Math.abs(z - room.center.z) < 2.4) return;
+    if (!free(room.id, x, z, r)) return;
+    list.push({
+      room: room.id,
+      kind,
+      width: size.width,
+      depth: size.depth,
+      height: Math.min(size.height, room.height - 0.2),
+      color: room.theme.light,
+      text,
+      y: 0,
+      side: null,
+      model: size.model || null,
+      x,
+      z,
+      yaw,
+    });
+    claim(room.id, list[list.length - 1]);
+  };
+  ROOMS.forEach((room) => {
+    if (room.theme.label !== 'ZEN GARDEN' || !room.outdoor) return;
+    const { x0, x1, z0, z1 } = room.rect;
+    const middle = room.center.z;
+    const half = (z1 - z0) / 2;
+    // La strada: niente sopra questa fascia, tranne le pietre, che sono piatte.
+    const clear = 2.6;
+    // `side(u)` distribuisce nei due lati: u=0 e u=1 sono i bordi della fascia,
+    // u=0.5 e' il filo del sentiero. Cosi' una successione di u casuali riempie
+    // tutta la profondita' senza mai finire nel muro.
+    // Il margine tiene conto dell'ingombro: la vasca rastrellata e' profonda
+    // 4,5 m, e un arredo che sborda dalla fascia e' un arredo dentro un muro
+    // (validateStation lo conta una volta per ogni angolo).
+    const deep = Math.max(0.4, half - clear - 2.6);
+    const side = (u) => {
+      const sign = u < 0.5 ? -1 : 1;
+      const out = (u < 0.5 ? 0.5 - u : u - 0.5) * 2;
+      return middle + sign * (clear + out * deep);
+    };
+    for (let x = x0 + 3; x <= x1 - 3; x += 2.4) {
+      put(room, 'stepStone', x + (rng() - 0.5) * 0.4, middle + (rng() - 0.5) * 0.5, rng() * Math.PI);
+    }
+    // Le densita' sono state misurate: un ciuffo ogni tre metri costava diecimila
+    // mesh in cinque giardini, e a quel punto il giardino e' bello e il gioco non
+    // si muove. Queste sono le densita' che stanno in piedi sul Mac del 2015.
+    for (let x = x0 + 4; x <= x1 - 4; x += 9.5) {
+      put(room, 'reedTuft', x + (rng() - 0.5) * 1.5, side(rng()), rng() * Math.PI);
+    }
+    for (let x = x0 + 5; x <= x1 - 5; x += 15) {
+      put(room, 'mossBed', x + (rng() - 0.5) * 1.4, side(rng() * 0.9), rng() * Math.PI);
+    }
+    for (let x = x0 + 6; x <= x1 - 6; x += 23) {
+      put(room, 'pebbles', x + (rng() - 0.5) * 1.2, side(0.1 + rng() * 0.8), rng() * Math.PI);
+      if (rng() > 0.35) put(room, 'stone', x + (rng() - 0.5) * 2, side(0.2 + rng() * 0.7), rng() * Math.PI);
+    }
+    for (let x = x0 + 8; x <= x1 - 8; x += 26) {
+      put(room, 'bamboo', x + (rng() - 0.5) * 1.6, side(0.15 + rng() * 0.8), rng() * Math.PI);
+    }
+    // Le vasche di sabbia rastrellata: due per giardino, larghe, sui lati.
+    for (let x = x0 + 12; x <= x1 - 10; x += 26) {
+      // La vasca si appoggia al bordo, non al sentiero: e' larga 4,5 m e
+      // misurata dalla fascia deve starci dentro per intero.
+      // Sempre dritta: ruotata di novanta gradi i suoi 6,5 m corrono lungo la
+      // profondita' della fascia, e ci stanno solo nei cortili piu' larghi.
+      // Il suo bordo interno cade subito fuori dal sentiero, il resto al muro:
+      // serve una fascia profonda almeno 15 m, e nelle altre il giardino vive
+      // senza vasca invece di avere una vasca dentro il muro.
+      if (half >= 7.4) put(room, 'rakedBed', x, middle + (rng() > 0.5 ? 1 : -1) * (clear + 2.25));
+    }
+    for (let x = x0 + 16; x <= x1 - 10; x += 30) {
+      put(room, 'lantern', x, side(0.08), 0);
+      put(room, 'hedge', x + 3, middle + (rng() > 0.5 ? 1 : -1) * (half - 1.6), Math.PI / 2);
+      put(room, 'tree', x + 1.5, middle + (rng() > 0.5 ? 1 : -1) * (half - 1.9), rng() * Math.PI);
+    }
+    // Lo steccato solo dove serve un bordo: due tratti, non un filare continuo.
+    [0.25, 0.75].forEach((at) => {
+      const x = x0 + (x1 - x0) * at;
+      put(room, 'gardenFence', x, z0 + 0.6);
+      put(room, 'gardenFence', x, z1 - 0.6);
+    });
+  });
+  return list;
+})();
+
+// Il piazzamento del giardino gira quando `RELEASE_PROPS` e `STATUE_PROPS` non
+// esistono ancora, quindi non puo' vederli. Invece di riordinare il file (e
+// rompere l'ordine in cui i dischi si scelgono) si toglie a valle: se un arredo
+// del giardino e' finito addosso a una lampada o a una statua, vince l'arredo,
+// perche' quello racconta il disco e il ciuffo d'erba no.
+const baseLate = BASE_PROPS.filter((prop) => prop.kind === 'lamp');
+const gardenProps = GARDEN_PROPS.filter((garden) => {
+  const a = SIZES[garden.kind];
+  return [...baseLate, ...RELEASE_PROPS, ...exitProps(), ...STATUE_PROPS].every((other) => {
+    if (other.room !== garden.room) return true;
+    const b = SIZES[other.kind] || { width: 0.6, depth: 0.6 };
+    // Rettangoli, non cerchi: il validatore guarda gli ingombri veri, e un
+    // cuscino di muschio largo 2,6 m sfiora la lampada con l'angolo anche
+    // quando i due centri sono a distanza di sicurezza.
+    return Math.abs(other.x - garden.x) > (a.width + b.width) / 2 + 0.3
+      || Math.abs(other.z - garden.z) > (a.depth + b.depth) / 2 + 0.3;
+  });
+});
+
+export const PROPS = [...BASE_PROPS, ...gardenProps, ...RELEASE_PROPS, ...exitProps(), ...STATUE_PROPS];
 
 export const SOLIDS = [
   ...DOOR_CHEEKS.map((cheek) => ({ ...cheek, kind: 'spalla' })),

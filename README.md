@@ -40,6 +40,10 @@ station ends, 340 m wide and 46 m to the water; the sea is five sine waves summe
 the waterline. You come back the way you went out, on foot. The other two doors stay sealed and keep saying `NO
 EXIT`, because they really do take you back inside.
 
+Every third courtyard is a zen garden: moss, reeds, bamboo, step stones, pebbles and fences, seeded in the layout
+and built as geometry, not drawn as a texture on the floor. Five of them, forty-eight to fifty-eight pieces each,
+with the central path kept clear.
+
 Nothing teleports, nothing loads: the rooms, the courtyards, the fog and the shore are all in the same scene, and
 `pointFree(x, z, radius)` in `js/station/world.js` is the single answer to "can the body be here".
 

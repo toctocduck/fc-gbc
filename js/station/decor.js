@@ -1002,6 +1002,98 @@ function buildProp(prop) {
     slot.position.set(0, 0.98, 0.3);
     group.add(slot);
     label(group, prop.text, -0.55, 0.9);
+  } else if (prop.kind === 'mossBed') {
+    // Il muschio: cuscinetti irregolari, non un piano verde. Nove gocce di
+    // raggio diverso, tre verdi, la piu' alta al centro.
+    const greens = [M(0x37502c), M(0x45663a), M(0x557a45)];
+    for (let i = 0; i < 9; i += 1) {
+      const a = (i / 9) * Math.PI * 2 + 0.6;
+      const r = (i === 0) ? 0 : 0.16 + (i % 3) * 0.12;
+      const cushion = new THREE.Mesh(geo.sphere(0.28 + (i % 4) * 0.06, 7, 5), greens[i % 3]);
+      cushion.position.set(Math.cos(a) * r * w * 0.5, 0.07 + (i % 3) * 0.025, Math.sin(a) * r * d * 0.5);
+      cushion.scale.set(1.3, 0.55, 1.1);
+      group.add(cushion);
+    }
+  } else if (prop.kind === 'reedTuft') {
+    // L'erba: fili, non un piano. Undici lame piegate in fuori, tre alte al
+    // centro, il resto a ventaglio -- la forma che ha un ciuffo quando lo si
+    // guarda da vicino.
+    const blade = M(0x6d7f45);
+    const dry = M(0x8f8a56);
+    for (let i = 0; i < 11; i += 1) {
+      const a = (i / 11) * Math.PI * 2;
+      const height = 0.5 + ((i * 7) % 5) * 0.09;
+      const stem = new THREE.Mesh(geo.cone(0.035, height, 4), i % 4 === 0 ? dry : blade);
+      stem.position.set(Math.cos(a) * 0.12 * (i % 3), height / 2, Math.sin(a) * 0.12 * (i % 3));
+      stem.rotation.z = Math.cos(a) * 0.28;
+      stem.rotation.x = -Math.sin(a) * 0.28;
+      group.add(stem);
+    }
+    const tuft = new THREE.Mesh(geo.sphere(0.22, 6, 4), M(0x3f4a2a));
+    tuft.position.y = 0.05;
+    tuft.scale.set(1.2, 0.35, 1.2);
+    group.add(tuft);
+  } else if (prop.kind === 'bamboo') {
+    // Il bambù: quattro fusti di altezze diverse, i nodi, e le foglie in cima.
+    const culm = M(0x6d7f3f);
+    const node = M(0x4e5c2c);
+    const leaf = M(0x546b33);
+    [[0, 0, 3.4, 0.06], [0.3, 0.2, 2.9, 0.05], [-0.26, 0.16, 3.1, 0.055], [0.1, -0.28, 2.6, 0.045]]
+      .forEach(([x, z, h, r]) => {
+        const stem = new THREE.Mesh(geo.cylinder(r, r * 1.15, h, 6), culm);
+        stem.position.set(x, h / 2, z);
+        group.add(stem);
+        for (let k = 1; k < 4; k += 1) {
+          const ring = new THREE.Mesh(geo.cylinder(r * 1.5, r * 1.5, 0.05, 6), node);
+          ring.position.set(x, (h / 4) * k, z);
+          group.add(ring);
+        }
+        for (let k = 0; k < 3; k += 1) {
+          const blade = new THREE.Mesh(geo.sphere(0.22, 5, 3), leaf);
+          blade.position.set(x + (k - 1) * 0.16, h - 0.1 - k * 0.22, z + (k % 2 ? 0.1 : -0.1));
+          blade.scale.set(1.6, 0.12, 0.5);
+          blade.rotation.y = k * 0.7;
+          group.add(blade);
+        }
+      });
+  } else if (prop.kind === 'stepStone') {
+    // Le pietre del sentiero: tre dischi sfalsati, grigi diversi, leggermente
+    // interrati, cosi' il piede le legge come lastre e non come tappi.
+    const greys = [M(0x6b6b66), M(0x595954), M(0x77776f)];
+    [[0, 0, 0.46], [0.34, 0.18, 0.34], [-0.28, -0.2, 0.3]].forEach(([x, z, r], i) => {
+      const stone = new THREE.Mesh(geo.cylinder(r, r * 1.08, 0.07, 9), greys[i % 3]);
+      stone.position.set(x, 0.035, z);
+      stone.rotation.y = i * 0.9;
+      group.add(stone);
+    });
+  } else if (prop.kind === 'pebbles') {
+    // I sassi: nove, tutti diversi, posati a caso -- un ciottolato si legge
+    // dalla varieta', non dal numero.
+    const greys = [M(0x7d7d75), M(0x8b8b82), M(0x6a6a63)];
+    for (let i = 0; i < 9; i += 1) {
+      const a = i * 2.4;
+      const rr = 0.3 + (i % 3) * 0.11;
+      const pebble = new THREE.Mesh(geo.sphere(rr * 0.42, 5, 4), greys[i % 3]);
+      pebble.position.set(Math.cos(a) * rr, rr * 0.3, Math.sin(a) * rr);
+      pebble.scale.set(1, 0.6, 1.2);
+      pebble.rotation.y = a;
+      group.add(pebble);
+    }
+  } else if (prop.kind === 'gardenFence') {
+    // Lo steccato: paletti, due correnti, e il legno scuro del giardino.
+    const wood = M(0x4a3c2c);
+    const dark = M(0x33291d);
+    const slats = Math.max(4, Math.round(w / 0.42));
+    for (let i = 0; i < slats; i += 1) {
+      const slat = new THREE.Mesh(geo.box(0.09, h, 0.09), wood);
+      slat.position.set(-w / 2 + 0.2 + (i * (w - 0.4)) / (slats - 1), h / 2, 0);
+      group.add(slat);
+    }
+    [0.32, 0.78].forEach((level) => {
+      const rail = new THREE.Mesh(geo.box(w, 0.07, 0.06), dark);
+      rail.position.set(0, h * level, 0);
+      group.add(rail);
+    });
   } else if (prop.kind === 'statue') {
     // Grisbino, due volte il gatto vero, in oro opaco. Le proporzioni sono
     // quelle del modello del gioco: corpo sferico, stivali, cappello piumato.

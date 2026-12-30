@@ -173,6 +173,28 @@ ok(withRelease.every((room) => room.release.part < room.release.parts), 'le part
     `solo ${withColumns.length} stanze grandi su ${big.length} hanno una colonna: le colonne non stanno arrivando`);
 }
 
+// Il giardino zen: non uno spiazzo. Deve avere i suoi sei arredi, e il sentiero
+// deve restare libero (le pietre d'inciampo sono piatte di proposito).
+{
+  const gardens = ROOMS.filter((room) => room.theme.label === 'ZEN GARDEN');
+  ok(gardens.length >= 3, `i giardini devono esserci: ${gardens.length}`);
+  const kinds = ['mossBed', 'reedTuft', 'bamboo', 'stepStone', 'pebbles', 'gardenFence'];
+  gardens.forEach((garden) => {
+    const mine = PROPS.filter((prop) => prop.room === garden.id);
+    kinds.forEach((kind) => {
+      ok(mine.some((prop) => prop.kind === kind), `${garden.id}: giardino senza ${kind}`);
+    });
+    // Almeno quaranta arredi: sotto quella soglia e' lo spiazzo con due panchine
+    // che il giardino non deve essere.
+    ok(mine.length >= 40, `${garden.id}: ${mine.length} arredi, troppo pochi per un giardino`);
+    // E la strada resta camminabile: nessun arredo solido sulla mezzeria.
+    const solidOnPath = mine.filter((prop) => prop.kind !== 'stepStone'
+      && ['bamboo', 'gardenFence'].includes(prop.kind)
+      && Math.abs(prop.z - garden.center.z) < 2.6);
+    equal(solidOnPath.length, 0, `${garden.id}: un arredo solido in mezzo al sentiero`);
+  });
+}
+
 // La mappa resta una mappa: nessun arredo sovrapposto, nessuna stanza chiusa.
 equal(validateStation().length, 0, 'validateStation non ha niente da dire');
 

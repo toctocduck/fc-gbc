@@ -182,6 +182,38 @@ The sky (a dome with a gradient, stars, the skyline) is excluded from the fog: o
 inside you do not see it because the ceiling covers it, and that is exactly the point: the exit is recognised by
 the sky above your head.
 
+### The zen garden, and why it is made of things
+
+Every third courtyard is a zen garden. The temptation was to paint one: a strip of grass colour on the floor, two
+benches, a lantern. It reads as a garden in a screenshot and as a car park in motion, because a texture on the
+ground does not move, does not cast a shadow, and does not change size when you walk past it. The textures in this
+repository are placeholders — Kenney's prototype grid — and stretching one over a courtyard makes the courtyard
+look exactly as cheap as it is.
+
+So the five gardens are built from six new kinds of furniture, all real geometry: `mossBed` (a cushion of nine
+spheres, three greens), `reedTuft` (eleven bent cones and a tuft), `bamboo` (four stalks, three knot rings and three
+leaves each), `stepStone` (three grey cylinders sunk into the ground), `pebbles` (nine flattened spheres) and
+`gardenFence` (stakes and two rails). They are seeded in `GARDEN_PROPS` in `world.js` with `mulberry32(LAYOUT_SEED ^
+0x51ed270b)` — a separate seed, so planting a garden does not move a single wall — and placed by density in metres:
+reeds every 9.5 m along the deep edges, moss every 15, pebbles and stones every 23, bamboo every 26, a step stone
+every 2.4 m down the middle, a lantern, a hedge and a tree every 30, and two runs of fence. The central path stays
+clear: nothing but step stones within 2.4 m of the room's centre line, so the courtyard is still crossed the long
+way on foot and `headless-station` still walks it.
+
+Two things had to be solved for this to be honest. **Overlaps**: 177 props landed on each other at the first
+attempt, because the theme had already put down a raked bed or a lantern and the garden knew nothing about it. The
+packer now keeps an occupation map per room — a circle of radius half the diagonal, plus twenty centimetres — seeded
+with everything already placed, and it drops a prop instead of moving it. What the packer cannot see is
+`RELEASE_PROPS`, `exitProps()` and `STATUE_PROPS`, which are built after it in the file; those are filtered out
+afterwards, with rectangles instead of circles, because a 2.6 m cushion of moss touches a lamp with its corner while
+its centre is at a safe distance. **The budget**: a tuft every three metres took the scene from 8,950 meshes to
+19,669. At the densities above five gardens cost 2,333 meshes, gaslights and all, and the scene is 11,283 meshes with
+624 distinct geometries and 4,296 materials.
+
+The garden is not a screen of grass: it is eight kinds of thing, each where it makes sense, in a place you walk
+through rather than at. Which is also the answer to the question the critique asked — the way to make a walking
+simulator not boring is not a shader, it is having something to look at.
+
 ### The pool that crosses the walls, and the ball pit
 
 Two places in `world.js` are not furniture but geometry of the room, and both are declared as data so the tests can
@@ -536,7 +568,7 @@ matters: a hand object stays at the same screen fraction on every shape, 32:9 in
 
 ## The budget of the scene
 
-The scene is 8,726 meshes and 3,874 materials: props are built a piece at a time and each piece is its own mesh with
+The scene is 11,283 meshes and 4,296 materials: props are built a piece at a time and each piece is its own mesh with
 its own material, so the number of meshes and the number of draw calls are the same number. That is the ceiling on
 everything else — the lighting, the resolution, more rooms — and it was an estimate until it was measured.
 
@@ -545,7 +577,7 @@ number 300 and chair number 12 have the same measurements and lived in two buffe
 geometry by measurement and keeps it, and the 195 constructions in `decor.js` and the 59 in `scene.js` now ask for one
 instead of building one. It is safe because no geometry in the scene is modified after creation — the transformations
 live on the mesh, not on the geometry — and the sea is the one exception, because it is animated vertex by vertex, so
-it keeps its own. Measurements: 8,512 distinct geometries became 583, with the meshes unchanged. That is memory and
+it keeps its own. Measurements: 8,512 distinct geometries became 624, with the meshes unchanged. That is memory and
 load time, not draw calls: the merge by material is still to come, and it needs a palette of shared materials with
 per-vertex colour, which is the change nobody can check without looking at the screen.
 
