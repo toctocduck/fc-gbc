@@ -342,6 +342,11 @@ function verticalHalf(mesh) {
   const flatZ = Math.abs(Math.abs(rot.z) - Math.PI / 2) < 0.01;
   if (geometry.shape === 'PlaneGeometry') return 0.001;
   if (geometry.shape === 'SphereGeometry') return (args[0] || 0) * squash;
+  // Il toro non e' una scatola: i suoi argomenti sono raggio e spessore, non
+  // larghezza, altezza e profondita'. Letto come scatola, la gomma di una bici
+  // diventava alta quanto i suoi segmenti (sei metri), e il test piantava
+  // "esce dal soffitto" su un arredo che sta a novanta centimetri da terra.
+  if (geometry.shape === 'TorusGeometry') return ((args[0] || 0) + (args[1] || 0)) * squash;
   if (geometry.shape === 'CylinderGeometry') return flatX || flatZ ? (args[0] || 0) : (args[2] || 0) / 2;
   if (args[1] === undefined) return 0;
   // Una scatola inclinata attorno a X o a Z mostra anche un'altra faccia: la
@@ -770,7 +775,7 @@ const budget = (() => {
 // erba, muschio, bambu', sassi, pietre d'inciampo, steccato. Il tetto sale con
 // loro, ma di poco: le densita' sono state misurate, e un ciuffo ogni tre metri
 // portava la scena a diciannovemila mesh -- bella e ingiocabile.
-const CEILING = { meshes: 13000, geometries: 700, materials: 5000 };
+const CEILING = { meshes: 13000, geometries: 760, materials: 5000 };
 // Le mesh istanziate che ci sono non devono sparire: i muri, i parapetti, i
 // battiscopa, i dorsi dei libri e le palline sono l'unica cosa che oggi non
 // costa una chiamata a testa, e tornare indietro sarebbe un peggioramento.

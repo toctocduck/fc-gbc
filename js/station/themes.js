@@ -43,6 +43,7 @@ export const THEMES = [
     // negozio, e perche' sono la prima cosa spostabile che si incontra: si
     // entra, si urta la pila, e la pila si sposta.
     props: ['desk', 'sign', 'window', 'boxes'],
+    extra: ['crates', 'bin', 'ladder', 'noticeboard', 'radiator'],
   },
   {
     // Una stanza con una panca e niente da fare: il posto in cui ci si ferma ad
@@ -60,6 +61,7 @@ export const THEMES = [
     distance: 9,
     height: 4.8,
     props: ['bench', 'plant', 'sign'],
+    extra: ['stackChairs', 'noticeboard', 'tv', 'crates', 'clock'],
   },
   {
     id: 'pool',
@@ -79,6 +81,7 @@ export const THEMES = [
     // porta nel mezzo) resta la vasca singola: il tema non si perde.
     canal: true,
     props: ['pillar', 'skylight', 'bench', 'puddle'],
+    extra: ['pipes', 'bin', 'mopBucket', 'clock', 'crates'],
   },
   {
     id: 'backrooms',
@@ -94,6 +97,7 @@ export const THEMES = [
     height: 3.2,
     low: true,
     props: ['puddle', 'door', 'sign'],
+    extra: ['radiator', 'mattress', 'tv', 'pipes', 'clock'],
   },
   {
     id: 'mall',
@@ -111,6 +115,7 @@ export const THEMES = [
     // galleria che non portava a nessun piano, e letta di fianco era un muro
     // messo di traverso. Al suo posto una pozzanghera sotto il lucernario rotto.
     props: ['shutter', 'plant', 'bench', 'skylight', 'kiosk', 'puddle'],
+    extra: ['bin', 'mopBucket', 'mannequin', 'stackChairs', 'newspaperBox', 'vending'],
   },
   {
     id: 'office',
@@ -126,6 +131,7 @@ export const THEMES = [
     height: 3.0,
     low: true,
     props: ['desk', 'locker', 'sign'],
+    extra: ['radiator', 'noticeboard', 'vending', 'clock', 'extinguisher', 'mopBucket'],
   },
   {
     id: 'garage',
@@ -141,6 +147,7 @@ export const THEMES = [
     height: 3.6,
     low: true,
     props: ['pillar', 'car', 'sign', 'puddle'],
+    extra: ['drum', 'tyres', 'crates', 'reel', 'pallets', 'pipes'],
   },
   {
     id: 'hotel',
@@ -156,6 +163,7 @@ export const THEMES = [
     height: 2.9,
     low: true,
     props: ['door', 'bench', 'sign'],
+    extra: ['luggage', 'noticeboard', 'tv', 'clock', 'stackChairs'],
   },
   {
     id: 'hospital',
@@ -171,6 +179,7 @@ export const THEMES = [
     height: 3.3,
     low: true,
     props: ['bed', 'wheelchair', 'bench', 'door', 'sign'],
+    extra: ['mopBucket', 'vending', 'clock', 'extinguisher', 'radiator'],
   },
   {
     id: 'airport',
@@ -185,6 +194,7 @@ export const THEMES = [
     distance: 28,
     height: 6.4,
     props: ['seats', 'window', 'sign', 'plant'],
+    extra: ['luggage', 'newspaperBox', 'clock', 'noticeboard', 'stackChairs'],
   },
   {
     id: 'supermarket',
@@ -199,6 +209,7 @@ export const THEMES = [
     distance: 17,
     height: 4.6,
     props: ['shelfRow', 'freezer', 'cart', 'sign'],
+    extra: ['crates', 'pallets', 'mopBucket', 'stackChairs', 'bin'],
   },
   {
     id: 'storage',
@@ -213,6 +224,7 @@ export const THEMES = [
     distance: 12,
     height: 4.4,
     props: ['shelfRow', 'locker', 'cart'],
+    extra: ['pallets', 'crates', 'drum', 'ladder', 'mattress', 'tyres', 'reel'],
   },
   {
     // Il gate: sedute in fila verso la vetrata, il tabellone, la porta a
@@ -230,6 +242,7 @@ export const THEMES = [
     distance: 24,
     height: 5.6,
     props: ['gateSeats', 'gateSeats', 'gateSeats', 'board', 'gateDoor', 'window', 'plant'],
+    extra: ['luggage', 'clock', 'newspaperBox', 'stackChairs', 'vending'],
   },
   {
     // La cattedrale: navata alta, due arcate, rosone. Il soffitto e' il massimo
@@ -250,6 +263,7 @@ export const THEMES = [
     // li mette `NAVES` in world.js, in fila e lungo l'asse. Un kit di arredi
     // pescati a caso e' esattamente quello che rendeva questa stanza una sala.
     props: [],
+    extra: ['stackChairs', 'clock', 'extinguisher', 'noticeboard', 'radiator', 'crates', 'bench', 'plant'],
   },
   {
     // Il parco giochi al chiuso: tutto troppo grande, e in mezzo la piscina di
@@ -266,7 +280,8 @@ export const THEMES = [
     distance: 18,
     height: 6.0,
     ballPit: true,
-    props: ['slide', 'climbingFrame', 'softBlock', 'bench'],
+    props: ['slide', 'climbingFrame', 'softBlock', 'bench', 'hoseReel'],
+    extra: ['bin', 'birdBath', 'crates', 'bicycle'],
   },
   {
     // Il salotto nero. La stanza e' quella di Twin Peaks — velluto rosso su tutte
@@ -303,6 +318,7 @@ export const THEMES = [
     // sorteggio, le mette `SIGNATURE` in world.js, in coppia e in fila.
     manual: true,
     props: ['armchair', 'armchair', 'dais', 'floorLamp'],
+    extra: ['tv', 'clock', 'stackChairs', 'noticeboard', 'plant'],
   },
   {
     // Il salotto bianco: la stessa pianta col segno opposto, le stesse tende in
@@ -325,6 +341,7 @@ export const THEMES = [
     fog: { color: 0xf4f0e4 },
     manual: true,
     props: ['stoneBowl', 'column', 'column', 'bench', 'armchair'],
+    extra: ['clock', 'stackChairs', 'birdBath', 'noticeboard'],
   },
   // ------------------------------------------------------------- all'aperto
   // Quattro esterni, non quattro giapponesi: un cortile interno, una strada,
@@ -345,7 +362,8 @@ export const THEMES = [
     height: 3.2,
     outdoor: true,
     fog: { density: 0.014, color: 0x0c1220 },
-    props: ['tree', 'lamp', 'bench', 'planter', 'window'],
+    props: ['tree', 'lamp', 'bench', 'planter', 'window', 'bicycle'],
+    extra: ['bin', 'drum', 'hoseReel', 'crates', 'birdBath'],
   },
   {
     id: 'strada',
@@ -361,7 +379,8 @@ export const THEMES = [
     height: 2.8,
     outdoor: true,
     fog: { density: 0.013, color: 0x0a0f1a },
-    props: ['lamp', 'car', 'puddle', 'hedge', 'window'],
+    props: ['lamp', 'car', 'puddle', 'hedge', 'window', 'bicycle'],
+    extra: ['bin', 'newspaperBox', 'drum', 'reel'],
   },
   {
     id: 'giardino',
@@ -378,6 +397,7 @@ export const THEMES = [
     outdoor: true,
     fog: { density: 0.012, color: 0x0a1418 },
     props: ['tree', 'hedge', 'bench', 'planter', 'window'],
+    extra: ['hoseReel', 'birdBath', 'bicycle', 'bin', 'crates'],
   },
   {
     // Il giardino zen: sabbia rastrellata, pietre, una lanterna. E' l'unico
@@ -397,6 +417,7 @@ export const THEMES = [
     outdoor: true,
     fog: { density: 0.011, color: 0x0a1214 },
     props: ['rakedBed', 'stone', 'lantern', 'hedge', 'tree'],
+    extra: ['hoseReel', 'birdBath', 'bin', 'crates'],
   },
   {
     id: 'piazzale',
@@ -413,6 +434,7 @@ export const THEMES = [
     outdoor: true,
     fog: { density: 0.016, color: 0x0d1219 },
     props: ['lamp', 'car', 'planter', 'puddle', 'window'],
+    extra: ['bin', 'bicycle', 'newspaperBox', 'drum'],
   },
   {
     // La passerella: il ballatoio di servizio che corre lungo la facciata e, in
@@ -438,6 +460,7 @@ export const THEMES = [
     manual: true,
     fog: { density: 0.017, color: 0x0a0d14 },
     props: ['lamp', 'bench'],
+    extra: ['stackChairs', 'luggage', 'clock', 'newspaperBox', 'bin', 'crates'],
   },
 ];
 

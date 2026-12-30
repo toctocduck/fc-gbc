@@ -491,6 +491,40 @@ checks that no room is mute along its long axis.
 What is left muted is deliberate: in a corridor, looking at the wall a metre and a half away, the silhouette would be
 in your face. That is the rule, not a bug — so the test asserts the silence as well as the appearance.
 
+## The cupboard
+
+Every theme used to hand every one of its rooms the same list, repeated: a shop with a desk, a sign, a window and a
+box of records, and then twelve of those in a row. That is why walking the palace felt like walking a drawing — not
+because the rooms were empty, but because they were the same four objects in a different order.
+
+Themes now declare two lists. `props` is the identity: the bench in a listening room, the shelves in a supermarket,
+the stones in the garden. `extra` is the cupboard — the things that are in every real building and that no theme can
+claim: a stack of crates, a mop bucket, a stopped clock, a fire extinguisher, a stack of chairs, a vending machine, an
+oil drum, a cable reel, tyres, a mattress against the wall, discarded luggage. Twenty-three new kinds of furniture
+exist for this, all built from boxes and cylinders like the rest.
+
+Each room places its identity first, then draws from the cupboard on a wheel that starts at a different point for
+every room, so two rooms of a theme never get the same hand. The wheel is deliberate rather than random: with pure
+chance, roughly one kind in ten never appeared in any room at all, and a prop nobody sees is dead code wearing
+content's clothes. Measured on the world as built: 1862 props, 6.4 kinds of furniture per room, and pairs of
+same-theme rooms with identical contents down from all of them to 18%.
+
+Three things had to be protected on the way, and they are the reason the order inside `buildProps` is what it is:
+
+- **The columns.** A column is the catalogue — one per track, and the row is read by walking the room. When the
+  cupboard grew, the column pass started finding its spot taken and giving up: rooms with a column fell from 30 to
+  25. Now a column displaces cupboard furniture and refuses only to displace the theme's own furniture. Columns are
+  back to 32 rooms, up from 30 before this work.
+- **The sleeve.** The cover of the record hangs on a wall, and it used to be hung last. Five releases out of thirty
+  lost their cover to a radiator. The wall slot for the sleeve is now reserved before the furniture is placed.
+- **The joke.** One absurd object per environment: two of the twenty-one were being crowded out by a stack of chairs.
+  The cupboard is now placed after them.
+
+Two of these protections needed a measurement nobody had: `npm run test:scene` never looked at whether the scene
+could still be *walked*. A 16 cm radiator on a corridor wall passed every check and then stopped the headless walk at
+133 metres, because the walking line grazes the wall. It is now non-solid: the wall behind it is already solid, and a
+body brushing a radiator should not be a wall.
+
 ## Sitting down
 
 The walk had one verb: move. Everything else — save, torch, listen, shove — was a switch, and a room full of

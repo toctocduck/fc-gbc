@@ -1230,6 +1230,374 @@ function buildProp(prop) {
       cat.add(bead);
     });
     label(group, prop.text, -1.3, 0.95);
+  } else if (prop.kind === 'crates') {
+    // Il surplus di un magazzino: casse di legno impilate storte, col bordo a
+    // vista. Non sono i cartoni del negozio — quelli sono di cartone e stanno
+    // li' perche' il negozio ha appena aperto — e la differenza si vede: qui
+    // c'e' la stecca, che e' quello che fa leggere una cassa come una cassa.
+    const wood = M(0x8a6b45);
+    const slat = M(0x63482d);
+    [[0, 0.25, 0.02], [-0.9, 0.72, -0.5], [0.7, 1.03, 0.6]].forEach(([ox, y, turn]) => {
+      const crate = new THREE.Mesh(geo.box(w * 0.84, 0.48, d * 0.84), wood);
+      crate.position.set(ox * 0.12, y, 0);
+      crate.rotation.y = turn;
+      group.add(crate);
+      const band = new THREE.Mesh(geo.box(w * 0.86, 0.05, d * 0.86), slat);
+      band.position.set(crate.position.x, y + 0.16, 0);
+      band.rotation.y = turn;
+      group.add(band);
+    });
+  } else if (prop.kind === 'pallets') {
+    // Due bancali impilati di piatto: blocchi e traverse, con l'aria fra le
+    // assi. Visti di lato dicono subito "qui c'e' roba che aspetta di uscire".
+    const pale = M(0x9c7a4e);
+    const block = M(0x7a5c38);
+    // Il secondo bancale poggia sul primo: un pallet e' alto quattordici
+    // centimetri, e a ventiquattro restava un buco d'aria in mezzo.
+    [0, 1].forEach((level) => {
+      const base = level * 0.14;
+      for (let i = -1; i <= 1; i += 1) {
+        const foot = new THREE.Mesh(geo.box(w * 0.9, 0.1, d * 0.22), block);
+        foot.position.set(0, base + 0.05, i * d * 0.34);
+        group.add(foot);
+      }
+      for (let i = -1; i <= 1; i += 1) {
+        const board = new THREE.Mesh(geo.box(w * 0.94, 0.04, d * 0.2), pale);
+        board.position.set(0, base + 0.12, i * d * 0.34);
+        group.add(board);
+      }
+    });
+  } else if (prop.kind === 'drum') {
+    // Un fusto arrugginito, con le due cerchiature. Il colore non e' scelto:
+    // e' quello che diventa il metallo verniciato dopo vent'anni di magazzino.
+    const barrel = new THREE.Mesh(geo.cylinder(0.29, 0.29, 0.9, 12), M(0x6b4a34));
+    barrel.position.y = 0.45;
+    group.add(barrel);
+    [0.28, 0.62].forEach((y) => {
+      const hoop = new THREE.Mesh(geo.cylinder(0.305, 0.305, 0.05, 12), M(0x4a3324));
+      hoop.position.y = y;
+      group.add(hoop);
+    });
+    const lid = new THREE.Mesh(geo.cylinder(0.24, 0.24, 0.03, 12), M(0x8a6a4a));
+    lid.position.y = 0.9;
+    group.add(lid);
+  } else if (prop.kind === 'tyres') {
+    // Pneumatici impilati storti: quattro ciambelle, ognuna girata un po',
+    // perche' in fila perfetta sembrano un tubo.
+    for (let i = 0; i < 4; i += 1) {
+      const tyre = new THREE.Mesh(geo.torus(0.3, 0.11, 6, 12), M(0x1d1a1d));
+      tyre.rotation.x = Math.PI / 2;
+      tyre.rotation.z = i * 0.4;
+      tyre.position.set(Math.cos(i * 1.7) * 0.05, 0.11 + i * 0.22, Math.sin(i * 1.7) * 0.05);
+      group.add(tyre);
+    }
+  } else if (prop.kind === 'reel') {
+    // La bobina di cavo, in piedi come una ruota: due dischi di legno e
+    // l'avvolgimento in mezzo. E' l'oggetto che dice "cantiere" senza bisogno
+    // di un cartello che scriva CANTIERE.
+    const disc = M(0x8d6b45);
+    [-1, 1].forEach((side) => {
+      const cheek = new THREE.Mesh(geo.cylinder(0.5, 0.5, 0.07, 14), disc);
+      cheek.rotation.x = Math.PI / 2;
+      cheek.position.set(0, 0.55, side * 0.3);
+      group.add(cheek);
+    });
+    const wound = new THREE.Mesh(geo.cylinder(0.34, 0.34, 0.55, 14), M(0x2b2b2f));
+    wound.rotation.x = Math.PI / 2;
+    wound.position.y = 0.55;
+    group.add(wound);
+  } else if (prop.kind === 'ladder') {
+    // La scala appoggiata al muro, leggermente inclinata: due montanti e i
+    // pioli. In un magazzino non c'e' scala che stia dritta.
+    const rail = M(0x9aa0a6);
+    [-1, 1].forEach((side) => {
+      const stile = new THREE.Mesh(geo.box(0.06, h, 0.06), rail);
+      stile.position.set(side * w * 0.42, h / 2, 0);
+      group.add(stile);
+    });
+    for (let i = 0; i < 5; i += 1) {
+      const rung = new THREE.Mesh(geo.box(w * 0.88, 0.04, 0.05), M(0xb4b9bf));
+      rung.position.set(0, 0.28 + i * (h - 0.5) / 4, 0);
+      group.add(rung);
+    }
+  } else if (prop.kind === 'mattress') {
+    // Un materasso nudo appoggiato alla parete: c'e' la macchia, perche' un
+    // materasso abbandonato ce l'ha sempre.
+    const cloth = new THREE.Mesh(geo.box(w * 0.94, h * 0.94, d * 0.7), M(0xb9b2a2));
+    cloth.position.y = h * 0.47;
+    cloth.rotation.x = -0.06;
+    group.add(cloth);
+    const stain = new THREE.Mesh(geo.box(w * 0.3, h * 0.22, 0.02), M(0x8a7f6a));
+    stain.position.set(w * 0.1, h * 0.55, d * 0.26);
+    group.add(stain);
+  } else if (prop.kind === 'mannequin') {
+    // Un manichino senza testa in un centro commerciale chiuso: il busto di
+    // vetroresina, l'asta, la base. Non e' una persona, e si vede.
+    const base = new THREE.Mesh(geo.cylinder(0.24, 0.26, 0.05, 10), materials.metal);
+    base.position.y = 0.025;
+    group.add(base);
+    const pole = new THREE.Mesh(geo.cylinder(0.03, 0.03, 0.75, 6), materials.metal);
+    pole.position.y = 0.4;
+    group.add(pole);
+    const torso = new THREE.Mesh(geo.cylinder(0.2, 0.15, 0.62, 10), M(0xcfc6b4));
+    torso.position.y = 1.08;
+    group.add(torso);
+    const neck = new THREE.Mesh(geo.cylinder(0.07, 0.07, 0.1, 8), M(0xbdb4a2));
+    const shoulder = new THREE.Mesh(geo.box(0.5, 0.08, 0.18), M(0xcfc6b4));
+    shoulder.position.y = 1.32;
+    group.add(shoulder);
+    neck.position.y = 1.4;
+    group.add(neck);
+  } else if (prop.kind === 'bin') {
+    // Il bidone coi sacchi fuori: corpo, coperchio aperto, due rotelle. Uno dei
+    // sacchi e' caduto, e resta li'.
+    const body = new THREE.Mesh(geo.box(w * 0.78, h * 0.68, d * 0.7), M(0x2f4a34));
+    body.position.y = h * 0.4;
+    group.add(body);
+    const lid = new THREE.Mesh(geo.box(w * 0.82, 0.06, d * 0.74), M(0x243a29));
+    lid.position.y = h * 0.76;
+    lid.rotation.x = -0.22;
+    group.add(lid);
+    [-1, 1].forEach((side) => {
+      const wheel = new THREE.Mesh(geo.cylinder(0.09, 0.09, 0.06, 8), materials.dark);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(side * w * 0.3, 0.09, -d * 0.24);
+      group.add(wheel);
+    });
+    const sack = new THREE.Mesh(geo.sphere(0.26, 7, 5), M(0x1a1a1e));
+    sack.position.set(w * 0.3, 0.2, d * 0.3);
+    sack.scale.set(1, 0.8, 1);
+    group.add(sack);
+  } else if (prop.kind === 'bicycle') {
+    // La bici appoggiata al muro: due ruote, il telaio a due tubi, il manubrio.
+    // E' l'oggetto che fa diventare un cortile un cortile.
+    const frame = M(0x5a3f2a);
+    [-1, 1].forEach((side) => {
+      const wheel = new THREE.Mesh(geo.torus(0.3, 0.035, 5, 14), M(0x1c1a1c));
+      wheel.position.set(side * w * 0.34, 0.32, 0);
+      group.add(wheel);
+    });
+    const tube = new THREE.Mesh(geo.box(w * 0.62, 0.05, 0.05), frame);
+    tube.position.set(0, 0.42, 0);
+    tube.rotation.z = 0.16;
+    group.add(tube);
+    const down = new THREE.Mesh(geo.box(w * 0.4, 0.05, 0.05), frame);
+    down.position.set(-w * 0.06, 0.52, 0);
+    down.rotation.z = -0.5;
+    group.add(down);
+    const bars = new THREE.Mesh(geo.box(0.05, 0.05, 0.44), materials.dark);
+    bars.position.set(w * 0.3, 0.72, 0);
+    group.add(bars);
+    const saddle = new THREE.Mesh(geo.box(0.24, 0.05, 0.12), materials.dark);
+    saddle.position.set(-w * 0.22, 0.72, 0);
+    group.add(saddle);
+  } else if (prop.kind === 'newspaperBox') {
+    // Il distributore di giornali, col vetro e la fessura: sulla strada di
+    // notte e' una scatola che si riconosce a venti metri.
+    const box = new THREE.Mesh(geo.box(w * 0.8, h * 0.9, d * 0.7), M(0x26364a));
+    box.position.y = h * 0.45;
+    group.add(box);
+    const window = new THREE.Mesh(geo.box(w * 0.5, h * 0.3, 0.02), M(0x0e141c));
+    window.position.set(0, h * 0.62, d * 0.36);
+    group.add(window);
+    const slot = new THREE.Mesh(geo.box(w * 0.26, 0.03, 0.02), materials.metal);
+    slot.position.set(0, h * 0.3, d * 0.36);
+    group.add(slot);
+  } else if (prop.kind === 'birdBath') {
+    // La conchetta degli uccelli: piedistallo, vasca, acqua. Al centro di un
+    // giardino e' il punto in cui ci si ferma, ed e' l'unico arredo da esterno
+    // che riflette il cielo.
+    const stone = M(0x9a978c);
+    const stem = new THREE.Mesh(geo.cylinder(0.14, 0.22, h * 0.62, 10), stone);
+    stem.position.y = h * 0.31;
+    group.add(stem);
+    const bowl = new THREE.Mesh(geo.cylinder(0.52, 0.38, 0.16, 14), stone);
+    bowl.position.y = h * 0.7;
+    group.add(bowl);
+    const water = new THREE.Mesh(geo.circle(0.42, 14), materials.water);
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = h * 0.77;
+    group.add(water);
+  } else if (prop.kind === 'hoseReel') {
+    // Il rotolo della canna dell'acqua, appeso al muro: staffa, tamburo,
+    // manovella. D'estate serve, d'inverno resta li'.
+    const bracket = new THREE.Mesh(geo.box(0.1, 0.5, 0.14), materials.metal);
+    bracket.position.set(-w * 0.3, 0.5, 0);
+    group.add(bracket);
+    const drum = new THREE.Mesh(geo.cylinder(0.24, 0.24, 0.3, 12), M(0x2f6b3a));
+    drum.rotation.z = Math.PI / 2;
+    drum.position.set(w * 0.04, 0.5, 0);
+    group.add(drum);
+    const crank = new THREE.Mesh(geo.box(0.24, 0.04, 0.04), materials.metal);
+    crank.position.set(w * 0.04, 0.5, 0.2);
+    group.add(crank);
+  } else if (prop.kind === 'noticeboard') {
+    // La bacheca: legno, feltro, e i fogli lasciati li'. Uno e' storto, perche'
+    // una bacheca con i fogli dritti non esiste.
+    const frame = new THREE.Mesh(geo.box(w, h, 0.05), materials.wood);
+    group.add(frame);
+    const felt = new THREE.Mesh(geo.box(w * 0.9, h * 0.86, 0.02), M(0x4a3a2a));
+    felt.position.z = 0.035;
+    group.add(felt);
+    [[-0.28, 0.12, 0.26, 0.3, -0.1], [0.06, 0.24, 0.2, 0.22, 0.06], [0.26, -0.12, 0.24, 0.26, 0.14]].forEach(([x, y, bw, bh, turn]) => {
+      const paper = new THREE.Mesh(geo.box(w * bw, h * bh, 0.01), M(0xd8d2c0));
+      paper.position.set(w * x, h * y, 0.05);
+      paper.rotation.z = turn;
+      group.add(paper);
+    });
+  } else if (prop.kind === 'clock') {
+    // L'orologio fermo. Le lancette non sono a un'ora qualsiasi: sono alle
+    // tre e venti, che e' l'ora in cui questi posti hanno chiuso.
+    const face = new THREE.Mesh(geo.cylinder(w * 0.5, w * 0.5, 0.06, 16), M(0xd8d2c0));
+    face.rotation.x = Math.PI / 2;
+    group.add(face);
+    const rim = new THREE.Mesh(geo.cylinder(w * 0.54, w * 0.54, 0.05, 16), materials.dark);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.z = -0.03;
+    group.add(rim);
+    const minute = new THREE.Mesh(geo.box(0.02, w * 0.36, 0.02), materials.dark);
+    minute.position.set(0, w * 0.16, 0.05);
+    group.add(minute);
+    const hour = new THREE.Mesh(geo.box(0.02, w * 0.26, 0.02), materials.dark);
+    hour.position.set(w * 0.1, w * 0.08, 0.05);
+    hour.rotation.z = -1.1;
+    group.add(hour);
+  } else if (prop.kind === 'extinguisher') {
+    // L'estintore nella cassetta: il rosso e' l'unico colore acceso di un muro
+    // grigio, ed e' per questo che si vede.
+    const case_ = new THREE.Mesh(geo.box(w * 0.8, h, d), M(0x8f8a80));
+    group.add(case_);
+    const door = new THREE.Mesh(geo.box(w * 0.68, h * 0.84, 0.02), M(0x24201a));
+    door.position.z = d * 0.52;
+    group.add(door);
+    const tank = new THREE.Mesh(geo.cylinder(0.09, 0.09, h * 0.5, 10), M(0xa3241f));
+    tank.position.set(0, 0, d * 0.3);
+    group.add(tank);
+    const handle = new THREE.Mesh(geo.box(0.16, 0.03, 0.03), materials.dark);
+    handle.position.set(0, h * 0.3, d * 0.3);
+    group.add(handle);
+  } else if (prop.kind === 'radiator') {
+    // Il termosifone di ghisa: corpo, alette, e i due tubi che entrano dal
+    // pavimento. Freddo, in una stanza dove non c'e' piu' nessuno che lo accende.
+    const body = new THREE.Mesh(geo.box(w, h * 0.62, d * 0.7), M(0x8a857a));
+    body.position.y = h * 0.52;
+    group.add(body);
+    for (let i = 0; i < 4; i += 1) {
+      const fin = new THREE.Mesh(geo.box(w * 0.98, h * 0.5, 0.02), M(0x6f6a60));
+      fin.position.set(0, h * 0.52, d * 0.36 + i * 0.01);
+      group.add(fin);
+    }
+    [-1, 1].forEach((side) => {
+      const foot = new THREE.Mesh(geo.box(0.05, h * 0.22, 0.05), M(0x6f6a60));
+      foot.position.set(side * w * 0.4, h * 0.11, 0);
+      group.add(foot);
+    });
+  } else if (prop.kind === 'pipes') {
+    // I tubi che corrono sul muro: due linee e la staffa che le tiene. Un tubo
+    // solo sembra un corrimano, due sembrano un impianto.
+    const pipe = M(0x5a5548);
+    [-1, 1].forEach((side) => {
+      const run = new THREE.Mesh(geo.cylinder(0.06, 0.06, w, 8), pipe);
+      run.rotation.z = Math.PI / 2;
+      run.position.set(0, h / 2 + side * h * 0.3, 0);
+      group.add(run);
+    });
+    const bracket = new THREE.Mesh(geo.box(0.06, h * 0.7, 0.1), M(0x474338));
+    bracket.position.set(-w * 0.28, h / 2, 0);
+    group.add(bracket);
+    const valve = new THREE.Mesh(geo.cylinder(0.11, 0.11, 0.07, 8), M(0x8a3a24));
+    valve.rotation.z = Math.PI / 2;
+    valve.position.set(w * 0.24, h / 2 + h * 0.3, 0);
+    group.add(valve);
+  } else if (prop.kind === 'vending') {
+    // Il distributore, ancora acceso: la lastra davanti e' un materiale che non
+    // prende luce, cosi' resta luminosa anche nella stanza piu' buia. E' l'unica
+    // cosa che in un ufficio di notte tiene accesa una stanza.
+    const body = new THREE.Mesh(geo.box(w * 0.92, h * 0.94, d * 0.8), M(0x2a2f38));
+    body.position.y = h * 0.47;
+    group.add(body);
+    const glow = new THREE.Mesh(geo.plane(w * 0.66, h * 0.5), new THREE.MeshBasicMaterial({ color: accent }));
+    glow.position.set(0, h * 0.62, d * 0.41);
+    group.add(glow);
+    const slot = new THREE.Mesh(geo.box(w * 0.4, 0.05, 0.03), materials.dark);
+    slot.position.set(0, h * 0.22, d * 0.42);
+    group.add(slot);
+    const tray = new THREE.Mesh(geo.box(w * 0.5, 0.14, 0.12), materials.dark);
+    tray.position.set(0, h * 0.12, d * 0.42);
+    group.add(tray);
+  } else if (prop.kind === 'stackChairs') {
+    // Le sedie impilate, rovesciate una sull'altra: si vede lo schienale di
+    // ognuna e il mucchio si legge subito. E' l'arredo che dice "qui si e'
+    // chiuso", piu' di qualunque cartello.
+    const seat = M(0x3a3f46);
+    for (let i = 0; i < 4; i += 1) {
+      const pad = new THREE.Mesh(geo.box(w * 0.44, 0.05, d * 0.44), seat);
+      pad.position.set(0, 0.42 + i * 0.14, 0);
+      pad.rotation.y = i * 0.08;
+      group.add(pad);
+      const back = new THREE.Mesh(geo.box(w * 0.42, h * 0.34, 0.05), seat);
+      back.position.set(0, 0.42 + i * 0.14 + h * 0.17, -d * 0.2);
+      group.add(back);
+    }
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const leg = new THREE.Mesh(geo.cylinder(0.02, 0.02, 0.42, 5), materials.metal);
+      leg.position.set(sx * w * 0.2, 0.21, sz * d * 0.2);
+      group.add(leg);
+    });
+  } else if (prop.kind === 'luggage') {
+    // Le valigie di chi non e' mai partito: due rigide, una molle, con la
+    // cinghia. In un albergo vuoto sono la cosa piu' triste che ci sia.
+    const leather = M(0x6a4a34);
+    const canvas = M(0x8a7f66);
+    const big = new THREE.Mesh(geo.box(w * 0.7, h * 0.4, d * 0.6), leather);
+    big.position.y = h * 0.2;
+    group.add(big);
+    const top = new THREE.Mesh(geo.box(w * 0.52, h * 0.24, d * 0.44), canvas);
+    top.position.set(w * 0.04, h * 0.52, 0);
+    top.rotation.y = 0.16;
+    group.add(top);
+    const strap = new THREE.Mesh(geo.box(0.06, h * 0.42, d * 0.62), materials.dark);
+    strap.position.set(-w * 0.12, h * 0.21, 0);
+    group.add(strap);
+    const tag = new THREE.Mesh(geo.box(0.1, 0.14, 0.01), M(0xd8d2c0));
+    tag.position.set(w * 0.28, h * 0.44, d * 0.2);
+    group.add(tag);
+  } else if (prop.kind === 'tv') {
+    // Il televisore a tubo catodico su un mobiletto basso: schermo scuro, due
+    // manopole, e l'antenna. Quando e' spento riflette la stanza.
+    const stand = new THREE.Mesh(geo.box(w * 0.86, h * 0.4, d * 0.8), materials.wood);
+    stand.position.y = h * 0.2;
+    group.add(stand);
+    const shell = new THREE.Mesh(geo.box(w * 0.62, h * 0.38, d * 0.6), M(0x2c2a2e));
+    shell.position.y = h * 0.58;
+    group.add(shell);
+    const screen = new THREE.Mesh(geo.box(w * 0.44, h * 0.26, 0.02), M(0x101a1c));
+    screen.position.set(0, h * 0.6, d * 0.31);
+    group.add(screen);
+    // Le due manopole stanno sul fianco del cinescopio, non sopra: sopra
+    // restavano appese in aria a venticinque centimetri dal mobile.
+    [0.5, 0.66].forEach((y) => {
+      const knob = new THREE.Mesh(geo.cylinder(0.03, 0.03, 0.03, 8), materials.metal);
+      knob.rotation.x = Math.PI / 2;
+      knob.position.set(w * 0.22, h * y, d * 0.31);
+      group.add(knob);
+    });
+  } else if (prop.kind === 'mopBucket') {
+    // Il secchio col mocio, lasciato in mezzo: giallo, con la leva per
+    // strizzare. E' il primo segno che qualcuno e' passato di qui stanotte.
+    const bucket = new THREE.Mesh(geo.cylinder(0.24, 0.2, 0.34, 10), M(0xc9a227));
+    bucket.position.y = 0.17;
+    group.add(bucket);
+    const wringer = new THREE.Mesh(geo.box(0.3, 0.1, 0.24), M(0x8f7a1c));
+    wringer.position.set(0, 0.38, 0);
+    group.add(wringer);
+    const handle = new THREE.Mesh(geo.cylinder(0.02, 0.02, 0.9, 5), M(0xb0b0a8));
+    handle.position.set(0, 0.75, 0.06);
+    handle.rotation.x = 0.2;
+    group.add(handle);
+    const head = new THREE.Mesh(geo.box(0.22, 0.08, 0.12), M(0xd8d2c0));
+    head.position.set(0, 0.32, 0.08);
+    group.add(head);
   }
 
   // Se l'arredo ha un modello GLB open source (campo `model` in SIZES, URL

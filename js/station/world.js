@@ -1228,6 +1228,52 @@ const SIZES = {
   // E' l'unica cosa del percorso piu' alta di un uomo, ed e' all'aperto, dove
   // sopra il parapetto non c'e' nessun soffitto da sfondare.
   statue: { width: 2.6, depth: 1.7, height: 3.5, place: 'floor', solid: true, tall: true },
+
+  // -------------------------------------------------------- quello che avanza
+  // Gli arredi che non dicono che posto e' ma che in ogni posto vero ci sono:
+  // il surplus di un magazzino, il secchio del mocio, il pacco di sedie
+  // impilate. Non stanno in `props` di nessun tema, stanno in `extra`: ogni
+  // stanza ne pesca uno, e due stanze dello stesso tema smettono di avere gli
+  // stessi mobili. Il difetto da cui nascono e' quello segnalato giocando —
+  // dodici stanze uguali a quattro arredi.
+  //
+  // Nessuno di questi e' `loose`: la fisica del negozio ha due corpi, e un
+  // arredo spostabile in piu' e' una cosa da provare, non da aggiungere di
+  // sfuggita dentro un giro di arredamento.
+  crates: { width: 1.6, depth: 1.1, height: 1.3, place: 'floor', solid: true },
+  pallets: { width: 1.5, depth: 1.0, height: 1.2, place: 'floor', solid: true },
+  drum: { width: 1.1, depth: 0.7, height: 0.95, place: 'wall', solid: true },
+  tyres: { width: 1.1, depth: 1.0, height: 0.9, place: 'wall', solid: true },
+  reel: { width: 1.2, depth: 0.6, height: 1.05, place: 'wall', solid: true },
+  // Scala, materasso, fusti, gomme, bobine e bici stanno appoggiati al muro:
+  // `place: 'wall'` li mette a filo, che e' l'unico modo in cui una scala in un
+  // magazzino si regge. E c'e' una ragione pratica: nei corridoi la griglia a
+  // terra non ha punti, quindi un arredo da pavimento in un garage non compare
+  // mai — questi li mette il muro.
+  ladder: { width: 0.7, depth: 0.5, height: 2.3, place: 'wall', solid: true },
+  mattress: { width: 2.0, depth: 0.42, height: 1.15, place: 'wall', solid: true },
+  mannequin: { width: 0.62, depth: 0.5, height: 1.75, place: 'floor', solid: true },
+  bin: { width: 0.9, depth: 0.8, height: 1.15, place: 'floor', solid: true },
+  bicycle: { width: 1.45, depth: 0.55, height: 1.05, place: 'wall', solid: true },
+  newspaperBox: { width: 0.7, depth: 0.5, height: 1.1, place: 'wall', solid: true },
+  birdBath: { width: 1.2, depth: 1.2, height: 1.05, place: 'floor', solid: true },
+  hoseReel: { width: 0.9, depth: 0.5, height: 1.0, place: 'wall', solid: true },
+  // I cinque pezzi da muro: lavagna d'avvisi, orologio fermo, estintore,
+  // termosifone, tubi. Appesi a un'altezza credibile, non a terra.
+  noticeboard: { width: 1.5, depth: 0.08, height: 1.1, place: 'wall', y: 1.4, solid: false },
+  clock: { width: 0.52, depth: 0.1, height: 0.52, place: 'wall', y: 2.3, solid: false },
+  extinguisher: { width: 0.5, depth: 0.24, height: 0.72, place: 'wall', y: 1.05, solid: false },
+  // Il termosifone non e' solido: e' spesso sedici centimetri e sta appoggiato
+  // al muro, e un ingombro a terra cosi' sottile non ferma nessuno — ma la
+  // camminata a piedi lo prende di striscio e si pianta. Il muro di li' e' gia'
+  // solido: basta.
+  radiator: { width: 1.2, depth: 0.16, height: 0.95, place: 'wall', y: 0, solid: false },
+  pipes: { width: 2.2, depth: 0.18, height: 0.6, place: 'wall', y: 2.2, solid: false },
+  vending: { width: 1.15, depth: 0.85, height: 1.95, place: 'floor', solid: true },
+  stackChairs: { width: 1.2, depth: 1.2, height: 1.45, place: 'floor', solid: true },
+  luggage: { width: 1.3, depth: 0.9, height: 1.0, place: 'floor', solid: true },
+  tv: { width: 1.0, depth: 0.7, height: 1.2, place: 'wall', solid: true },
+  mopBucket: { width: 0.8, depth: 0.65, height: 1.0, place: 'floor', solid: true },
 };
 
 export const PROP_SIZES = SIZES;
@@ -1371,6 +1417,22 @@ function buildProps(room) {
     reserved.push({ x0: wallX - 2.2, x1: wallX + 2.2, z0: rect.z1 - 1.8, z1: rect.z1 + 0.4 });
   }
   if (room.basin) reserved.push({ x0: room.basin.x0, x1: room.basin.x1, z0: room.basin.z0, z1: room.basin.z1 });
+  // La copertina del disco si appende prima degli arredi, non dopo: e' la cosa
+  // per cui la stanza esiste. Prima arrivava per ultima, e bastava un termosifone
+  // o una bacheca sulla parete buona perche' restasse nel cassetto — cinque
+  // copertine su trenta sono sparite cosi' quando gli arredi sono aumentati.
+  // Qui si tiene libero il posto che le tocca; a metterla li' ci pensa
+  // releaseSleeves(), che e' piu' in basso.
+  if (room.release && room.ceiling && !room.corridor && !room.outdoor && !room.shop
+    && SIZES.sleeve.y + SIZES.sleeve.height <= room.height - 0.1) {
+    const wanted = wallRuns(room).filter((run) => runSpan(run).to - runSpan(run).from > 2.2);
+    for (const run of wanted) {
+      const slot = wallSlot(run, 0.5, SIZES.sleeve.width, SIZES.sleeve.depth);
+      if (!slot) continue;
+      reserved.push(boxAround(slot.x, slot.z, 0.95));
+      break;
+    }
+  }
   // Nella piscina di palline ci vanno solo gli arredi che ci devono stare: lo
   // scivolo, la struttura, i cubi morbidi. Una panca in mezzo alle palline e'
   // un errore, e si vede.
@@ -1402,6 +1464,25 @@ function buildProps(room) {
       [copy[i], copy[j]] = [copy[j], copy[i]];
     }
     return copy;
+  };
+  // Quanti pezzi pescare dal calderone: mescola e prende i primi. Il seme e'
+  // quello della stanza, quindi la stessa stanza ha sempre la stessa roba.
+  const sample = (list, count) => shuffle(list).slice(0, Math.max(0, count));
+
+  // Il calderone del tema, pescato a ruota invece che a caso: parte da un punto
+  // diverso per ogni stanza e prende i pezzi successivi. Con il sorteggio puro
+  // succede che un arredo su dieci non capiti in nessuna stanza — e un arredo
+  // che non c'e' e' codice morto travestito da contenuto — mentre la ruota
+  // garantisce che ogni pezzo esca, e due stanze vicine restano diverse.
+  const spareTurn = (count) => {
+    const pool = room.theme.extra || [];
+    if (!pool.length) return [];
+    const start = room.index % pool.length;
+    const picked = [];
+    for (let i = 0; i < Math.min(count, pool.length); i += 1) {
+      picked.push(pool[(start + i) % pool.length]);
+    }
+    return picked;
   };
 
   const place = (kind, text = null, sides = null) => {
@@ -1600,6 +1681,12 @@ function buildProps(room) {
     return true;
   };
 
+  // Il contorno (gli arredi del calderone) si mette per ultimo, dopo l'oggetto
+  // assurdo: quando arrivava prima, due dei ventuno oggetti del percorso
+  // trovavano il loro posto occupato da un pacco di sedie e non comparivano piu'.
+  // La battuta e' piu' rara della sedia, quindi la battuta passa avanti.
+  let lateSpare = [];
+
   if (room.nave) {
     // La navata: pilastri in due file, banchi fra le file, altare e ceri in
     // fondo. Non passa dalla griglia degli arredi, che li sparpaglierebbe.
@@ -1611,6 +1698,12 @@ function buildProps(room) {
     // Le vetrate vanno sui muri lunghi, cioe' quelli dei corridoi laterali: sul
     // fondo ci sta il rosone, e due vetrate una dentro l'altra sarebbero un
     // errore che si vede da qualunque punto della navata.
+    // La navata non passa dal giro degli arredi, quindi il calderone del tema
+    // va pescato qui: due pezzi, e sono quelli che rendono una cattedrale un
+    // posto in cui qualcuno e' stato l'ultima volta molto tempo fa. Vanno pero'
+    // dopo le vetrate: sono l'unica cosa che una navata non puo' perdere, e
+    // messi prima si prendevano la parete buona.
+    lateSpare = spareTurn(2);
     const longs = nave.axis === 'x' ? ['n', 's'] : ['w', 'e'];
     longs.forEach((side) => {
       place('stainedGlass', null, [side]);
@@ -1624,8 +1717,24 @@ function buildProps(room) {
     // numero di giri cresce con l'area della stanza.
     const area = (rect.x1 - rect.x0) * (rect.z1 - rect.z0);
     const reps = room.outdoor ? 1 : Math.min(4, Math.max(1, Math.round(area / 140)));
+    const core = room.theme.props || [];
+    const spare = room.theme.extra || [];
+    // Il primo giro e' il tema: quegli arredi ci sono perche' dicono che posto
+    // e' — un negozio senza banco non e' un negozio. Dal secondo in poi si pesca
+    // anche dal calderone (`extra`), quindi due stanze dello stesso tema non
+    // hanno gli stessi mobili. Prima ogni stanza ripeteva la stessa lista
+    // identica, ed e' la ragione per cui il mondo sembrava dodici copie di
+    // quattro arredi invece di un posto.
     for (let round = 0; round < reps; round += 1) {
-      (room.theme.props || []).forEach((kind) => place(kind));
+      const kinds = round === 0 ? core : sample([...core, ...spare], core.length);
+      kinds.forEach((kind) => place(kind));
+    }
+    // E un pezzo che non tutte le stanze dello stesso tema hanno: e' quello che
+    // si nota entrando nella seconda stanza, ed e' la differenza fra un tema e
+    // una stanza. Nelle sale grandi ne arriva un secondo, perche' il pavimento
+    // li' e' grande e due arredi non bastano a riempire il vuoto.
+    if (!room.outdoor && spare.length) {
+      lateSpare = spareTurn(area > 220 ? 2 : 1);
     }
     // Nei corridoi i pezzi da parete si ripetono lungo il muro, uno ogni
     // 8 m circa: un solo cartello in 105 m di corridoio e' un corridoio vuoto.
@@ -1647,6 +1756,9 @@ function buildProps(room) {
   if (gag && !GAGGED.has(room.theme.id) && placeGag(gag.kind, gag.text)) {
     GAGGED.add(room.theme.id);
   }
+
+  // Il contorno, adesso che le cose che devono esserci ci sono.
+  lateSpare.forEach((kind) => place(kind));
 
   // All'aperto il kit si ripete e i lampioni si mettono in fila lungo l'asse
   // del cammino, uno ogni 16 m, alternati sui due lati. Nella nebbia si vede
@@ -1674,6 +1786,13 @@ function buildProps(room) {
 
   if (room.outdoor) {
     (room.theme.props || []).forEach((kind) => place(kind));
+    // All'aperto il kit e' corto (alberi, siepi, una panca) e senza questo ogni
+    // cortile sarebbe lo stesso cortile: i due pezzi che avanzano sono l'unica
+    // cosa che distingue un giardino da un piazzale quando la nebbia e' alta.
+    // Due e non uno perche' gli esterni sono cinque per tema: con un pezzo solo,
+    // e la ruota che cade sugli stessi resti, un arredo del calderone poteva non
+    // uscire mai.
+    lateSpare = spareTurn(2);
     const wide = room.rect.x1 - room.rect.x0 >= room.rect.z1 - room.rect.z0;
     const from = wide ? room.rect.x0 : room.rect.z0;
     const to = wide ? room.rect.x1 : room.rect.z1;
@@ -1848,14 +1967,17 @@ function releaseColumns() {
     const roomDoors = DOORS.filter((door) => door.between.includes(room.index));
     // Gli arredi gia' in stanza sono ostacoli: una colonna dentro il banco o
     // dentro un chiosco e' una sovrapposizione, e validateStation la conta.
-    const taken = BASE_PROPS
-      .filter((other) => other.room === room.id)
-      .map((other) => ({
-        x: other.x,
-        z: other.z,
-        r: Math.hypot(other.width, other.depth) / 2,
-      }));
     const mine0 = Math.hypot(size.width, size.depth) / 2 + 0.4;
+    // Il contorno non ha la precedenza sulla colonna. Una colonna e' il catalogo
+    // (una per brano, e la fila si legge attraversando la stanza); un pacco di
+    // sedie e' contorno. Quando il calderone degli arredi e' cresciuto, queste
+    // righe hanno cominciato a trovare il posto occupato e a rinunciare: le
+    // stanze con una colonna sono scese da trenta a venticinque. Adesso, se sul
+    // punto buono c'e' solo roba del calderone, quella si toglie e la colonna
+    // entra; se c'e' un mobile del tema, la colonna lascia perdere.
+    const spareKinds = new Set(ROOMS.flatMap((entry) => entry.theme.extra || []));
+    const clashAt = (x, z) => BASE_PROPS.filter((other) => other.room === room.id
+      && Math.hypot(other.x - x, other.z - z) < Math.hypot(other.width, other.depth) / 2 + mine0);
     // Le posizioni non sono piu' quelle di una formula (i-esimo su count): in una
     // stanza stretta il passo regolare metteva una colonna addosso a una porta o
     // al centro della stanza, e quella colonna spariva. Nei bracci larghi non si
@@ -1871,7 +1993,12 @@ function releaseColumns() {
       const z = alongX ? room.center.z : z0 + CELL + t * span;
       if (roomDoors.some((door) => Math.hypot(door.x - x, door.z - z) < CELL * 1.5)) continue;
       if (Math.hypot(room.center.x - x, room.center.z - z) < CELL * 0.8) continue;
-      if (taken.some((other) => Math.hypot(other.x - x, other.z - z) < other.r + mine0)) continue;
+      const clash = clashAt(x, z);
+      if (clash.some((other) => !spareKinds.has(other.kind))) continue;
+      clash.forEach((other) => {
+        const at = BASE_PROPS.indexOf(other);
+        if (at >= 0) BASE_PROPS.splice(at, 1);
+      });
       // Due colonne a mezzo metro l'una dall'altra sarebbero un muro: si tiene
       // almeno una campata libera fra una e la successiva.
       if (list.some((prop) => prop.room === room.id && prop.kind === 'column'

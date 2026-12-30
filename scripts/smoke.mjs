@@ -1135,6 +1135,70 @@ await testAsync('every generated prop has a drawing, and every theme a prop that
   });
 });
 
+// La varieta': ogni tema ha un calderone di arredi in piu' (`extra`), e ogni
+// stanza ne pesca qualcuno a ruota. Prima ogni stanza ripeteva la stessa lista
+// identica — quattro mobili per dodici stanze — ed era la ragione per cui il
+// mondo sembrava un disegno invece di un posto. Il test tiene tre cose: nessun
+// tema sotto otto tipi di arredo, nessun arredo del calderone che non compaia
+// mai (un arredo che nessuno vede e' codice morto), e due stanze dello stesso
+// tema che non siano la copia l'una dell'altra.
+test('every theme has a wider cupboard, and no room is a copy of its neighbour', async () => {
+  const { THEMES } = await import('../js/station/themes.js');
+  const { PROP_SIZES } = await import('../js/station/world.js');
+  THEMES.forEach((theme) => {
+    const kinds = new Set([...(theme.props || []), ...(theme.extra || [])]);
+    assert(kinds.size >= 8, `tema ${theme.id}: ${kinds.size} tipi di arredo`);
+    (theme.extra || []).forEach((kind) => {
+      assert(PROP_SIZES[kind], `tema ${theme.id}: arredo ${kind} senza misure`);
+    });
+  });
+
+  // Il calderone non e' un elenco di intenti: ogni pezzo deve essere in piedi
+  // da qualche parte nel mondo.
+  const extras = new Set(THEMES.flatMap((theme) => theme.extra || []));
+  const placed = new Set(STATION_PROPS.map((prop) => prop.kind));
+  [...extras].forEach((kind) => {
+    // `plant`, `bench` e gli altri che sono gia' nel kit non contano: quelli
+    // stanno in piedi per forza.
+    if (THEMES.some((theme) => (theme.props || []).includes(kind))) return;
+    assert(placed.has(kind), `arredo del calderone mai piazzato: ${kind}`);
+  });
+
+  // La copia: si confrontano i tipi di arredo delle stanze dello stesso tema.
+  // Un corridoio con un cartello e' un corridoio stretto, e va bene; quello che
+  // non va bene e' che tutte le stanze di un tema abbiano la stessa roba.
+  const byTheme = new Map();
+  STATION_PROPS.forEach((prop) => {
+    const room = STATION_ROOMS.find((entry) => entry.id === prop.room);
+    if (!room) return;
+    if (!byTheme.has(room.theme.id)) byTheme.set(room.theme.id, new Map());
+    const rooms = byTheme.get(room.theme.id);
+    if (!rooms.has(room.id)) rooms.set(room.id, new Set());
+    rooms.get(room.id).add(prop.kind);
+  });
+  let pairs = 0;
+  let copies = 0;
+  byTheme.forEach((rooms) => {
+    const signatures = [...rooms.values()].map((kinds) => [...kinds].sort().join(','));
+    for (let i = 0; i < signatures.length; i += 1) {
+      for (let j = i + 1; j < signatures.length; j += 1) {
+        pairs += 1;
+        if (signatures[i] === signatures[j]) copies += 1;
+      }
+    }
+  });
+  // Oggi il 18%: prima era il 100%, perche' la lista era una sola. Il tetto e'
+  // quello di oggi piu' un margine, come per le mesh: e' una cricca, e serve a
+  // impedire che un domani si torni alle stanze identiche.
+  assert(pairs > 800, `coppie di stanze confrontabili: ${pairs}`);
+  assert(copies / pairs < 0.3, `stanze identiche: ${copies} su ${pairs}`);
+  // E in media una stanza deve avere piu' di cinque tipi di arredo: con quattro
+  // si vede la scatola.
+  const perRoom = [...byTheme.values()].map((rooms) => [...rooms.values()].reduce((sum, kinds) => sum + kinds.size, 0) / rooms.size);
+  const mean = perRoom.reduce((sum, value) => sum + value, 0) / perRoom.length;
+  assert(mean > 5, `tipi di arredo per stanza: ${mean.toFixed(1)}`);
+});
+
 // Gli oggetti assurdi: uno per ambiente, non uno per stanza, e ognuno con la
 // sua targa. La regola e' quello che li tiene rari: se il primo locale di un
 // tema non ha spazio, l'oggetto passa al successivo e non si moltiplica.
