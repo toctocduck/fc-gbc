@@ -714,7 +714,11 @@ What is derived from the data, and why it is not decoration:
   So the wall has two painters and the photograph wins when it can. `upgradeSleeves` in `scene.js` asks for one
   cover when the scene is built — one request, not sixty, because sixty refusals would be sixty console errors per
   session for a decoration — and if it loads, every sleeve canvas is repainted with the real artwork and
-  `needsUpdate` does the rest. If it does not (a file missing, a network down), the painted sleeve was already there
+  `needsUpdate` does the rest. The two painters do not get the same paper: the painted sleeve is flat shapes and is
+  finished at 128 px (sixty of them are four megabytes), while a photo has a title printed small inside it and
+  turns to mud at 128, so the canvas is widened to 256 *inside the load callback* — a cover that never arrives
+  never costs the memory of one that does. Mipmaps are switched on at the same moment, for the shrinking only: from
+  three metres a nearest-filtered photo crawls, and up close it should stay square like the rest of the room. If it does not (a file missing, a network down), the painted sleeve was already there
   and nothing happens: the cover is a bonus, never a dependency. The 59 files are declared in `assets/manifest.json`
   as one entry (`file: "assets/covers/"`, the author's own artwork under the repository's licence), and
   `scripts/check-licences.mjs` accepts a declared folder while still failing on any binary outside one.

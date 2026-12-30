@@ -2145,6 +2145,16 @@ await testAsync('the real cover is a bonus, not a dependency', async () => {
   // E il disegno resta la base: se il canvas partisse vuoto, una copertina che
   // non arriva lascerebbe un quadrato nero sul muro.
   assert(scene.includes('paintSleeve'), 'la busta dipinta non esiste piu');
+  // La fotografia si paga piu' cara del disegno, ma solo quando arriva: il
+  // canvas si allarga dentro il callback del caricamento, non alla creazione.
+  const painted = scene.match(/const SLEEVE_PAINTED = (\d+);/);
+  const photo = scene.match(/const SLEEVE_PHOTO = (\d+);/);
+  assert(painted && photo, 'mancano le due misure della busta');
+  assert(Number(photo[1]) > Number(painted[1]), 'la copertina vera non ha piu pixel del disegno');
+  assert(Number(photo[1]) >= 256, `la copertina vera resta a ${photo && photo[1]} px`);
+  const resizeAt = scene.indexOf('entry.canvas.width = SLEEVE_PHOTO');
+  const drawAt = scene.indexOf('drawImage(image,');
+  assert(resizeAt > 0 && drawAt > 0 && resizeAt < drawAt, 'il canvas si allarga dopo aver disegnato');
 });
 
 // ------------------------------------------------------- le copertine in casa

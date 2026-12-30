@@ -363,6 +363,16 @@ export function neonTexture(text, color = COLORS.neon) {
 // suite sono lo stesso disco, quindi la stessa busta — e la si disegna una volta
 // sola anche quando le stanze sono otto.
 const SLEEVES = new Map();
+
+// Due misure e non una, perche' i due disegni non hanno bisogno della stessa
+// carta. La busta dipinta e' un disegno a campiture: a 128 px e' gia' finita, e
+// sessanta texture da 128 costano quattro megabyte. La copertina vera e' una
+// fotografia con un titolo scritto piccolo piccolo dentro, e a 128 quel titolo
+// diventa fango: da 256 in su' si legge, e si legge solo per le copertine che
+// arrivano davvero.
+const SLEEVE_PAINTED = 128;
+const SLEEVE_PHOTO = 256;
+
 export function sleeveTexture(text, cover = null) {
   const key = String(text);
   const found = SLEEVES.get(key);
@@ -371,7 +381,7 @@ export function sleeveTexture(text, cover = null) {
     return found.texture;
   }
   const spec = sleeveSpec(key);
-  const entry = makeCanvasTexture(128, 128, (ctx, w, h) => paintSleeve(ctx, w, h, spec));
+  const entry = makeCanvasTexture(SLEEVE_PAINTED, SLEEVE_PAINTED, (ctx, w, h) => paintSleeve(ctx, w, h, spec));
   entry.cover = cover;
   SLEEVES.set(key, entry);
   return entry.texture;
@@ -399,6 +409,14 @@ function upgradeSleeves(remote) {
   const repaint = (entry) => (tex) => {
     if (!tex || !tex.image) return;
     const image = tex.image;
+    // Il canvas si allarga adesso, non prima: una copertina che non arriva non
+    // deve costare la memoria di una copertina che c'e'. Ridimensionare il
+    // canvas invalida la texture, e `needsUpdate` qui sotto la fa risalire —
+    // l'ingombro sulla parete non cambia, perche' le UV del pannello sono 0..1.
+    if (entry.canvas.width !== SLEEVE_PHOTO) {
+      entry.canvas.width = SLEEVE_PHOTO;
+      entry.canvas.height = SLEEVE_PHOTO;
+    }
     const width = entry.canvas.width;
     const height = entry.canvas.height;
     entry.ctx.clearRect(0, 0, width, height);
@@ -411,7 +429,7 @@ function upgradeSleeves(remote) {
     entry.ctx.fillStyle = '#0d0a10';
     entry.ctx.fillRect(0, 0, width, height);
     entry.ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
-    // Una fotografia a 128 px con il filtro nearest, vista da tre metri, stride
+    // Una fotografia a 256 px con il filtro nearest, vista da tre metri, stride
     // come una moquette: i mipmap servono al rimpicciolimento. L'ingrandimento
     // resta nearest, quindi la copertina da vicino e' squadrata come tutto il
     // resto del gioco — e' solo la distanza a diventare liscia.
