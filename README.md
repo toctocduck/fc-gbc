@@ -50,6 +50,9 @@ the site they come from sends no CORS header, and an image without it cannot be 
 they are served from here instead. Until one loads, the sleeve is painted from the title — the same painting for the
 same record, every time — and that painting stays as the fallback.
 
+On the shop's back wall there are fifty-nine slots, one per release, dark until you walk into that record's room:
+the collection is a wall that fills, not a number in a corner. It is remembered between visits.
+
 One courtyard per wing is a skyway instead. The floor is an L 3.4 m wide (a gallery along the facade, and at the far
 end a span across to the opposite one) and the rest of the band is a shaft thirty metres deep, with a wood growing
 at the bottom of it. The rails that keep you out of it are also the solid that stops your body: same numbers, one

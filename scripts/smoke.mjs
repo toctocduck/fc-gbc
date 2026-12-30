@@ -29,7 +29,7 @@ import {
   skylineBlocks, stationBounds, SKYLINE_COUNT, SKYLINE_MARGIN,
   NAVES, NAVE_HALF, NAVE_BAY, NAVE_CHANCEL, NAVE_PIER,
   navePoint, BRIDGES as STATION_BRIDGES, PIT_DEPTH as STATION_PIT_DEPTH,
-  SLEEVE_PROPS as STATION_SLEEVES,
+  SLEEVE_PROPS as STATION_SLEEVES, COLLECTION as STATION_COLLECTION,
 } from '../js/station/world.js';
 import { sleeveSpec, wrapTitle, hashText } from '../js/station/sleeve.js';
 import { RECORDS as STATION_RECORDS } from '../js/station/records.js';
@@ -2195,6 +2195,51 @@ await testAsync('every copied cover is a JPEG on disk, big enough to hang', asyn
   const files = (await readdir('assets/covers')).filter((name) => name.endsWith('.jpg'));
   assertEqual(files.length, STATION_RECORDS.filter((record) => record.cover).length, 'file in assets/covers');
   assert(smallest > 4000, `la copertina piu leggera pesa ${smallest} byte`);
+});
+
+// ------------------------------------------------------- il muro dei dischi
+// L'obiettivo del gioco e' una parete nel negozio: una casella per disco, vuota
+// finche' il disco non lo trovi. Era il difetto che l'autore ha chiamato
+// «palloso» — si camminava senza che niente cambiasse da nessuna parte.
+test('the collection wall has one slot per record, in the shop', () => {
+  const shop = STATION_ROOMS.find((room) => room.shop);
+  const wall = STATION_COLLECTION;
+  assertEqual(wall.slots.length, STATION_RECORDS.length, 'caselle sul muro');
+  wall.slots.forEach((slot, index) => {
+    assertEqual(slot.index, index, `casella ${index}: indice`);
+    assertEqual(slot.title, STATION_RECORDS[index].title, `casella ${index}: titolo`);
+    assert(slot.cover, `casella ${index}: nessuna copertina`);
+    // Dentro il negozio, sul muro di fondo: se una casella finisse in un muro
+    // sparirebbe, e la parete avrebbe un buco che nessuno sa spiegare.
+    assert(slot.x > shop.rect.x0 && slot.x < shop.rect.x1, `casella ${index}: fuori in x`);
+    assert(slot.z > shop.rect.z0 && slot.z < shop.rect.z1, `casella ${index}: fuori in z`);
+    assert(slot.y - wall.slot / 2 > 1.05, `casella ${index}: troppo in basso (${slot.y})`);
+    // L'insegna e' appesa a 2,1 m: la parete si ferma sotto, altrimenti le
+    // copertine e la scritta si sovrappongono.
+    assert(slot.y + wall.slot / 2 < 2.08, `casella ${index}: sopra l'insegna (${slot.y})`);
+  });
+  // Passo piu' largo della copertina, in tutte e due le direzioni: se le caselle
+  // si toccassero il mosaico diventerebbe un cartello unico.
+  assert(wall.pitch > wall.slot, 'le caselle si toccano');
+  const seen = new Set(wall.slots.map((slot) => `${slot.x.toFixed(2)},${slot.y.toFixed(2)}`));
+  assertEqual(seen.size, wall.slots.length, 'due caselle nello stesso punto');
+  // La parete sta su tre file da venti, e non arriva al centro del muro: li'
+  // c'e' l'insegna del negozio.
+  assertEqual(wall.rows, 3, 'file della parete');
+  assertEqual(wall.columns, 20, 'colonne della parete');
+});
+
+await testAsync('the collection is remembered, and the wall is what shows it', async () => {
+  const main = await readFile('js/station/main.js', 'utf8');
+  // Si salva come i preferiti, e per la stessa ragione: una collezione che si
+  // svuota alla ricarica non e' una collezione.
+  assert(main.includes("'fc-station-found'"), 'la collezione non si salva');
+  assert(main.includes('scene.setFound('), 'la parete non si accende');
+  assert(main.includes('room.release && !found.has'), 'entrare in una stanza non trova il disco');
+  assert(main.includes('found: [...found]'), 'la scena nasce senza la collezione di ieri');
+  const scene = await readFile('js/station/scene.js', 'utf8');
+  assert(scene.includes('collectionSlots'), 'la parete dei dischi non esiste');
+  assert(scene.includes('    setFound,'), 'la scena non espone setFound');
 });
 
 // --------------------------------------------------------------------- fine

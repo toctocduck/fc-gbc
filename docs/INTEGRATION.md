@@ -603,7 +603,7 @@ matters: a hand object stays at the same screen fraction on every shape, 32:9 in
 
 ## The budget of the scene
 
-The scene is 11,610 meshes and 4,415 materials: props are built a piece at a time and each piece is its own mesh with
+The scene is 11,670 meshes and 4,475 materials: props are built a piece at a time and each piece is its own mesh with
 its own material, so the number of meshes and the number of draw calls are the same number. That is the ceiling on
 everything else — the lighting, the resolution, more rooms — and it was an estimate until it was measured.
 
@@ -612,7 +612,7 @@ number 300 and chair number 12 have the same measurements and lived in two buffe
 geometry by measurement and keeps it, and the 195 constructions in `decor.js` and the 59 in `scene.js` now ask for one
 instead of building one. It is safe because no geometry in the scene is modified after creation — the transformations
 live on the mesh, not on the geometry — and the sea is the one exception, because it is animated vertex by vertex, so
-it keeps its own. Measurements: 8,512 distinct geometries became 650, with the meshes unchanged. That is memory and
+it keeps its own. Measurements: 8,512 distinct geometries became 652, with the meshes unchanged. That is memory and
 load time, not draw calls: the merge by material is still to come, and it needs a palette of shared materials with
 per-vertex colour, which is the change nobody can check without looking at the screen.
 
@@ -722,6 +722,16 @@ What is derived from the data, and why it is not decoration:
   and nothing happens: the cover is a bonus, never a dependency. The 59 files are declared in `assets/manifest.json`
   as one entry (`file: "assets/covers/"`, the author's own artwork under the repository's licence), and
   `scripts/check-licences.mjs` accepts a declared folder while still failing on any binary outside one.
+
+- **the shelf is the score.** On the shop's back wall, facing the door you come in by, there are fifty-nine slots
+  in three rows of twenty, one per release, all dark until you walk into that record's room. This is the only
+  objective the game has, and it is not a counter: a counter that goes up in a corner of the screen is information,
+  a wall that fills is a place that changed. `COLLECTION` in `world.js` is the layout (20 × 3, pitch 29 cm, cover
+  25 cm, from 1.15 m to 2.02 m — it stops under the shop's sign, which hangs at 2.10 m and would otherwise overlap
+  it); `scene.js` builds the board and fifty-nine planes, each with its own material because each has its own
+  cover, and `setFound(indices)` turns them on. The planes reuse the sleeve textures, so when a real cover arrives
+  the room and the wall change together and the wall costs no extra drawing. Found records are remembered in
+  `fc-station-found`, next to the saved tracks, for the same reason: a collection that empties on reload is a demo.
 
   The covers were on walls once already, above the shop's terminals, and they went away with the terminals in
   `86cd3b7`. `scripts/smoke.mjs` used to assert that the scene no longer drew them; the assertion is now reversed,

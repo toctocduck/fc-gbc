@@ -6,7 +6,8 @@
 // alla porta in fondo, si scarica la scaletta come .m3u. Il file si costruisce
 // qui nel browser: nessun server, nessun account.
 import { KEYS, RES, RUN, TURN } from './config.js';
-import { SPAWN, validateStation, roomAt, inShore, ROOMS } from './world.js';
+import { SPAWN, validateStation, roomAt, inShore, ROOMS, COLLECTION } from './world.js';
+import { RECORDS } from './records.js';
 import { createViewer, stepViewer, focusExit, backToStart } from './sim.js';
 import { createHud } from './hud.js';
 import { createStationAudio } from './audio.js';
@@ -39,6 +40,31 @@ const startScreen = document.getElementById('start');
 // da qui, e la riga in fondo lo dice invece di chiedere un clic che non porta a
 // niente.
 const lockable = Boolean(canvas && typeof canvas.requestPointerLock === 'function');
+
+// I dischi trovati, per indice di release. Si salvano come i preferiti, e per la
+// stessa ragione: un muro che si riempie e che si svuota alla ricarica non e' una
+// collezione, e' una demo.
+const FOUND_KEY = 'fc-station-found';
+
+function readFound() {
+  try {
+    const raw = globalThis.localStorage?.getItem(FOUND_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((item) => Number.isInteger(item) && item >= 0 && item < RECORDS.length)
+      : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function writeFound(indices) {
+  try {
+    globalThis.localStorage?.setItem(FOUND_KEY, JSON.stringify(indices));
+  } catch (error) {
+    // modalita' privata: la collezione vale per questa visita e basta
+  }
+}
 
 function readSaved() {
   try {
@@ -102,6 +128,9 @@ let scene = null;
 let physics = null;
 let started = false;
 let lastRoomLabel = null;
+// I dischi trovati in questa partita (e in quelle prima, se il browser se li
+// ricorda): un indice di release per casella accesa sul muro del negozio.
+const found = new Set(readFound());
 // Quante stanze erano state viste l'ultima volta che l'HUD lo ha saputo.
 let lastRoomCount = -1;
 let lastRoomId = null;
@@ -559,6 +588,16 @@ function updateRoom() {
   // una cella aperta senza locale) e il carattere resta quello di prima,
   // altrimenti si sentirebbe un cambio a ogni passaggio.
   if (room) audio.setRoom(toneFor(room));
+  // Il disco si trova entrando nella sua stanza: e' l'unica cosa da "fare" che
+  // questo gioco chiede, e non chiede niente — si cammina, e la parete del
+  // negozio si riempie. Il messaggio dice quante caselle sono accese, perche' il
+  // numero e' l'unica cosa che dice che si sta andando da qualche parte.
+  if (room && room.release && !found.has(room.release.index)) {
+    found.add(room.release.index);
+    writeFound([...found]);
+    if (scene) scene.setFound([...found]);
+    hud.toast(`found: ${room.release.title} (${found.size}/${COLLECTION.slots.length})`);
+  }
   // Uscire si sente: un cortile non e' una stanza piu' grande, e' l'unico posto
   // dove sopra la testa c'e' il cielo. Si dice una volta, senza spiegare.
   if (room && room.role === 'esterno' && previous !== null) {
@@ -948,7 +987,9 @@ async function boot() {
   }
 
   try {
-    scene = module.createScene(canvas, { three, motion: !prefersStill(), remote: makeRemote(three) });
+    scene = module.createScene(canvas, {
+      three, motion: !prefersStill(), remote: makeRemote(three), found: [...found],
+    });
   } catch (error) {
     console.error('scena non costruita', error);
     showFallback(`The shop could not be built (${describe(error)}). The catalogue stays below, and reads just the same.`);

@@ -12,7 +12,7 @@ import {
   WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, LOOSE, SKIRTS, DOORS, DOOR_CHEEKS,
   CANALS, CANAL_CELLS, ZONES, STATUE_SCALE, GRID_W, GRID_H, EXITS, SHORE,
   isOpenCell, roomAt, roomRect, wallHeightAt, pointFree, skylineBlocks, fogDensityFor,
-  inShore, NAVES, NAVE_PIER, navePoint, BRIDGES,
+  inShore, NAVES, NAVE_PIER, navePoint, BRIDGES, COLLECTION,
 } from './world.js';
 import { eyePosition } from './sim.js';
 import { PROPS as SHORE_PROPS, GULLS, HORIZON, WAVES, SEGMENTS } from './shore.js';
@@ -483,7 +483,7 @@ function cutRect(rect, hole) {
 }
 
 export function createScene(canvas, options = {}) {
-  const { three = null, motion = true, remote = null } = options;
+  const { three = null, motion = true, remote = null, found = [] } = options;
   if (three) installThree(three);
   ensureThree();
   // `high-performance` e non `low-power`: la scena e' fatta di migliaia di mesh
@@ -1994,6 +1994,51 @@ export function createScene(canvas, options = {}) {
 
   let elapsed = 0;
 
+  // ---------------------------------------------------------- il muro dei dischi
+  // La collezione ha una forma, e la forma sta sul muro di fondo del negozio: una
+  // casella per disco, che mostra la copertina solo quando quel disco l'hai
+  // trovato. Non e' un contatore che sale nell'angolo dello schermo, e' un posto
+  // che cambia, e sta davanti alla porta da cui si entra.
+  //
+  // Ogni casella ha il suo materiale perche' ogni casella ha la sua copertina, e
+  // la texture e' la stessa della busta appesa nella stanza del disco: quando
+  // arriva la fotografia vera si aggiorna anche qui, e la parete non costa un
+  // disegno in piu'.
+  const board = new THREE.Mesh(
+    geo.box(COLLECTION.x1 - COLLECTION.x0 + 0.14, COLLECTION.y1 - COLLECTION.y0 + 0.14, 0.06),
+    new THREE.MeshLambertMaterial({ color: 0x241b16 }),
+  );
+  board.position.set(
+    (COLLECTION.x0 + COLLECTION.x1) / 2,
+    (COLLECTION.y0 + COLLECTION.y1) / 2,
+    COLLECTION.z - 0.035,
+  );
+  scene.add(board);
+  const collectionSlots = COLLECTION.slots.map((slot) => {
+    const mesh = new THREE.Mesh(
+      geo.plane(COLLECTION.slot, COLLECTION.slot),
+      new THREE.MeshBasicMaterial({ map: sleeveTexture(slot.title, slot.cover) }),
+    );
+    mesh.position.set(slot.x, slot.y, slot.z + 0.012);
+    mesh.visible = false;
+    scene.add(mesh);
+    return mesh;
+  });
+  // Accende le caselle dei dischi trovati: all'avvio con quello che il giocatore
+  // aveva gia', e ogni volta che ne trova uno. Restituisce quanti ne ha accesi,
+  // perche' il chiamante non deve tenere un secondo conto per sbaglio.
+  const setFound = (indices) => {
+    const set = new Set(indices || []);
+    let lit = 0;
+    collectionSlots.forEach((mesh, position) => {
+      const on = set.has(COLLECTION.slots[position].index);
+      mesh.visible = on;
+      if (on) lit += 1;
+    });
+    return lit;
+  };
+  setFound(found);
+
   // Ultima cosa, dopo gli arredi: le buste possono diventare le copertine vere,
   // se il server lo permette. Una richiesta sola, e se non passa resta il
   // disegno (vedi upgradeSleeves).
@@ -2218,7 +2263,10 @@ export function createScene(canvas, options = {}) {
     },
     // La scena vera, per i test: serve a misurare gli ingombri senza disegnare.
     scene,
+    // Il muro dei dischi: si accende con gli indici delle release trovate.
+    setFound,
     info: () => ({
+      collection: collectionSlots.length,
       rooms: ROOMS.length,
       walls: tallCells.length,
       parapets: LOW_WALLS.length,

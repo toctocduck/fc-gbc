@@ -2,6 +2,7 @@
 // d'ascolto, arredi e luci. Nessuna dipendenza dal rendering, cosi' i test
 // possono percorrerlo davvero senza browser.
 import { shelves } from './shelves.js';
+import { RECORDS } from './records.js';
 import { localCover } from './covers.js';
 import { CELL, DOOR_WIDTH, FOG_DENSITY, LAYOUT_SEED, RADIUS, SHOP, WALL_H } from './config.js';
 import { ROUTE } from './plan.js';
@@ -2180,6 +2181,51 @@ export function pointFree(x, z, radius = RADIUS) {
   }
   return true;
 }
+
+// ------------------------------------------------------------ il muro dei dischi
+// La collezione ha una forma. Sul muro di fondo del negozio, quello che si vede
+// entrando, ci sono sessanta caselle: una per disco, tutte vuote finche' il disco
+// non lo trovi. Non e' un contatore nell'angolo dello schermo, e' una parete che
+// si riempie — la differenza fra un numero che sale e un posto che cambia.
+//
+// Le caselle stanno sotto l'insegna (che e' appesa a 2,1 m) e a destra non
+// arrivano al centro del muro, perche' li' ci sara' sempre l'insegna. Tre file da
+// venti, passo 29 cm e copertina 25: da vicino sono miniature, da lontano sono un
+// mosaico, ed e' cosi' che un muro di dischi si guarda.
+export const COLLECTION = (() => {
+  const shop = ROOMS.find((room) => room.shop);
+  const columns = 20;
+  const rows = 3;
+  const pitch = 0.29;
+  const slot = 0.25;
+  const width = columns * pitch;
+  const height = rows * pitch;
+  const x0 = shop.rect.x0 + 0.6;
+  const y1 = 2.02;
+  const y0 = y1 - height;
+  const z = shop.rect.z0 + 0.05;
+  const slots = RECORDS.map((record, index) => {
+    const column = index % columns;
+    const row = Math.floor(index / columns);
+    return {
+      index,
+      title: record.title,
+      // Il file in casa, come per la busta appesa: la parete e la stanza mostrano
+      // la stessa copertina, e se un file manca la casella resta vuota invece di
+      // mostrare un quadrato nero.
+      cover: localCover(record.cover) || record.cover,
+      x: x0 + (column + 0.5) * pitch,
+      // La prima fila e' quella in alto: si legge come una scaffalatura, non
+      // come un elenco che parte dal basso.
+      y: y0 + height - (row + 0.5) * pitch,
+      z,
+      yaw: 0,
+    };
+  });
+  return {
+    room: shop.id, x0, x1: x0 + width, y0, y1, z, columns, rows, pitch, slot, slots,
+  };
+})();
 
 // ----------------------------------------------------------------------- luci
 export const LIGHTS = ROOMS.flatMap((room) => {
