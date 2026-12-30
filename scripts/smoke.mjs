@@ -33,6 +33,7 @@ import {
 } from '../js/station/world.js';
 import { sleeveSpec, wrapTitle, hashText } from '../js/station/sleeve.js';
 import { RECORDS as STATION_RECORDS } from '../js/station/records.js';
+import { COVERS as STATION_COVERS, localCover } from '../js/station/covers.js';
 import {
   PROPS as SHORE_PROPS, GULLS as SHORE_GULLS, HORIZON as SHORE_HORIZON,
   WAVES as SHORE_WAVES, STATS as SHORE_STATS,
@@ -2120,15 +2121,16 @@ test('every room of a record has its sleeve on a wall, at eye height', () => {
 });
 
 test('every sleeve knows the address of the real cover', () => {
-  // L'm3u porta `#EXTIMG` per ogni release, quindi l'indirizzo della copertina
-  // vera c'e' da sempre: la busta dipinta e' il ripiego, non la scelta. Se un
-  // giorno il server manda l'intestazione CORS, la scena ridipinge il canvas e
-  // sul muro compare la fotografia, senza toccare ne' la pianta ne' gli arredi.
-  const covers = new Set(STATION_RECORDS.map((record) => record.cover).filter(Boolean));
-  assertEqual(covers.size, STATION_RECORDS.length, 'copertine nel catalogo');
-  STATION_SLEEVES.forEach((sleeve) => {
-    assert(sleeve.cover, `${sleeve.room}: la busta non sa dove sta la copertina`);
-    assert(covers.has(sleeve.cover), `${sleeve.room}: copertina fuori catalogo`);
+  // L'indirizzo vero e' nell'm3u (`#EXTIMG`), e la busta porta il file copiato in
+  // casa — lo stesso disco, servito dalla stessa origine. Se un file manca si
+  // ripiega sull'URL remoto, e a quel punto la scena torna a dipingere: la
+  // copertina e' un abbellimento, non un requisito.
+  const byRoom = new Map(STATION_SLEEVES.map((sleeve) => [sleeve.room, sleeve]));
+  STATION_ROOMS.filter((room) => room.release).forEach((room) => {
+    const sleeve = byRoom.get(room.id);
+    assert(sleeve, `${room.id}: nessuna busta`);
+    const want = localCover(room.release.cover) || room.release.cover;
+    assertEqual(sleeve.cover, want, `${room.id}: copertina`);
   });
 });
 
@@ -2138,11 +2140,51 @@ await testAsync('the real cover is a bonus, not a dependency', async () => {
   // rifiutate sarebbero sessanta errori in console a ogni partita, per un
   // abbellimento.
   assert(scene.includes('coversChecked'), 'manca il lucchetto della prova');
-  assert(scene.includes('drawImage(tex.image'), 'la copertina non si ridipinge');
+  assert(scene.includes('drawImage(image,'), 'la copertina non si ridipinge');
   assert(scene.includes('if (!first) return;'), 'senza CORS non si torna al disegno');
   // E il disegno resta la base: se il canvas partisse vuoto, una copertina che
   // non arriva lascerebbe un quadrato nero sul muro.
   assert(scene.includes('paintSleeve'), 'la busta dipinta non esiste piu');
+});
+
+// ------------------------------------------------------- le copertine in casa
+// Le copertine vere stanno in assets/covers/ perche' tommascroce.it non manda il
+// permesso CORS che WebGL pretende. Copiarle e' stata una scelta, quindi va
+// difesa: se il catalogo cambia e la mappa resta indietro, il gioco torna a
+// mostrare la busta dipinta senza dirlo a nessuno. Qui lo dice.
+test('the covers are here, and they are the ones the catalogue names', () => {
+  const urls = STATION_RECORDS.map((record) => record.cover).filter(Boolean);
+  assertEqual(Object.keys(STATION_COVERS).length, urls.length, 'copertine in mappa');
+  urls.forEach((url) => {
+    const path = localCover(url);
+    assert(path, `copertina non copiata: ${url}`);
+    assert(path.startsWith('assets/covers/'), `${url}: percorso inatteso ${path}`);
+    assert(path.endsWith('.jpg'), `${url}: ${path} non e un JPEG`);
+  });
+  // Un file per disco: due titoli sullo stesso file sarebbe una copertina sola
+  // ripetuta, e sullo scaffale si vedrebbe subito.
+  const paths = urls.map(localCover);
+  assertEqual(new Set(paths).size, paths.length, 'due dischi sulla stessa copertina');
+  // E l'indirizzo sconosciuto non inventa niente: torna null e la scena ripiega.
+  assertEqual(localCover('https://example.invalid/nothing.jpg'), null, 'copertina inventata');
+});
+
+await testAsync('every copied cover is a JPEG on disk, big enough to hang', async () => {
+  let smallest = Infinity;
+  for (const record of STATION_RECORDS) {
+    const path = localCover(record.cover);
+    if (!path) continue;
+    const bytes = await readFile(path);
+    smallest = Math.min(smallest, bytes.length);
+    // Sotto i quattro kilobyte non e' una copertina: e' una pagina d'errore
+    // salvata con l'estensione giusta, ed e' esattamente l'errore che uno
+    // scaricatore distratto commette.
+    assert(bytes.length > 4000, `${path}: ${bytes.length} byte`);
+    assert(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff, `${path}: non comincia come un JPEG`);
+  }
+  const files = (await readdir('assets/covers')).filter((name) => name.endsWith('.jpg'));
+  assertEqual(files.length, STATION_RECORDS.filter((record) => record.cover).length, 'file in assets/covers');
+  assert(smallest > 4000, `la copertina piu leggera pesa ${smallest} byte`);
 });
 
 // --------------------------------------------------------------------- fine

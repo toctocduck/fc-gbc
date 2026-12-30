@@ -79,6 +79,17 @@
       "file": null,
       "modified": false,
       "usedFor": "modelli GLB di auto e sedia a rotelle, caricati a runtime da raw.githubusercontent.com (repo shorepine/kenney, cartella 3d/prototype) in js/station/remote.js; se non arrivano, restano gli arredi a scatole"
+    },
+    {
+      "id": "fc-gbc-covers",
+      "name": "Night Records record sleeves",
+      "kind": "art",
+      "author": "Tommaso Croce",
+      "source": "https://tommasocroce.it",
+      "license": "MIT",
+      "file": "assets/covers/",
+      "modified": false,
+      "usedFor": "le 59 copertine dei dischi, copiate verbatim dal sito dell'autore in assets/covers/ e servite dalla stessa origine della pagina: tommascroce.it non manda Access-Control-Allow-Origin e WebGL rifiuta un'immagine senza quel permesso come texture, quindi la copertina appesa sarebbe un quadrato vuoto. Sono dell'autore e seguono la licenza del repository: se un file manca, la scena resta la busta dipinta da js/station/sleeve.js"
     }
   ]
 }

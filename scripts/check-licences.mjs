@@ -26,7 +26,15 @@ async function main() {
 
   const files = (await walk(ASSET_DIR)).filter((file) => BINARY_EXT.test(file));
   const declared = new Set(manifest.assets.map((asset) => asset.file).filter(Boolean));
-  const undeclared = files.filter((file) => !declared.has(file));
+  // Una voce con `file` che finisce per `/` dichiara una cartella intera: serve
+  // alle cinquantanove copertine, che sono lo stesso autore, la stessa licenza e
+  // la stessa ragione, e che come cinquantanove voci separate farebbero un
+  // manifest illeggibile. Resta una dichiarazione, non un'esenzione: un file
+  // fuori da ogni cartella dichiarata e fuori da ogni voce singola e' ancora un
+  // errore.
+  const folders = [...declared].filter((file) => file.endsWith('/'));
+  const undeclared = files.filter((file) => !declared.has(file)
+    && !folders.some((folder) => file.startsWith(folder)));
   undeclared.forEach((file) => problems.push(`${file}: file present in assets/ but not declared in the manifest`));
 
   const groups = creditsByKind(manifest);

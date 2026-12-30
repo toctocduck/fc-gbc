@@ -2,6 +2,7 @@
 // d'ascolto, arredi e luci. Nessuna dipendenza dal rendering, cosi' i test
 // possono percorrerlo davvero senza browser.
 import { shelves } from './shelves.js';
+import { localCover } from './covers.js';
 import { CELL, DOOR_WIDTH, FOG_DENSITY, LAYOUT_SEED, RADIUS, SHOP, WALL_H } from './config.js';
 import { ROUTE } from './plan.js';
 import { CORRIDOR_THEMES, HALL_THEMES, OUTDOOR_THEMES, THEME_BY_ID } from './themes.js';
@@ -1908,11 +1909,12 @@ function releaseSleeves() {
           color: room.theme.light,
           text: room.release.title,
           year: room.release.year,
-          // L'URL della copertina vera, quella dell'm3u (`#EXTIMG`): la scena
-          // prova a dipingerla al posto del disegno, e se il server non manda
-          // CORS resta il disegno. L'URL viaggia con l'arredo perche' la busta e'
-          // l'unico posto del gioco che sa a quale disco appartiene.
-          cover: room.release.cover,
+          // La copertina vera: quella dell'm3u (`#EXTIMG`), ma servita da qui.
+          // Il file locale esiste perche' tommascroce.it non manda il permesso
+          // CORS che serve a WebGL; se un giorno manca, `localCover` torna null e
+          // si ripiega sull'URL remoto, che a quel punto fallira' e lascera' la
+          // busta dipinta. Una copertina non e' mai una dipendenza.
+          cover: localCover(room.release.cover) || room.release.cover,
           // La parte serve al disegno solo per la numerazione nell'angolo: la
           // copertina e' la stessa in tutte le stanze dello stesso disco.
           part: room.release.part,

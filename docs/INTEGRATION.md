@@ -702,14 +702,22 @@ What is derived from the data, and why it is not decoration:
   in the corner (`2/3`) is the only thing that differs. The day the server sends that header, `sleeveTexture` in
   `scene.js` becomes `swapMap` and the painting stays as the fallback for a slow network.
 
-  The cover address is not missing: it is in the m3u, one `#EXTIMG` per release, and the game has been reading it
-  since the catalogue arrived (the HUD shows those images today). So the wall has two painters and the photograph
-  wins when it can. `upgradeSleeves` in `scene.js` asks for one cover at a time the scene is built — one request,
-  not sixty, because sixty refusals would be sixty console errors per session for a decoration. If it loads, every
-  sleeve canvas is repainted with the real artwork and `needsUpdate` does the rest; if it does not, the painted
-  sleeve was already there and nothing happens. Adding `Access-Control-Allow-Origin: *` to `tommascroce.it` is
-  therefore the whole upgrade, no code needed; the alternative is mirroring the 59 JPEGs into the repo (2.03 MB
-  measured, same origin, no header), which is heavier and puts artwork in git.
+  The cover address was never missing: it is in the m3u, one `#EXTIMG` per release, and the game has read it since
+  the catalogue arrived (the HUD shows those images today). What was missing was `Access-Control-Allow-Origin` on
+  `tommascroce.it`: a `<img>` does not need it, WebGL does, and without it the sleeve on the wall would have been an
+  empty square. Two ways out — a header on the server, or the files here. The files are here: `npm run covers`
+  copies the 59 JPEGs into `assets/covers/<slug>.jpg` (2.03 MB measured, slug taken from the permalink so a
+  regenerated catalogue does not rename every cover) and writes `js/station/covers.js`, the map from the URL the
+  catalogue names to the file served from the same origin. `npm run covers` only fetches what is missing, and it
+  refuses anything that is not a JPEG starting with `FF D8 FF`: a 404 saved as `.jpg` is the way this goes wrong.
+
+  So the wall has two painters and the photograph wins when it can. `upgradeSleeves` in `scene.js` asks for one
+  cover when the scene is built — one request, not sixty, because sixty refusals would be sixty console errors per
+  session for a decoration — and if it loads, every sleeve canvas is repainted with the real artwork and
+  `needsUpdate` does the rest. If it does not (a file missing, a network down), the painted sleeve was already there
+  and nothing happens: the cover is a bonus, never a dependency. The 59 files are declared in `assets/manifest.json`
+  as one entry (`file: "assets/covers/"`, the author's own artwork under the repository's licence), and
+  `scripts/check-licences.mjs` accepts a declared folder while still failing on any binary outside one.
 
   The covers were on walls once already, above the shop's terminals, and they went away with the terminals in
   `86cd3b7`. `scripts/smoke.mjs` used to assert that the scene no longer drew them; the assertion is now reversed,

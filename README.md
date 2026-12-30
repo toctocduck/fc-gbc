@@ -45,9 +45,10 @@ and built as geometry, not drawn as a texture on the floor. Five of them, forty-
 with the central path kept clear.
 
 Every room of the catalogue is one record: the ceiling is its duration, the columns are its tracks, the sign is
-its title, and its cover hangs on the wall — drawn, not loaded, because the real covers cannot be handed to WebGL
-(the server sends no CORS header) but a sleeve can be painted from the title, and is painted the same way every
-time.
+its title, and its cover hangs on the wall. The 59 covers are copied into `assets/covers/` (`npm run covers`):
+the site they come from sends no CORS header, and an image without it cannot be handed to WebGL as a texture, so
+they are served from here instead. Until one loads, the sleeve is painted from the title — the same painting for the
+same record, every time — and that painting stays as the fallback.
 
 One courtyard per wing is a skyway instead. The floor is an L 3.4 m wide (a gallery along the facade, and at the far
 end a span across to the opposite one) and the rest of the band is a shaft thirty metres deep, with a wood growing

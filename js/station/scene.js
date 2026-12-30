@@ -398,8 +398,19 @@ function upgradeSleeves(remote) {
   coversChecked = true;
   const repaint = (entry) => (tex) => {
     if (!tex || !tex.image) return;
-    entry.ctx.clearRect(0, 0, entry.canvas.width, entry.canvas.height);
-    entry.ctx.drawImage(tex.image, 0, 0, entry.canvas.width, entry.canvas.height);
+    const image = tex.image;
+    const width = entry.canvas.width;
+    const height = entry.canvas.height;
+    entry.ctx.clearRect(0, 0, width, height);
+    // Le copertine di faircamp sono quadrate (480x480), ma la stessa cartella
+    // serve anche l'immagine dell'artista, che e' 480x213: se un giorno una
+    // copertina arriva non quadrata si incornicia, non si schiaccia.
+    const scale = Math.min(width / image.width, height / image.height);
+    const w = image.width * scale;
+    const h = image.height * scale;
+    entry.ctx.fillStyle = '#0d0a10';
+    entry.ctx.fillRect(0, 0, width, height);
+    entry.ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
     entry.texture.needsUpdate = true;
   };
   remote.texture(entries[0].cover, (first) => {

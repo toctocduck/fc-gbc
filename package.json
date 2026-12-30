@@ -29,7 +29,8 @@
     "test:viewport": "node scripts/smoke-viewport.mjs",
     "test:physics": "node scripts/smoke-physics.mjs",
     "test:records": "node scripts/smoke-records.mjs",
-    "records": "node scripts/records-from-catalog.mjs"
+    "records": "node scripts/records-from-catalog.mjs",
+    "covers": "node scripts/fetch-covers.mjs"
   },
   "keywords": [
     "first-person",
