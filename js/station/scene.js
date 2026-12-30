@@ -411,6 +411,12 @@ function upgradeSleeves(remote) {
     entry.ctx.fillStyle = '#0d0a10';
     entry.ctx.fillRect(0, 0, width, height);
     entry.ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+    // Una fotografia a 128 px con il filtro nearest, vista da tre metri, stride
+    // come una moquette: i mipmap servono al rimpicciolimento. L'ingrandimento
+    // resta nearest, quindi la copertina da vicino e' squadrata come tutto il
+    // resto del gioco — e' solo la distanza a diventare liscia.
+    entry.texture.generateMipmaps = true;
+    entry.texture.minFilter = THREE.NearestMipmapLinearFilter;
     entry.texture.needsUpdate = true;
   };
   remote.texture(entries[0].cover, (first) => {
