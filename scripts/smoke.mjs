@@ -39,7 +39,9 @@ import {
   WAVES as SHORE_WAVES, STATS as SHORE_STATS,
 } from '../js/station/shore.js';
 import { jonswap, peakFrequency, peakAlpha, seaWaves, seaHeight, seaSlope, foamAt } from '../js/station/sea.js';
-import { OUTDOOR_THEMES, LIMINAL_THEMES, HALL_THEMES } from '../js/station/themes.js';
+import {
+  OUTDOOR_THEMES, LIMINAL_THEMES, HALL_THEMES, THEMES as STATION_THEMES,
+} from '../js/station/themes.js';
 import { generateStation } from '../js/station/layout.js';
 import { ROUTE, roomsNeeded, gridWidth, stationRooms } from '../js/station/plan.js';
 import {
@@ -51,6 +53,7 @@ import { createStationAudio } from '../js/station/audio.js';
 import { createPlaylist, playableTracks, toM3U, m3uFileName, shuffle } from '../js/station/playlist.js';
 import {
   CELL as STATION_CELL, SHOP, RUN, FOG_DENSITY, EXIT_REACH,
+  ALBEDO_CURVE, AMBIENT,
 } from '../js/station/config.js';
 
 let passed = 0;
@@ -2240,6 +2243,61 @@ await testAsync('the collection is remembered, and the wall is what shows it', a
   const scene = await readFile('js/station/scene.js', 'utf8');
   assert(scene.includes('collectionSlots'), 'la parete dei dischi non esiste');
   assert(scene.includes('    setFound,'), 'la scena non espone setFound');
+});
+
+// ---------------------------------------------------------------- la luce
+// Le stanze erano tutte buie, e non per la luce: i colori dei temi sono albedo, e
+// un muro che riflette il tre per cento resta nero anche sotto una lampada. Qui
+// si rifa' la stessa matematica di three — sRGB, lineare, curva, ambiente, sRGB —
+// e si controlla il risultato tema per tema, che e' l'unica cosa che nessuno puo'
+// vedere in un test ma che si puo' calcolare.
+test('every room has walls that catch the light, and none of them clip', () => {
+  const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const toSrgb = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+  const channel = (hex, shift) => ((hex >> shift) & 0xff) / 255;
+  const ambient = [16, 8, 0].map((shift) => toLinear(channel(AMBIENT.color, shift)) * AMBIENT.intensity);
+  // Una parete lontana da ogni lampada, cioe' solo ambiente: il caso peggiore, e
+  // anche il caso piu' comune, perche' una stanza ha una lampada e molte pareti.
+  const wall = (hex) => Math.max(...[16, 8, 0].map((shift, index) => toSrgb(
+    Math.min(1, Math.pow(toLinear(channel(hex, shift)), ALBEDO_CURVE) * ambient[index]),
+  )));
+  const rows = STATION_THEMES.map((theme) => ({ id: theme.id, lit: wall(theme.wall) }));
+  const darkest = rows.reduce((a, b) => (a.lit <= b.lit ? a : b));
+  const brightest = rows.reduce((a, b) => (a.lit >= b.lit ? a : b));
+  // 1) il muro che si vede peggio non e' nero: sotto il 18% si legge come un buco
+  assert(darkest.lit > 0.18, `${darkest.id}: il muro piu scuro sta al ${(darkest.lit * 100).toFixed(0)}%`);
+  // 2) nessun tema satura: una parete bianca pura non e' un tema, e' un errore
+  assert(brightest.lit < 0.97, `${brightest.id}: parete satura al ${(brightest.lit * 100).toFixed(0)}%`);
+  // 3) la gerarchia resta, ed e' quello che rende i temi riconoscibili: la stanza
+  // piu' scura e' ancora la piu' scura
+  assertEqual(darkest.id, 'loggianera', 'la stanza piu scura non e piu la loggia nera');
+  const spread = brightest.lit - darkest.lit;
+  assert(spread > 0.3, `fra la stanza piu scura e la piu chiara ci sono solo ${(spread * 100).toFixed(0)} punti`);
+  // 4) e la carta d'identita' della curva: alza le ombre e non i chiari
+  assert(ALBEDO_CURVE < 1 && ALBEDO_CURVE > 0.4, `curva fuori misura: ${ALBEDO_CURVE}`);
+});
+
+await testAsync('the type has three voices, and each one has a job', async () => {
+  const css = await readFile('css/station.css', 'utf8');
+  ['--serif:', '--sans:', '--mono:'].forEach((voice) => {
+    assert(css.includes(voice), `manca la voce ${voice}`);
+  });
+  const blockOf = (selector) => {
+    const at = css.indexOf(`${selector} {`);
+    assert(at > 0, `${selector} non esiste nel foglio`);
+    return css.slice(at, css.indexOf('}', at));
+  };
+  // Il corpo del testo e' prosa: monospaziato ovunque era il difetto, non lo stile.
+  assert(blockOf('html, body').includes('var(--sans)'), 'il corpo del testo non usa la prosa');
+  // I titoli sono stampati, non digitati: il titolo, il nome del disco, il pannello.
+  ['\.start-title', '#station-room', '#panel-title'].forEach((selector) => {
+    const clean = selector.replace('\\', '');
+    assert(blockOf(clean).includes('var(--serif)'), `${clean} non usa il serif`);
+  });
+  // I tasti restano dati, e i dati restano mono.
+  assert(blockOf('.keys kbd').includes('var(--mono)'), 'i tasti non usano il mono');
+  // E nessuno chiede un font remoto: la pagina deve scrivere senza rete.
+  assert(!/@import|fonts\.googleapis|\.woff2/.test(css), 'il foglio chiede un font remoto');
 });
 
 // --------------------------------------------------------------------- fine

@@ -621,6 +621,37 @@ per-vertex colour, which is the change nobody can check without looking at the s
 per geometry). The ceilings are today's numbers plus a margin, not a target: a new prop or a new theme has to be a
 conscious decision, and the day geometry is merged the numbers fall and the line falls with them.
 
+## Light, and why the rooms were dark
+
+The rooms were not dark for want of light. They were dark because the theme colours are **albedo**, and a wall of
+`0x2b2336` reflects three per cent of what reaches it: multiply any amount of lamp by 0.03 and you get black. The
+ambient light was 0.55 on a dark violet, which is the same as nothing.
+
+The first fix — a flat gain of 2.5 — was measured and thrown away. Nine of the twenty-three themes already have
+bright walls (gate, mall, supermarket, airport, pool, hospital, the white lodge); a flat gain saturated them to pure
+white, which erases the tint and with it the theme. The gain has to go to the dark rooms, not to all of them.
+
+So it is a curve, not a factor: `ALBEDO_CURVE = 1/1.8` per linear channel (`lifted()` in `scene.js`, used for walls,
+parapets, skirting, floors and ceilings — one function, one place). It raises shadows, keeps highlights, is
+monotonic, and never exceeds 1. With the ambient raised from 0.55 to 2.2 as well, because ambient is the only light
+a far wall gets: the darkest room's walls go from 3% to 21% sRGB, the white lodge sits at 68%, nothing clips, and
+`scripts/smoke.mjs` recomputes the whole table with three's own maths — sRGB, linear, curve, ambient, sRGB — and
+fails if the darkest wall falls under 18%, if any theme saturates, or if the briskest room stops being the black
+lodge. The lamps stay what they were: the accent, not the source.
+
+## Three voices, not one
+
+Every letter on the page used to be monospaced, because `--mono` was set on `body` and everything inherited it: the
+title, the prose, the numbers, the keycaps. Monospace means typewriter, and it is right for data — a time, a
+duration, a key to press — but on an album title it says *terminal*, which is exactly why everything looked the
+same.
+
+There are now three stacks and each has a job: `--serif` for titles (the start screen, the record name in the HUD,
+the panel title — the language of printed matter and sleeves), `--sans` for prose, `--mono` for data (keycaps,
+counters, durations). They are system stacks and not remote fonts: the page must write without asking anyone for
+anything, and this repository has no build step that could pack a woff2. The price is that the exact shapes differ
+between macOS and Windows; the role of each voice does not, and `scripts/smoke.mjs` checks the roles.
+
 ## Words and reduced motion
 
 The words on the page follow one rule: they inform, they do not order. The HUD messages are lowercase and in

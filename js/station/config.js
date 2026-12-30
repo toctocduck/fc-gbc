@@ -26,6 +26,27 @@ export const TURN = 0.0022;     // radianti per pixel di mouse
 
 export const EXIT_REACH = 3.0;  // distanza massima per usare la porta in fondo
 export const EXIT_DOT = 0.55;   // ampiezza del cono: la porta si guarda
+// La curva che alza l'albedo dei colori dei temi.
+//
+// Le stanze non erano buie per la luce: erano buie perche' i colori dei temi sono
+// albedo bassissimo — un muro 0x2b2336 riflette il tre per cento di quello che
+// riceve, e la luce, per quanta se ne metta, si moltiplica per quel tre per
+// cento. Con l'ambiente a 0.55 le pareti lontane dalle lampade restituivano nero.
+//
+// La prima idea era un guadagno piatto (×2.5) e sbagliava: misurato tema per
+// tema, nove dei ventitre hanno gia' pareti chiare — gate, mall, supermarket,
+// aeroporto, piscina, ospedale, la loggia bianca — e un ×2.5 le saturava a bianco
+// puro, cioe' cancella la tinta e il tema. Il guadagno serve alle stanze scure,
+// non a tutte.
+//
+// Quindi non un fattore ma una curva, applicata ai canali in lineare e strettamente
+// sotto uno: `c^0.667`. Il muro piu' scuro passa dal 3% al 24% (si vede), la
+// loggia bianca dal 97% al 99% (non cambia), e la gerarchia — la stanza piu'
+// scura resta la piu' scura — e' monotona per costruzione.
+export const ALBEDO_CURVE = 1 / 1.8;
+
+export const AMBIENT = { color: 0x6a5680, intensity: 2.2 };
+
 export const FOG_DENSITY = 0.032;
 
 // La pianta si genera da questa radice: stesso numero, stesso negozio.

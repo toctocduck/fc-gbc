@@ -7,7 +7,9 @@
 // ambienti liminali che si aprono dietro, ognuno con il suo pavimento, il suo
 // soffitto, il suo colore e i suoi arredi. L'unica cosa che non appartiene a
 // nessuna stanza e' l'iPod: sta in mano, attaccato alla camera.
-import { RES, CELL, WALL_H, FOG_DENSITY, COLORS, TORCH } from './config.js';
+import {
+  RES, CELL, WALL_H, FOG_DENSITY, COLORS, TORCH, ALBEDO_CURVE, AMBIENT,
+} from './config.js';
 import {
   WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, LOOSE, SKIRTS, DOORS, DOOR_CHEEKS,
   CANALS, CANAL_CELLS, ZONES, STATUE_SCALE, GRID_W, GRID_H, EXITS, SHORE,
@@ -482,6 +484,19 @@ function cutRect(rect, hole) {
   return pieces;
 }
 
+// Un colore di tema, passato per la curva dell'albedo (vedi ALBEDO_CURVE in
+// config.js): alza le ombre e lascia stare i chiari. Una funzione sola per tutti
+// i posti in cui un colore del tema diventa una superficie — muri, parapetti,
+// battiscopa, pavimenti, soffitti — cosi' se un giorno si cambia idea sulla luce
+// si cambia qui e non in dodici punti.
+export function lifted(color) {
+  const lift = new THREE.Color(color);
+  lift.r = Math.pow(lift.r, ALBEDO_CURVE);
+  lift.g = Math.pow(lift.g, ALBEDO_CURVE);
+  lift.b = Math.pow(lift.b, ALBEDO_CURVE);
+  return lift.getHex();
+}
+
 export function createScene(canvas, options = {}) {
   const { three = null, motion = true, remote = null, found = [] } = options;
   if (three) installThree(three);
@@ -515,7 +530,7 @@ export function createScene(canvas, options = {}) {
 
   // La luce d'ambiente e' quella di una stanza chiusa: fuori e' la luna, e la
   // scena la alza quando si e' all'aperto (vedi `sky` piu' sotto).
-  const ambient = new THREE.AmbientLight(0x5a4468, 0.55);
+  const ambient = new THREE.AmbientLight(AMBIENT.color, AMBIENT.intensity);
   scene.add(ambient);
 
   // ---------------------------------------------------------------- il cielo
@@ -627,7 +642,7 @@ export function createScene(canvas, options = {}) {
     // Il canale tocca i due lati corti della stanza: due dei quattro pezzi di
     // pavimento hanno larghezza zero, e un piano largo zero non si disegna.
     if (width < 0.02 || depth < 0.02) return;
-    const map = patternTexture(room.theme.pattern, room.theme.floor);
+    const map = patternTexture(room.theme.pattern, lifted(room.theme.floor));
     map.wrapS = THREE.RepeatWrapping;
     map.wrapT = THREE.RepeatWrapping;
     map.repeat.set(Math.max(1, width / 3.2), Math.max(1, depth / 3.2));
@@ -672,7 +687,7 @@ export function createScene(canvas, options = {}) {
     if (!room.ceiling) return;
     const ceiling = new THREE.Mesh(
       geo.plane(width, depth),
-      new THREE.MeshLambertMaterial({ color: room.theme.ceil }),
+      new THREE.MeshLambertMaterial({ color: lifted(room.theme.ceil) }),
     );
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.set(room.center.x, room.height, room.center.z);
@@ -1205,7 +1220,7 @@ export function createScene(canvas, options = {}) {
     cells.forEach((cell, index) => {
       matrix.makeTranslation((cell.x + 0.5) * CELL, WALL_H / 2, (cell.y + 0.5) * CELL);
       walls.setMatrixAt(index, matrix);
-      tint.setHex(room ? room.theme.wall : COLORS.wall);
+      tint.setHex(room ? lifted(room.theme.wall) : COLORS.wall);
       walls.setColorAt(index, tint);
     });
     walls.instanceMatrix.needsUpdate = true;
@@ -1252,7 +1267,7 @@ export function createScene(canvas, options = {}) {
       );
       parapets.setMatrixAt(index, matrix);
       const room = roomAt((cell.x + 0.5) * CELL, (cell.y + 0.5) * CELL);
-      tint.setHex(room ? room.theme.wall : COLORS.wall);
+      tint.setHex(room ? lifted(room.theme.wall) : COLORS.wall);
       parapets.setColorAt(index, tint);
       const coping = new THREE.Mesh(geo.box(CELL, 0.12, CELL + 0.08), copingMaterial);
       coping.position.set((cell.x + 0.5) * CELL, cell.height + 0.06, (cell.y + 0.5) * CELL);
@@ -1276,7 +1291,7 @@ export function createScene(canvas, options = {}) {
       skirtMatrix.setPosition(skirt.x, 0.09, skirt.z);
       skirtMesh.setMatrixAt(index, skirtMatrix);
       const room = ROOMS.find((entry) => entry.id === skirt.room);
-      quilt.setHex(room ? room.theme.wall : COLORS.wall).multiplyScalar(0.42);
+      quilt.setHex(room ? lifted(room.theme.wall) : COLORS.wall).multiplyScalar(0.42);
       skirtMesh.setColorAt(index, quilt);
     });
     skirtMesh.instanceMatrix.needsUpdate = true;
@@ -1297,7 +1312,7 @@ export function createScene(canvas, options = {}) {
       dadoMatrix.setPosition(skirt.x, 1.05, skirt.z);
       dadoMesh.setMatrixAt(index, dadoMatrix);
       const room = ROOMS.find((entry) => entry.id === skirt.room);
-      dadoTint.setHex(room ? room.theme.wall : COLORS.wall).multiplyScalar(0.55);
+      dadoTint.setHex(room ? lifted(room.theme.wall) : COLORS.wall).multiplyScalar(0.55);
       dadoMesh.setColorAt(index, dadoTint);
     });
     dadoMesh.instanceMatrix.needsUpdate = true;

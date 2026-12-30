@@ -91,6 +91,11 @@ export function installFakeThree() {
           constructor(value = 0) { this.hex = typeof value === 'number' ? value : 0; }
           setHex(v) { this.hex = v; return this; }
           getHexString() { return Math.max(0, this.hex >>> 0).toString(16).padStart(6, '0').slice(-6); }
+          // `lifted` in scene.js alza l'albedo di un colore e ne restituisce
+          // l'esadecimale: al banco di prova il colore non si alza (qui la luce
+          // non si disegna), ma il metodo deve esserci, altrimenti la scena non
+          // si costruisce e il test fallisce per il motivo sbagliato.
+          getHex() { return this.hex; }
           multiplyScalar() { return this; }
           clone() { return new Color(this.hex); }
           // Un lerp vero: la nebbia passa da una stanza all'altra per gradi, e

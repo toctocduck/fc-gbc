@@ -9,6 +9,22 @@
   --bg: #100a17;
   --bg-2: #1b1124;
   --line: #3a2b48;
+  /* Tre voci, non una. Prima c'era solo il monospaziato, applicato al body e
+     quindi a tutto: il titolo, la prosa, i numeri, i tasti. Monospaziato vuol
+     dire macchina da scrivere, e va benissimo per i dati — un orario, una
+     durata, il tasto da premere — ma messo su un titolo di disco dice
+     "terminale", non "busta stampata".
+
+     Serif per i titoli: e' la lingua della carta, delle copertine, delle
+     etichette. Sans per la prosa: si legge, non si decifra. Mono resta ai dati:
+     tasti, durate, contatori, codice.
+
+     Sono pile di sistema e non font remoti: la pagina non deve chiedere niente a
+     nessuno per scrivere, e questo repo non ha un build step che possa
+     impacchettare un woff2. Il prezzo e' che il disegno esatto cambia fra macOS
+     e Windows; il ruolo di ogni voce no. */
+  --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
 }
 
@@ -20,7 +36,7 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 15px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
@@ -133,9 +149,16 @@ body[data-started="1"] .colophon { display: none; }
   opacity: 0.85;
 }
 
+/* Il nome del disco che si sta attraversando. E' l'unica riga che dice "questo
+   posto e' un disco", e deve sembrare il titolo di un disco: serif, e senza le
+   maiuscole spaziate che la riga dell'HUD impone a tutto il resto. */
 #station-room {
   flex: 1;
   text-align: center;
+  font-family: var(--serif);
+  font-size: 0.82rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
   color: var(--amber);
   text-shadow: 0 0 0.6rem rgba(255, 79, 163, 0.4);
   opacity: 0.9;
@@ -233,7 +256,10 @@ body[data-started="1"] .keys { display: flex; }
 }
 
 .keys kbd {
-  font: inherit;
+  /* I tasti sono dati, non prosa: mono, come i contatori e le durate. E' l'unica
+     cosa che il monospaziato deve continuare a fare. */
+  font-family: var(--mono);
+  font-size: 0.72rem;
   padding: 0.02rem 0.28rem;
   border: 1px solid rgba(83, 232, 255, 0.32);
   background: rgba(16, 10, 23, 0.5);
@@ -357,12 +383,16 @@ body[data-started="1"] .keys { display: flex; }
 
 .start-title {
   margin: 0.25rem 0 0.9rem;
-  font-size: 1.3rem;
+  /* Il titolo e il nome del disco sono le due cose che devono sembrare
+     stampate: serif, peso normale, e niente maiuscole spaziate — quelle sono
+     un'insegna da terminale, ed e' esattamente il motivo per cui prima tutto
+     sembrava la stessa cosa. */
+  font-family: var(--serif);
+  font-size: 2.1rem;
   font-weight: 400;
-  letter-spacing: 0.14em;
-  line-height: 1.1;
-  text-transform: uppercase;
-  color: var(--screen);
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+  color: var(--ink);
 }
 
 .start-line {
@@ -464,6 +494,12 @@ body[data-started="1"] .start { display: none; }
   background: linear-gradient(180deg, #1d1228 0%, #150e1f 100%);
   border: 1px solid var(--line);
   box-shadow: 0 2rem 4rem rgba(0, 0, 0, 0.6);
+}
+
+#panel-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: 0;
 }
 
 .kicker {
