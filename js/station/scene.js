@@ -54,7 +54,10 @@ function makeCanvas(w, h) {
   return canvas;
 }
 
-function makeTexture(w, h, painter) {
+// Il canvas si tiene, non solo la texture: la busta di un disco si ridipinge
+// quando arriva la copertina vera, e per farlo serve il contesto 2D che l'ha
+// disegnata la prima volta.
+function makeCanvasTexture(w, h, painter) {
   ensureThree();
   const canvas = makeCanvas(w, h);
   const ctx = canvas.getContext('2d');
@@ -65,7 +68,11 @@ function makeTexture(w, h, painter) {
   texture.generateMipmaps = false;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
-  return texture;
+  return { canvas, ctx, texture };
+}
+
+function makeTexture(w, h, painter) {
+  return makeCanvasTexture(w, h, painter).texture;
 }
 
 const hex = (value) => `#${new THREE.Color(value).getHexString()}`;
@@ -356,14 +363,52 @@ export function neonTexture(text, color = COLORS.neon) {
 // suite sono lo stesso disco, quindi la stessa busta — e la si disegna una volta
 // sola anche quando le stanze sono otto.
 const SLEEVES = new Map();
-export function sleeveTexture(text) {
+export function sleeveTexture(text, cover = null) {
   const key = String(text);
   const found = SLEEVES.get(key);
-  if (found) return found;
+  if (found) {
+    if (!found.cover && cover) found.cover = cover;
+    return found.texture;
+  }
   const spec = sleeveSpec(key);
-  const texture = makeTexture(128, 128, (ctx, w, h) => paintSleeve(ctx, w, h, spec));
-  SLEEVES.set(key, texture);
-  return texture;
+  const entry = makeCanvasTexture(128, 128, (ctx, w, h) => paintSleeve(ctx, w, h, spec));
+  entry.cover = cover;
+  SLEEVES.set(key, entry);
+  return entry.texture;
+}
+
+// La copertina vera, se il server la lascia arrivare.
+//
+// L'URL e' nell'm3u, riga `#EXTIMG`, e il gioco ce l'ha da sempre: quello che
+// manca e' `Access-Control-Allow-Origin` su tommascroce.it. Senza, WebGL
+// rifiuta l'immagine come texture (nella HUD si vede lo stesso, perche' li' e'
+// un `<img>` e il canvas non c'entra). Invece di scegliere adesso, si prova:
+// una richiesta sola, la prima copertina, e se passa si ridipinge ogni busta
+// dentro il suo canvas. Se non passa, resta il disegno — che non e' un ripiego
+// di fortuna, e' la busta che il gioco ha oggi.
+//
+// `coversChecked` e' di modulo e non di scena: la prova si fa una volta per
+// pagina, anche se la scena viene ricostruita.
+let coversChecked = false;
+
+function upgradeSleeves(remote) {
+  if (!remote || coversChecked) return;
+  const entries = [...SLEEVES.values()].filter((entry) => entry.cover);
+  if (!entries.length) return;
+  coversChecked = true;
+  const repaint = (entry) => (tex) => {
+    if (!tex || !tex.image) return;
+    entry.ctx.clearRect(0, 0, entry.canvas.width, entry.canvas.height);
+    entry.ctx.drawImage(tex.image, 0, 0, entry.canvas.width, entry.canvas.height);
+    entry.texture.needsUpdate = true;
+  };
+  remote.texture(entries[0].cover, (first) => {
+    if (!first) return;
+    entries.forEach((entry) => {
+      if (entry === entries[0]) repaint(entry)(first);
+      else remote.texture(entry.cover, repaint(entry));
+    });
+  });
 }
 
 
@@ -1913,6 +1958,11 @@ export function createScene(canvas, options = {}) {
   }
 
   let elapsed = 0;
+
+  // Ultima cosa, dopo gli arredi: le buste possono diventare le copertine vere,
+  // se il server lo permette. Una richiesta sola, e se non passa resta il
+  // disegno (vedi upgradeSleeves).
+  upgradeSleeves(remote);
 
   return {
     // La torcia: main.js dice se e' accesa e quanto, la scena accende l'alone

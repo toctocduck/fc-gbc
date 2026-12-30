@@ -702,6 +702,15 @@ What is derived from the data, and why it is not decoration:
   in the corner (`2/3`) is the only thing that differs. The day the server sends that header, `sleeveTexture` in
   `scene.js` becomes `swapMap` and the painting stays as the fallback for a slow network.
 
+  The cover address is not missing: it is in the m3u, one `#EXTIMG` per release, and the game has been reading it
+  since the catalogue arrived (the HUD shows those images today). So the wall has two painters and the photograph
+  wins when it can. `upgradeSleeves` in `scene.js` asks for one cover at a time the scene is built — one request,
+  not sixty, because sixty refusals would be sixty console errors per session for a decoration. If it loads, every
+  sleeve canvas is repainted with the real artwork and `needsUpdate` does the rest; if it does not, the painted
+  sleeve was already there and nothing happens. Adding `Access-Control-Allow-Origin: *` to `tommascroce.it` is
+  therefore the whole upgrade, no code needed; the alternative is mirroring the 59 JPEGs into the repo (2.03 MB
+  measured, same origin, no header), which is heavier and puts artwork in git.
+
   The covers were on walls once already, above the shop's terminals, and they went away with the terminals in
   `86cd3b7`. `scripts/smoke.mjs` used to assert that the scene no longer drew them; the assertion is now reversed,
   with the reason written next to it, because a test that says "no" without saying why becomes a rule nobody dares

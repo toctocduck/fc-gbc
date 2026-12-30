@@ -1908,6 +1908,11 @@ function releaseSleeves() {
           color: room.theme.light,
           text: room.release.title,
           year: room.release.year,
+          // L'URL della copertina vera, quella dell'm3u (`#EXTIMG`): la scena
+          // prova a dipingerla al posto del disegno, e se il server non manda
+          // CORS resta il disegno. L'URL viaggia con l'arredo perche' la busta e'
+          // l'unico posto del gioco che sa a quale disco appartiene.
+          cover: room.release.cover,
           // La parte serve al disegno solo per la numerazione nell'angolo: la
           // copertina e' la stessa in tutte le stanze dello stesso disco.
           part: room.release.part,

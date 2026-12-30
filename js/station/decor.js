@@ -168,7 +168,7 @@ function buildProp(prop) {
     // la copertina si guarda, non si illumina. La cornice dietro serve a dare
     // spessore, altrimenti sul muro e' un adesivo, e un adesivo grande un metro
     // e mezzo si vede subito che non e' un oggetto.
-    const sleeve = panelPair(w, h, sleeveTexture(prop.text), { transparent: false, back: 0x0d0a10 });
+    const sleeve = panelPair(w, h, sleeveTexture(prop.text, prop.cover), { transparent: false, back: 0x0d0a10 });
     group.add(sleeve);
     const frame = new THREE.Mesh(geo.box(w + 0.05, h + 0.05, 0.03), materials.dark);
     frame.position.z = -0.026;
