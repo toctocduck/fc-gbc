@@ -644,11 +644,15 @@ const whiteParlours = world.ROOMS.filter((room) => room.theme.id === 'salottobia
 if (blackParlours.length !== world.ARMS) problems.push(`salotti neri: ${blackParlours.length} per ${world.ARMS} bracci`);
 if (whiteParlours.length !== world.ARMS) problems.push(`salotti bianchi: ${whiteParlours.length} per ${world.ARMS} bracci`);
 
-// Un pannello per ogni cella di muro: e' la differenza fra una stanza rossa e
-// una stanza con quattro tende, e si conta.
+// Un pannello per ogni cella di muro, tranne quelle dove e' appesa una busta del
+// disco: li' il velluto si apre e la copertina resta in vista. E' la differenza
+// fra una stanza rossa e una stanza con quattro tende, e si conta.
+const sleevesOfRoom = (roomId) => world.PROPS.filter((prop) => prop.kind === 'sleeve' && prop.room === roomId);
 const panelsFor = (id) => world.SKIRTS.filter((skirt) => {
   const room = world.ROOMS.find((entry) => entry.id === skirt.room);
-  return room && room.theme.id === id;
+  if (!room || room.theme.id !== id) return false;
+  return !sleevesOfRoom(skirt.room).some((sleeve) => Math.hypot(sleeve.x - skirt.x, sleeve.z - skirt.z)
+    < sleeve.width / 2 + 0.35);
 }).length;
 const curtains = [];
 const collectCurtains = (node) => {
@@ -662,6 +666,11 @@ curtains.forEach((mesh) => {
   if (mesh.count !== expected) {
     problems.push(`tende ${mesh.userData.curtain}: ${mesh.count} pannelli su ${expected} celle di muro`);
   }
+});
+// E il buco nella tenda deve stare esattamente dove c'e' la busta: un pannello
+// tolto a caso sarebbe un salotto con una finestra sul muro.
+curtains.forEach((mesh) => {
+  if (mesh.count >= panelsFor(mesh.userData.curtain) + 1) problems.push('tende: nessun varco per la copertina');
 });
 
 const draped = [];

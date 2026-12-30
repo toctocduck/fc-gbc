@@ -1037,6 +1037,31 @@ test('the furniture is solid, the doors have jambs', () => {
   assert(STATION_SOLIDS.every((box) => typeof box.kind === 'string'), 'ogni ingombro dice cos e');
 });
 
+// ---------------------------------------------- un mobile non entra nel muro
+// Il muro e' un dato, non un disegno: una cella chiusa e' piena da terra al
+// cielo. Un arredo con un angolo dentro una cella chiusa e' un mobile dentro il
+// muro, e si vede benissimo: meta' divano che sparisce nella parete. Misurato
+// con gli ingombri veri, non con la misura dichiarata, e con quattro centimetri
+// di tolleranza perche' un arredo da muro tocca il filo della parete e il filo
+// e' una questione di virgola mobile.
+test('no prop crosses into a wall', () => {
+  const inside = [];
+  STATION_PROPS.forEach((prop) => {
+    const box = stationFootprint(prop);
+    const margin = 0.04;
+    const x0 = box.x0 + margin;
+    const x1 = box.x1 - margin;
+    const z0 = box.z0 + margin;
+    const z1 = box.z1 - margin;
+    if (x1 <= x0 || z1 <= z0) return;
+    [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(([x, z]) => {
+      if (stationOpenCell(Math.floor(x / STATION_CELL), Math.floor(z / STATION_CELL))) return;
+      inside.push(`${prop.kind} in ${prop.room}`);
+    });
+  });
+  assert(inside.length === 0, `arredi dentro il muro: ${inside.slice(0, 6).join(', ')}`);
+});
+
 // ------------------------------------------- il collider e' quello che si vede
 // `SIZES` dice come e' disegnato un arredo e resta la misura del disegno; lo
 // spazio che occupa lo dice `bounds.js`, misurato sul pezzo costruito. Questo
@@ -2323,6 +2348,40 @@ test('every room of a record has its sleeve on a wall, at eye height', () => {
     const marks = new Set(list.map((sleeve) => `${sleeve.part + 1}/${sleeve.parts}`));
     assertEqual(marks.size, list.length, `${list[0].room}: due parti con la stessa numerazione`);
   });
+});
+
+// --------------------------------------- la copertina si guarda da davanti
+// Una busta appesa e' un oggetto che si legge avvicinandosi. Se davanti ha una
+// panca, un fusto o la ringhiera del ballatoio non si legge: si vede un angolo
+// di copertina dietro un'altra cosa, ed e' il difetto che si nota subito e non
+// si sa spiegare. Il posto di lettura e' il rettangolo che comincia davanti alla
+// busta e va verso la stanza per un metro, alto quanto la busta: li' non ci
+// deve stare niente di solido e piu' alto della cornice inferiore.
+test('every sleeve can be seen from the floor in front of it', () => {
+  const hidden = [];
+  STATION_SLEEVES.forEach((sleeve) => {
+    const fx = Math.sin(sleeve.yaw);
+    const fz = Math.cos(sleeve.yaw);
+    const spot = {
+      x0: Math.min(sleeve.x + fx * 0.1, sleeve.x + fx * 1.0) - 0.5,
+      x1: Math.max(sleeve.x + fx * 0.1, sleeve.x + fx * 1.0) + 0.5,
+      z0: Math.min(sleeve.z + fz * 0.1, sleeve.z + fz * 1.0) - 0.5,
+      z1: Math.max(sleeve.z + fz * 0.1, sleeve.z + fz * 1.0) + 0.5,
+    };
+    const blockers = STATION_PROPS.filter((prop) => {
+      if (prop.room !== sleeve.room) return false;
+      if (prop.kind === 'sleeve') return false;
+      if (!STATION_PROP_SIZES[prop.kind] || !STATION_PROP_SIZES[prop.kind].solid) return false;
+      // Basso non copre: sotto la cornice della busta ci passa lo sguardo.
+      if ((prop.y || 0) + (prop.height || 0) <= sleeve.y + 0.1) return false;
+      const box = stationFootprint(prop);
+      return box.x0 < spot.x1 && box.x1 > spot.x0 && box.z0 < spot.z1 && box.z1 > spot.z0;
+    });
+    // E nemmeno lo spazio: davanti alla busta ci si deve stare in piedi.
+    if (!pointFree(sleeve.x + fx * 0.8, sleeve.z + fz * 0.8)) hidden.push(`${sleeve.room}: non ci si sta davanti`);
+    blockers.forEach((prop) => hidden.push(`${sleeve.room}: ${prop.kind} davanti alla copertina`));
+  });
+  assert(hidden.length === 0, `copertine che non si vedono: ${hidden.slice(0, 8).join(', ')}`);
 });
 
 test('every sleeve knows the address of the real cover', () => {

@@ -1364,10 +1364,18 @@ export function createScene(canvas, options = {}) {
   // chiara dipinta sopra si vede subito che e' un disegno.
   const curtained = [...new Map(ROOMS.filter((room) => room.theme.curtain)
     .map((room) => [room.theme.id, room.theme])).values()];
+  // Il velluto non copre la copertina. Dove una stanza appende la busta del
+  // disco il pannello della tenda non c'e', e le pieghe di fianco fanno da
+  // cornice: senza, nei tre salotti neri la copertina stava dietro la stoffa —
+  // un oggetto dietro a un altro, il difetto piu' facile da vedere e il piu'
+  // difficile da spiegare a chi lo guarda.
+  const sleeveSpots = PROPS.filter((prop) => prop.kind === 'sleeve');
+  const curtainBehindSleeve = (skirt) => sleeveSpots.some((sleeve) => sleeve.room === skirt.room
+    && Math.hypot(sleeve.x - skirt.x, sleeve.z - skirt.z) < sleeve.width / 2 + 0.35);
   curtained.forEach((theme) => {
     const spots = SKIRTS.filter((skirt) => {
       const room = ROOMS.find((entry) => entry.id === skirt.room);
-      return room && room.theme.id === theme.id;
+      return room && room.theme.id === theme.id && !curtainBehindSleeve(skirt);
     });
     if (!spots.length) return;
     // Una piega ogni 26 cm: piu' fitta diventa un frullato a 320 pixel di

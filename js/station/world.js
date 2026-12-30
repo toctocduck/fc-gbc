@@ -2413,7 +2413,10 @@ export const GARDEN_PROPS = (() => {
     }
     for (let x = x0 + 16; x <= x1 - 10; x += 30) {
       put(room, 'lantern', x, side(0.08), 0);
-      put(room, 'hedge', x + 3, middle + (rng() > 0.5 ? 1 : -1) * (half - 1.6), Math.PI / 2);
+      // La siepe corre lungo la profondita' del giardino: con il centro a 1,6 m
+      // dal muro i suoi 3,6 m entravano di venti centimetri nella parete, e si
+      // vedeva una siepe tagliata a meta'. Due metri di distanza, e ci sta.
+      put(room, 'hedge', x + 3, middle + (rng() > 0.5 ? 1 : -1) * (half - 2.05), Math.PI / 2);
       put(room, 'tree', x + 1.5, middle + (rng() > 0.5 ? 1 : -1) * (half - 1.9), rng() * Math.PI);
     }
     // Lo steccato solo dove serve un bordo: due tratti, non un filare continuo.
