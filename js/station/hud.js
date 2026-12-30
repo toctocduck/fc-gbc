@@ -22,6 +22,7 @@ const IDS = [
   'station-keys',
   'panel', 'panel-kicker', 'panel-title', 'panel-meta', 'panel-body', 'panel-actions',
   'station-room', 'station-rooms', 'toast', 'station-fallback', 'station-fallback-kicker', 'station-fallback-body',
+  'tutorial', 'tutorial-count', 'tutorial-kicker', 'tutorial-title', 'tutorial-body',
 ];
 
 export function createHud(options = {}) {
@@ -36,7 +37,7 @@ export function createHud(options = {}) {
     nodes[id] = doc.getElementById(id);
   });
 
-  const state = { open: null, prompt: '' };
+  const state = { open: null, prompt: '', tutorial: false };
 
   function show(node, visible) {
     if (node) node.hidden = !visible;
@@ -177,6 +178,37 @@ export function createHud(options = {}) {
       node.classList.add('is-out');
       toast.fade = setTimeout(() => show(node, false), 320);
     }, 3400);
+  }
+
+  // Il tutorial: una striscia in fondo, non un pannello. Il pannello ferma il
+  // mondo e copre il quadro, e un'inquadratura con un dialogo sopra non e'
+  // un'inquadratura. Qui si legge una riga alla volta mentre la scena va avanti,
+  // e per andare avanti c'e' Invio (o un clic): nessun bottone, anche perche' il
+  // gioco in mano non ne ha nessuno.
+  function tutorial(step, meta = {}) {
+    if (!step) return tutorialOff();
+    state.tutorial = true;
+    if (doc.body) doc.body.dataset.mode = 'tutorial';
+    const strip = nodes.tutorial;
+    if (!strip) return false;
+    show(strip, true);
+    if (nodes['tutorial-count']) {
+      const index = Math.min(meta.index ?? 0, meta.total ?? 0) + 1;
+      const total = meta.total ?? 0;
+      nodes['tutorial-count'].textContent = total ? `${index}/${total}` : '';
+    }
+    if (nodes['tutorial-kicker']) nodes['tutorial-kicker'].textContent = step.kicker || '';
+    if (nodes['tutorial-title']) nodes['tutorial-title'].textContent = step.title || '';
+    if (nodes['tutorial-body']) nodes['tutorial-body'].textContent = step.body || '';
+    setPrompt('');
+    return true;
+  }
+
+  function tutorialOff() {
+    state.tutorial = false;
+    show(nodes.tutorial, false);
+    if (doc.body && doc.body.dataset.mode === 'tutorial') doc.body.dataset.mode = 'station';
+    return true;
   }
 
   // The playlist: what was saved while walking, in the order it was saved. Every
@@ -320,12 +352,16 @@ export function createHud(options = {}) {
     setListen,
     setCommands,
     helpPanel,
+    tutorial,
+    tutorialOff,
     setNowPlaying,
     toast,
     playlistPanel,
     fallback,
     close,
-    isOpen: () => Boolean(state.open),
+    // Con il tutorial aperto il tempo si ferma come con un pannello: la torcia
+    // non si consuma mentre qualcuno ti mostra il posto.
+    isOpen: () => Boolean(state.open) || state.tutorial,
     current: () => state.open,
   };
 }

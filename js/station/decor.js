@@ -168,11 +168,18 @@ function buildProp(prop) {
     // la copertina si guarda, non si illumina. La cornice dietro serve a dare
     // spessore, altrimenti sul muro e' un adesivo, e un adesivo grande un metro
     // e mezzo si vede subito che non e' un oggetto.
+    // Il pannello si appende: `y` e' dove comincia la busta, non dove sta il suo
+    // centro. Prima il centro stava a 1,5 metri, quindi la copertina scendeva
+    // fino a novantacinque centimetri da terra e un'inquadratura che la
+    // puntava a occhio la mostrava mezza fuori dal quadro.
+    const hung = new THREE.Group();
+    hung.position.y = h / 2;
+    group.add(hung);
     const sleeve = panelPair(w, h, sleeveTexture(prop.text, prop.cover), { transparent: false, back: 0x0d0a10 });
-    group.add(sleeve);
+    hung.add(sleeve);
     const frame = new THREE.Mesh(geo.box(w + 0.05, h + 0.05, 0.03), materials.dark);
     frame.position.z = -0.026;
-    group.add(frame);
+    hung.add(frame);
     // La numerazione della parte, in un angolo: "2/3" come il lato di un disco.
     // Solo per le suite, che sono l'unico caso in cui due stanze hanno la stessa
     // copertina e vanno distinte.
@@ -180,7 +187,7 @@ function buildProp(prop) {
       const mark = plaque(`${prop.part + 1}/${prop.parts}`);
       mark.position.set(w / 2 - 0.16, -h / 2 + 0.1, 0.05);
       mark.scale.setScalar(0.55);
-      group.add(mark);
+      hung.add(mark);
     }
   } else if (prop.kind === 'window') {
     const map = streetTexture();

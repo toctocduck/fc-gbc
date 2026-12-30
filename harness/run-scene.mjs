@@ -182,6 +182,35 @@ scene.torch({ on: true, brightness: 1 });
 for (let frame = 0; frame < 60; frame += 1) scene.render(standing, 33);
 if (scene.presence().alpha > 0.05) problems.push('con la torcia accesa la sagoma resta visibile');
 
+// ------------------------------------------------------- la camera del tutorial
+// Un'inquadratura mette la camera dove dice lei, e le due cose in mano spariscono.
+// E' l'unico pezzo del tutorial che vive nella scena, quindi si prova qui: se
+// `cinema` non vincesse sugli occhi del corpo, il primo passo del gioco sarebbe
+// la stanza di partenza con una didascalia che parla di un'altra.
+{
+  const shot = {
+    eye: { x: world.SPAWN.x + 6, y: 1.62, z: world.SPAWN.z + 2 },
+    look: { x: world.SPAWN.x + 6, y: 1.2, z: world.SPAWN.z - 6 },
+    fov: 52,
+  };
+  scene.cinema(shot);
+  for (let frame = 0; frame < 4; frame += 1) scene.render(standing, 33);
+  const cam = scene.info().camera || {};
+  if (Math.abs(cam.x - shot.eye.x) > 0.001 || Math.abs(cam.z - shot.eye.z) > 0.001) {
+    problems.push(`il tutorial non sposta la camera (${cam.x},${cam.z} invece di ${shot.eye.x},${shot.eye.z})`);
+  }
+  const inShot = scene.info();
+  if (inShot.hands && inShot.hands.shown) problems.push("in un'inquadratura la torcia resta in mano");
+  if (inShot.camera && inShot.camera.cinema !== true) problems.push("l'inquadratura non risulta attiva");
+  scene.cinema(null);
+  for (let frame = 0; frame < 4; frame += 1) scene.render(standing, 33);
+  const back = scene.info().camera || {};
+  if (Math.abs(back.x - standing.x) > 0.2) problems.push(`la camera non torna negli occhi (${back.x})`);
+  if (back.cinema) problems.push("l'inquadratura non si chiude");
+  // La fov dell'obiettivo non deve restare addosso alla camera.
+  if (Math.abs(back.fov - 52) < 0.5) problems.push("la fov dell'inquadratura resta addosso alla camera");
+}
+
 const info = scene.info();
 const outdoors = world.ROOMS.filter((room) => room.outdoor);
 if (info.ceilings !== world.ROOMS.filter((room) => room.ceiling).length) {

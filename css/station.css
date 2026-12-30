@@ -452,6 +452,110 @@ body[data-started="1"] .keys { display: flex; }
 
 body[data-started="1"] .start { display: none; }
 
+/* ---------------------------------------------------------------- tutorial */
+/* Le due bande nere del cinema, e la striscia che sta sopra quella in basso.
+   Il tutorial non e' un dialogo: e' un'inquadratura con una didascalia, e una
+   didascalia sta fuori dal quadro. */
+body[data-mode="tutorial"] .frame::before,
+body[data-mode="tutorial"] .frame::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2.2rem;
+  background: #050409;
+  z-index: 4;
+  pointer-events: none;
+}
+
+body[data-mode="tutorial"] .frame::before { top: 0; }
+body[data-mode="tutorial"] .frame::after { bottom: 0; }
+
+/* Durante un'inquadratura l'HUD tace: la riga di stato, il contatore delle stanze
+   e la barra dei comandi raccontano il posto dove sta il corpo, che in quel
+   momento e' il negozio anche se si sta guardando un salotto. L'unico testo e' la
+   didascalia. */
+body[data-mode="tutorial"] .hud { opacity: 0; }
+
+/* Un avviso durante un'inquadratura sale sopra la didascalia: "la musica si e'
+   fermata" e' una notizia, e una notizia sopra le parole del tutorial e' due
+   testi uno dentro l'altro. */
+body[data-mode="tutorial"] .toast { bottom: 9.4rem; }
+body[data-mode="tutorial"] .hud,
+.tutorial { transition: opacity 260ms linear; }
+
+.tutorial {
+  position: absolute;
+  inset: 0;
+  /* Un clic sulla striscia deve arrivare al canvas: e' il canvas che fa andare
+     avanti il tutorial, cosi' il gesto e' lo stesso in tutta la pagina. */
+  pointer-events: none;
+  z-index: 5;
+}
+
+.tutorial-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2.2rem;
+  display: grid;
+  grid-template-columns: 3.2rem 1fr auto;
+  gap: 0 1rem;
+  align-items: end;
+  padding: 1rem 1.1rem 0.9rem;
+  background: linear-gradient(180deg, rgba(5, 4, 9, 0) 0%, rgba(5, 4, 9, 0.82) 42%, rgba(5, 4, 9, 0.95) 100%);
+}
+
+.tutorial-count {
+  margin: 0;
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.tutorial-kicker {
+  margin: 0;
+  font-size: 0.6rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.tutorial-title {
+  margin: 0.2rem 0 0.35rem;
+  font-family: var(--serif);
+  font-size: 1.28rem;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.tutorial-body {
+  margin: 0;
+  max-width: 34rem;
+  font-size: 0.72rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.tutorial-hint {
+  margin: 0;
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.tutorial-hint kbd {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  padding: 0.1rem 0.3rem;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
 /* --------------------------------------------------------------- pannelli */
 .panel,
 .fallback {

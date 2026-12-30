@@ -54,10 +54,25 @@
       <div class="start-card">
         <p class="start-kicker">the discography in shuffle, on foot</p>
         <h1 class="start-title">Night Records</h1>
-        <p class="start-line">The point is the list you leave with: save what is worth keeping with E, and it comes out as an m3u file.</p>
-        <p class="start-line">You walk in first person with an iPod Classic in your right hand and a torch in your left. Rooms and courtyards arrive one at a time out of the fog, and no room has a time limit.</p>
+        <p class="start-line">Fifty-nine records, two hundred and eighty-nine tracks, and no time limit: you walk in, listen, and keep what is worth keeping.</p>
         <button id="start-go" class="start-go" type="button">Start walking</button>
         <p class="start-note">WASD or the arrows to move, the mouse to look around. H shows every command. Sound on.</p>
+      </div>
+    </div>
+
+    <!-- Il tutorial: una striscia in fondo, sopra la scena che sta girando. Il
+         testo lo scrive hud.js un passo alla volta; qui c'e' solo il posto.
+         Nessun bottone, perche' nel gioco non se ne preme nessuno: si va avanti
+         con Invio (o con un clic) si salta con Esc. -->
+    <div id="tutorial" class="tutorial" hidden>
+      <div class="tutorial-strip">
+        <p class="tutorial-count"><span id="tutorial-count"></span></p>
+        <div class="tutorial-text">
+          <p id="tutorial-kicker" class="tutorial-kicker"></p>
+          <h2 id="tutorial-title" class="tutorial-title"></h2>
+          <p id="tutorial-body" class="tutorial-body"></p>
+        </div>
+        <p class="tutorial-hint"><kbd>Enter</kbd> goes on <span aria-hidden="true">/</span> <kbd>Esc</kbd> skips</p>
       </div>
     </div>
   </div>

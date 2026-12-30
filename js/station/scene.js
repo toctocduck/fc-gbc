@@ -1718,6 +1718,9 @@ export function createScene(canvas, options = {}) {
   // `resize`, perche' dipendono dalla forma dello schermo e non dalla scena.
   let baseFov = FOV;
   let handScale = 1;
+  // L'inquadratura del tutorial, quando c'e': `null` vuol dire "gli occhi di chi
+  // cammina", che e' lo stato normale.
+  let cinemaShot = null;
 
   // ---------------------------------------------------------------- la sagoma
   // Un pezzo di nero con il bordo morbido, grande quanto una persona, che sta
@@ -2125,9 +2128,33 @@ export function createScene(canvas, options = {}) {
   // la texture e' la stessa della busta appesa nella stanza del disco: quando
   // arriva la fotografia vera si aggiorna anche qui, e la parete non costa un
   // disegno in piu'.
+  // Il fondo ha la griglia delle caselle dipinta: al primo passo del gioco la
+  // collezione e' vuota, e senza griglia la parete e' un rettangolo nero — che
+  // non dice "cinquantanove posti liberi", dice "niente". Le caselle si disegnano
+  // una volta in una texture, non una mesh per casella: il tetto di geometria e'
+  // a mille pezzi e qui si sta larghi.
+  const boardTexture = makeTexture(256, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#241b16';
+    ctx.fillRect(0, 0, w, h);
+    const spanX = COLLECTION.x1 - COLLECTION.x0;
+    const spanY = COLLECTION.y1 - COLLECTION.y0;
+    COLLECTION.slots.forEach((slot) => {
+      const u = (slot.x - COLLECTION.slot / 2 - COLLECTION.x0) / spanX;
+      const v = (slot.y - COLLECTION.slot / 2 - COLLECTION.y0) / spanY;
+      const size = COLLECTION.slot / spanX;
+      const sizeY = COLLECTION.slot / spanY;
+      // Un incavo scuro con il filo chiaro in alto: la casella vuota si legge
+      // come un posto, e la copertina che ci finisce sopra e' piu' chiara.
+      ctx.fillStyle = '#150f0d';
+      ctx.fillRect(u * w, h - (v + sizeY) * h, Math.max(1, size * w), Math.max(1, sizeY * h));
+      ctx.strokeStyle = 'rgba(201, 162, 39, 0.30)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(u * w + 0.5, h - (v + sizeY) * h + 0.5, Math.max(1, size * w) - 1, Math.max(1, sizeY * h) - 1);
+    });
+  });
   const board = new THREE.Mesh(
     geo.box(COLLECTION.x1 - COLLECTION.x0 + 0.14, COLLECTION.y1 - COLLECTION.y0 + 0.14, 0.06),
-    new THREE.MeshLambertMaterial({ color: 0x241b16 }),
+    new THREE.MeshLambertMaterial({ map: boardTexture, color: 0x8a8378 }),
   );
   board.position.set(
     (COLLECTION.x0 + COLLECTION.x1) / 2,
@@ -2184,16 +2211,54 @@ export function createScene(canvas, options = {}) {
         if (light.userData.room === id) light.userData.dim = TORCH.dimVisited;
       });
     },
+    // ------------------------------------------------------- la camera del tutorial
+    // Un'inquadratura, non un teletrasporto: `main.js` da' un punto e un bersaglio
+    // in metri e la scena ci mette la camera al posto degli occhi. Tutto il resto
+    // del disegno (nebbia, lampade, sagoma, cielo) segue lo stesso punto, perche'
+    // il punto da cui si guarda e' una cosa sola: se la nebbia restasse quella
+    // del corpo, l'inquadratura mostrerebbe un posto con la nebbia di un altro.
+    //
+    // Le cose in mano spariscono: l'iPod e la torcia sono attaccati alla camera e
+    // in un'inquadratura del negozio sarebbero due oggetti appesi al nulla in
+    // primo piano.
+    cinema(shot = null) {
+      cinemaShot = shot && shot.eye && shot.look ? shot : null;
+      // Lo sguardo si scrive come lo scrive la camminata (beccheggio e imbardata)
+      // e non con `lookAt`: e' la stessa convenzione degli occhi del giocatore,
+      // quindi un'inquadratura e un passo non possono guardare in due modi
+      // diversi — e se domani cambia l'ordine delle rotazioni, cambia per tutti.
+      if (cinemaShot) {
+        const dx = cinemaShot.look.x - cinemaShot.eye.x;
+        const dy = cinemaShot.look.y - cinemaShot.eye.y;
+        const dz = cinemaShot.look.z - cinemaShot.eye.z;
+        const flat = Math.hypot(dx, dz) || 1;
+        cinemaShot = {
+          ...cinemaShot,
+          yaw: Math.atan2(-dx, -dz),
+          pitch: Math.atan2(dy, flat),
+        };
+      }
+      if (!cinemaShot) {
+        if (hand.group) hand.group.visible = true;
+        if (ipod.group) ipod.group.visible = true;
+      }
+      return cinemaShot;
+    },
     render(viewer, dtMs = 16) {
       const dt = Math.min(dtMs, 90) / 1000;
       elapsed += dt;
-      const eye = eyePosition(viewer, motion ? 1 : 0);
+      const eye = cinemaShot ? cinemaShot.eye : eyePosition(viewer, motion ? 1 : 0);
       camera.position.set(eye.x, eye.y, eye.z);
-      camera.rotation.set(viewer.pitch, viewer.yaw, 0);
+      if (cinemaShot) camera.rotation.set(cinemaShot.pitch, cinemaShot.yaw, 0);
+      else camera.rotation.set(viewer.pitch, viewer.yaw, 0);
 
       // Correndo il campo visivo si allarga di poco: e' l'unico segnale di velocita'
-      // che non costa geometria, e a 320x240 si vede subito.
-      const targetFov = baseFov + Math.min(1, (viewer.speed || 0) / 3.2) * 4;
+      // che non costa geometria, e a 320x240 si vede subito. In un'inquadratura
+      // il campo visivo lo decide l'inquadratura: un obiettivo da 50 gradi su un
+      // muro di copertine non e' lo stesso di un obiettivo da 62 su un pozzo.
+      const targetFov = cinemaShot
+        ? (cinemaShot.fov || baseFov)
+        : baseFov + Math.min(1, (viewer.speed || 0) / 3.2) * 4;
       if (Math.abs(camera.fov - targetFov) > 0.01) {
         camera.fov += (targetFov - camera.fov) * 0.12;
         camera.updateProjectionMatrix();
@@ -2313,6 +2378,12 @@ export function createScene(canvas, options = {}) {
       // illuminerebbe da una torcia ancora in tasca.
       torchLight.intensity = TORCH.intensity * torchLevel * hand.presence();
       torchLight.visible = torchLight.intensity > 0.001;
+      // Dopo il tick, che riscrive la visibilita' della mano a ogni frame.
+      if (cinemaShot) {
+        hand.group.visible = false;
+        ipod.group.visible = false;
+        torchLight.visible = false;
+      }
 
       renderer.render(scene, camera);
     },
@@ -2409,6 +2480,15 @@ export function createScene(canvas, options = {}) {
       ipod: true,
       torch: true,
       presence: true,
+      // Dove sta la camera adesso: serve al banco di prova per dire se
+      // l'inquadratura del tutorial l'ha davvero spostata.
+      camera: {
+        x: camera.position.x,
+        y: camera.position.y,
+        z: camera.position.z,
+        fov: camera.fov,
+        cinema: Boolean(cinemaShot),
+      },
       lights: lights.length,
       lightFixtures: LIGHTS.length,
       exits: EXITS.length,

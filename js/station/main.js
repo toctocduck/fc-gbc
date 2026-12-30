@@ -21,6 +21,7 @@ import { loadCatalog, totalTracks } from '../catalog.js';
 import { renderSize } from './viewport.js';
 import { toneFor, stepFor, STEPS, SHORE_TONE } from './roomtone.js';
 import { openingLines, OPENING_DELAY } from './opening.js';
+import { createTutorial } from './tutorial.js';
 
 const SAVED_KEY = 'fc-station-saved';
 const VOLUME_KEY = 'fc-station-volume';
@@ -130,6 +131,11 @@ let scene = null;
 // arrivato: tutto il resto del gioco funziona identico, con gli arredi fermi.
 let physics = null;
 let started = false;
+// Il tutorial: sei inquadrature dentro il mondo, una riga per volta. Vive qui e
+// non in hud.js perche' non e' un pannello: e' il filmato che precede la
+// camminata, e chi lo comanda e' la scena.
+const tutorial = createTutorial();
+let tutorialAt = 0;
 let lastRoomLabel = null;
 // I dischi trovati in questa partita (e in quelle prima, se il browser se li
 // ricorda): un indice di release per casella accesa sul muro del negozio.
@@ -424,12 +430,81 @@ function startListening() {
   fitScreen();
   armAudio();
   nextTrack(true);
-  // Due righe e non un manuale: la prima dice che cosa sta suonando, la seconda
-  // che cosa si ha davanti. La seconda arriva dopo sei secondi, quando la prima
-  // e' sparita, perche' due avvisi insieme sono un muro di testo.
+  // Il tutorial parte adesso, prima delle due righe dei primi novanta secondi:
+  // durante un'inquadratura un avviso in fondo allo schermo e' un cartello sopra
+  // il quadro. Le righe arrivano quando il quadro e' finito.
+  if (tutorial.start()) {
+    showTutorialStep();
+    return;
+  }
+  sayOpeningLines();
+}
+
+// Due righe e non un manuale: la prima dice che cosa sta suonando, la seconda che
+// cosa si ha davanti. La seconda arriva dopo sei secondi, quando la prima e'
+// sparita, perche' due avvisi insieme sono un muro di testo.
+function sayOpeningLines() {
+  if (!playlist) return;
   const [heard, ahead] = openingLines(playlist.current());
   hud.toast(heard);
   setTimeout(() => hud.toast(ahead), OPENING_DELAY);
+}
+
+// L'inquadratura del passo, con il dondolio. Il dondolio e' laterale rispetto
+// allo sguardo, non lungo gli assi del mondo: un'inquadratura che scivola di
+// traverso si legge come una mano che trema, una che avanza si legge come una
+// camera.
+function tutorialShot(step, now = 0) {
+  if (!step || !step.shot) return null;
+  const shot = step.shot;
+  const seconds = Math.max(0, (now - tutorialAt) / 1000);
+  const amplitude = shot.drift || 0;
+  if (!amplitude) return shot;
+  const swing = Math.sin(seconds * 0.55) * amplitude;
+  const dx = shot.look.x - shot.eye.x;
+  const dz = shot.look.z - shot.eye.z;
+  const length = Math.hypot(dx, dz) || 1;
+  return {
+    ...shot,
+    eye: {
+      x: shot.eye.x - (dz / length) * swing,
+      y: shot.eye.y + Math.sin(seconds * 0.4) * amplitude * 0.12,
+      z: shot.eye.z + (dx / length) * swing,
+    },
+  };
+}
+
+function showTutorialStep(now = 0) {
+  const step = tutorial.step();
+  if (!step) {
+    endTutorial();
+    return;
+  }
+  tutorialAt = now || (globalThis.performance?.now?.() ?? 0);
+  hud.tutorial(step, { index: tutorial.index, total: tutorial.count });
+  if (scene) scene.cinema(tutorialShot(step, tutorialAt));
+}
+
+function advanceTutorial(now = 0) {
+  if (!tutorial.active) return false;
+  tutorial.next();
+  if (!tutorial.active) {
+    endTutorial();
+    return true;
+  }
+  showTutorialStep(now);
+  return true;
+}
+
+// Fine del tutorial: la striscia sparisce, la camera torna negli occhi di chi
+// cammina, e il puntatore si blocca. Il lock si chiede qui e non all'inizio
+// perche' durante un'inquadratura il mouse non deve girare la testa.
+function endTutorial() {
+  tutorial.stop();
+  hud.tutorialOff();
+  if (scene) scene.cinema(null);
+  sayOpeningLines();
+  requestLock();
 }
 
 function requestLock() {
@@ -454,6 +529,13 @@ function beginWalk() {
   // Senza un mouse non si comincia: niente scena e niente audio, si legge il
   // catalogo.
   if (!finePointer) return;
+  // A tutorial aperto lo stesso gesto (bottone, clic sul canvas, tasto di
+  // movimento) lo fa andare avanti: un clic non deve cominciare la camminata
+  // mentre una didascalia sta ancora parlando.
+  if (tutorial.active) {
+    advanceTutorial();
+    return;
+  }
   startListening();
   requestLock();
 }
@@ -813,6 +895,9 @@ function frame(now) {
     audio.listen(listenShown);
   }
 
+  // Il dondolio dell'inquadratura si aggiorna qui e non quando cambia il passo:
+  // dipende dal tempo, e il tempo scorre anche quando non succede niente.
+  if (tutorial.active && scene) scene.cinema(tutorialShot(tutorial.step(), now));
   updateRoom();
   syncRooms();
   updatePrompt(now);
@@ -844,6 +929,15 @@ window.addEventListener('keydown', (event) => {
   // che li' e' l'unica cosa utile.
   if (!finePointer) return;
   const key = keyName(event.key);
+  // Il tutorial e' un filmato con una didascalia: qualunque tasto lo fa andare
+  // avanti, e Esc lo salta. Nessun altro comando passa, se no si salverebbe un
+  // brano mentre la camera guarda un'altra stanza.
+  if (tutorial.active) {
+    event.preventDefault();
+    if (KEYS.close.includes(key)) endTutorial();
+    else advanceTutorial();
+    return;
+  }
   // Con un pannello aperto lo spazio che ha il fuoco su un pulsante deve
   // attivare il pulsante, non mettere in pausa la musica.
   if (hud.isOpen() && KEYS.pause.includes(key) && event.target?.closest?.('button, a')) return;

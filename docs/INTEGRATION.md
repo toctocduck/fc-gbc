@@ -722,6 +722,27 @@ and stone longer, and that every theme still lands in a family.
 The fourth effect has no module: `scene.markVisited(id)` lowers to 84 per cent the lamps of the room just left, and
 `main.js` calls it when the id of the room under the feet changes.
 
+## The first ninety seconds, in six shots
+
+The page used to open on four paragraphs and a line of keys, and that was a manual for a place nobody had seen
+yet. It opens on one sentence and a button now; the explanation is `js/station/tutorial.js`, six steps of
+cinematic camera inside the world that is already there: the wall of fifty-nine sockets, the crate the sleeves came
+out of, a sleeve hanging on a wall, the gallery over the shaft, an armchair in a parlour, and then the camera back
+behind the player's eyes. Each step is a point and a target in metres plus one line of English; the module has no
+DOM and no three, so `scripts/smoke-tutorial.mjs` can ask that every shot is inside an open cell, at human height,
+aimed at the room it stands in, more than a metre and a half from its subject, and not inside a piece of furniture.
+
+`scene.cinema(shot)` puts the camera where the shot says and hides the iPod and the torch, which are children of the
+camera and would otherwise hang in the middle of the frame. The camera is aimed with pitch and yaw, the same
+convention as the walking body, not with `lookAt`: one way of looking, for the eyes and for the film. The fog, the
+lamps, the silhouette and the sky all follow the shot's eye, because the point you look from is one point: if the
+fog stayed the body's, a shot would show a room with another room's fog.
+
+Inside a shot the HUD goes quiet (it talks about the body, which is still in the shop), the torch clock stops, the
+music keeps playing, and any key or click goes to the next step; Esc skips the rest. When the strip closes the
+opening two lines arrive, the pointer locks, and the walk begins. The strip has no buttons on purpose: the game in
+hand has none, and `scripts/smoke-help.mjs` counts the buttons in the page.
+
 ## The command bar and the help panel
 
 `js/station/commands.js` is a single table: thirteen rows with the keys to show, the description, an optional note,
@@ -935,6 +956,29 @@ which is what happened at 1.6 m of deck around the basins: the body passed, the 
 the bot stopped forty metres short of the door. The deck is 2.5 m now, and the bot needed two fixes of its own
 (lookahead shortened after a jam, sideways slide instead of pushing against the rim) before the three laps ran
 clean.
+
+## Two measures, not one
+
+`SIZES` in `world.js` says how a piece is *drawn*: it is what the decorator receives, and it
+decides proportions. The space it occupies is in `js/station/bounds.js`, measured on the built object: `npm run
+bounds` builds every kind with the real decorator, walks the group with three's own maths (position, rotation,
+scale, down the whole chain) and writes the local box, one centimetre up so the collider always contains the
+wood. `npm run check` redoes the measurement and complains if the file no longer agrees with `decor.js`, the way
+`npm run fonts` guards the font sheet.
+
+The two numbers used to be one, and that was the worst bug in the walk. On ninety kinds, fifty-seven were more than
+six centimetres away from their own declaration and thirty-six more than fifteen. Read one way it was air walls:
+the bin declared ninety centimetres and drawn forty-eight, the stack of chairs declared one metre twenty and drawn
+sixty-four, so the body stopped twenty centimetres from the sheet metal. Read the other way it was furniture inside
+furniture: the open crate of the shop drawn two metres fifty-seven inside a niche of one metre thirty-five, and its
+collider letting it into the wall and into the piece next to it. `footprint(item)` now reads the measured box,
+rotates its four corners (the box is not symmetric: a rake has its handle on one side) and scales it when the
+placement asks for a piece of a different size, which is how a nave pew is three metres forty and not four.
+
+What the measurement found on the way: the column stuck thirteen centimetres out on every side (the plinth was
+eating three pews out of six in a nave), the crate's flaps opened ninety-five centimetres each, the zen garden's
+hedge ran twenty centimetres into the wall. Three tests hold the line: the collider is the shape you see, no prop
+crosses into a wall, and every sleeve can be seen from the floor in front of it.
 
 ## The catalogue is the map, and the room is the album
 
