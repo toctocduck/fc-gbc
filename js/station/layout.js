@@ -184,14 +184,23 @@ export function generateStation({
     return placed;
   };
 
-  // Il negozio: il tronco. Largo quanto il braccio centrale, cosi' le tre
-  // uscite cadono una a sinistra, una in mezzo e una a destra.
+  // Il negozio: il tronco, e una stanza sola. Prima era largo quanto il braccio
+  // centrale -- 105 x 12,8 m, milleduecento metri quadri con due lampade -- e
+  // non era un negozio, era una sala d'attesa buia. Adesso e' largo
+  // `entranceWidth` celle e profondo tre, e sotto ha l'atrio.
+  const middleX0 = armX0(1, width);
+  const middleX1 = middleX0 + width - 1;
+  const shopWidth = Math.max(4, Math.min(width - 2, ROUTE.entranceWidth));
+  const shopX0 = middleX0 + Math.floor((width - shopWidth) / 2);
+  const shopX1 = shopX0 + shopWidth - 1;
   const shop = pushRoom({
     band: -1,
     slot: 0,
-    cells: { x0: armX0(1, width), y0: 1, x1: armX0(1, width) + width - 1, y1: shopDepth },
-    width,
-    height: shopDepth,
+    // Una fila di muro sotto, poi l'atrio: il negozio e' una stanza, non un
+    // passaggio che il traffico attraversa.
+    cells: { x0: shopX0, y0: 1, x1: shopX1, y1: shopDepth - 1 },
+    width: shopWidth,
+    height: shopDepth - 1,
     corridor: false,
     outdoor: false,
     shop: true,
@@ -199,8 +208,33 @@ export function generateStation({
   });
   order.push(shop.index);
 
-  // I due corridoi d'ingresso: escono dai fianchi del negozio e corrono sopra i
-  // bracci laterali. Sono corridoi veri, una cella di profondita'.
+  // L'atrio: una fascia di una cella sotto il negozio, larga quanto il braccio
+  // centrale, da cui partono le tre uscite. Il negozio resta piccolo perche' e'
+  // l'atrio a smistare, non lui.
+  const foyer = pushRoom({
+    band: -1,
+    slot: 0,
+    cells: { x0: middleX0, y0: shopDepth + 1, x1: middleX1, y1: shopDepth + 1 },
+    width,
+    height: 1,
+    corridor: true,
+    outdoor: false,
+    shop: false,
+    arm: -1,
+  });
+  order.push(foyer.index);
+
+  // La porta del negozio: al centro, sulla fila di muro fra lui e l'atrio.
+  doors.push({
+    x: Math.floor((shopX0 + shopX1) / 2),
+    y: shopDepth,
+    axis: 'z',
+    band: -1,
+    between: [shop.index, foyer.index],
+  });
+
+  // I due corridoi d'ingresso: escono dall'atrio e corrono sopra i bracci
+  // laterali. Sono corridoi veri, una cella di profondita'.
   const sideRooms = [];
   [0, 2].forEach((armIndex) => {
     if (armIndex >= arms) return;
@@ -208,7 +242,7 @@ export function generateStation({
     const corridor = pushRoom({
       band: -1,
       slot: 0,
-      cells: { x0, y0: shopDepth, x1: x0 + width - 1, y1: shopDepth },
+      cells: { x0, y0: shopDepth + 1, x1: x0 + width - 1, y1: shopDepth + 1 },
       width,
       height: 1,
       corridor: true,
@@ -219,14 +253,14 @@ export function generateStation({
     });
     sideRooms.push(corridor);
     order.push(corridor.index);
-    // La porta dal negozio al corridoio, sul fianco.
+    // La porta dall'atrio al corridoio, sul fianco.
     const west = armIndex < 1;
     doors.push({
       x: west ? x0 + width : x0 - 1,
-      y: shopDepth,
+      y: shopDepth + 1,
       axis: 'x',
       band: -1,
-      between: [shop.index, corridor.index],
+      between: west ? [foyer.index, corridor.index] : [corridor.index, foyer.index],
     });
   });
 

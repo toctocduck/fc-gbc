@@ -30,9 +30,14 @@ export const THEMES = [
     floor: 0x1b1526,
     ceil: 0x120d19,
     light: 0xffc27a,
-    intensity: 22,
-    distance: 14,
-    height: 4.4,
+    // Una stanza piccola non ha bisogno di una lampada da capannone: con 18 e
+    // dodici metri di getto il banco si vede e il resto resta in penombra, che
+    // era la luce della prima versione.
+    intensity: 18,
+    distance: 12,
+    // Basso come allora: un negozio, non una galleria. 3,6 e' il minimo che
+    // lascia stare la vetrina (1,5 + 1,8) sotto il soffitto.
+    height: 3.6,
     props: ['desk', 'sign', 'window'],
   },
   {

@@ -85,15 +85,21 @@ The plan is not a file of coordinates: it is a function of `ROUTE.arms` (3) and 
 releases one room per release does not hold up: the route would grow to hundreds of metres and every release would
 move the map under the feet of whoever had learned it. The discography lives in the iPod, not in the number of rooms.
 
-The route is a hand, not a line: the shop at the top, as wide as the middle arm, one corridor leaving each of its
-sides, and three independent arms below, side by side. `generateArm` builds one arm in its own local coordinates
-(1..width, 1..height) exactly as the old single route was built, and `generateStation` translates it into its slot
-and adds the door that joins the corridor to the first room. The grid is therefore `2 + arms * armWidth + (arms - 1)`
-cells wide: 103x58, not the 33x58 of a single arm.
+The route is a hand, not a line: the shop at the top, an antechamber one cell deep and as wide as the middle arm,
+one corridor leaving each side of that antechamber, and three independent arms below, side by side. The shop used to
+be as wide as the arm, because it was what handed out the three exits: 105 x 12.8 m, 1352 square metres of shop with
+a 4.4-metre ceiling and two lamps, which is not a shop but a dark waiting room. Now the shop is `entranceWidth` cells
+wide and three deep -- 12.8 x 9.6 m, one lamp, a 3.6-metre ceiling -- and the antechamber below it is what branches:
+you step out of the shop into a corridor the length of the whole arm, and the two side arms leave from its two ends.
+`generateArm` builds one arm in its own local coordinates (1..width, 1..height) exactly as the old single route was
+built, and `generateStation` translates it into its slot and adds the door that joins the corridor to the first
+room. The grid is therefore `2 + arms * armWidth + (arms - 1)` = 103 cells wide and 59 tall, against the 33 of a
+single arm.
 
-The numbers: 177 rooms, 176 doors, 42 bands. As the crow flies the arms are 1475, 1341 and 1378 m; on foot, measured
-by the bot with the real collisions, 1797, 1646 and 1689 m, which at `WALK` (1.7 m/s) is 17.6, 16.1 and 16.6
-minutes. Twelve wings per arm were not a guess either: the binding constraint with three arms is the height of the
+The numbers: 178 rooms, 177 doors, 42 bands. As the crow flies the arms are 1473, 1340 and 1382 m; on foot, measured
+by the bot with the real collisions, 1796, 1645 and 1694 m, which at `WALK` (1.7 m/s) is 17.6, 16.1 and 16.6
+minutes. The antechamber costs one room and about a hundred and forty meshes and moves the arms by a metre: it is
+the price of a shop you can see across. Twelve wings per arm were not a guess either: the binding constraint with three arms is the height of the
 grid, not the standing room, and twelve is where each arm still clears sixteen minutes on foot while the whole plan
 stays inside 140 m per arm.
 
@@ -584,7 +590,7 @@ the scene with `motion: false`, so the path without the bob is not code that nev
 One function, `pointFree(x, z, radius)` in `js/station/world.js`, decides whether a point can be walked on: wall
 cells, the footprints of solid furniture (`SOLIDS`), door jambs (`DOOR_CHEEKS`), the pool. It is used by movement
 (`sim.js`), by world validation and by the simulated run (`scripts/headless-station.mjs`), which does a flood fill
-on a half-metre grid with the same function, checks that all 177 rooms have at least one reachable point, and then
+on a half-metre grid with the same function, checks that all 178 rooms have at least one reachable point, and then
 walks one full lap per arm: to the exit of that arm, up close, looking at it, and back to the shop through
 `backToStart`, plus one return on foot so the arms are not one-way streets. Then it walks out to the shore on the
 same flood fill, because the sand is part of the same map: it walks from the shop to a metre and a half from the

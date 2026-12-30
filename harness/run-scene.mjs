@@ -708,7 +708,7 @@ const budget = (() => {
 
 // Le geometrie sono scese da 8.512 a 583 quando si e' smesso di costruirne una
 // per arredo: il tetto scende con loro, altrimenti il guadagno non e' protetto.
-const CEILING = { meshes: 8800, geometries: 700, materials: 4000 };
+const CEILING = { meshes: 9000, geometries: 700, materials: 4000 };
 // Le mesh istanziate che ci sono non devono sparire: i muri, i parapetti, i
 // battiscopa, i dorsi dei libri e le palline sono l'unica cosa che oggi non
 // costa una chiamata a testa, e tornare indietro sarebbe un peggioramento.

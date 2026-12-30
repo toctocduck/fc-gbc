@@ -24,7 +24,12 @@ export const ROUTE = {
   armWidth: 33,       // celle di larghezza di un braccio (105 m)
   shopDepth: 4,       // righe del negozio: una sala larga, non un corridoio
   minWidth: 4,        // celle minime di larghezza di una stanza
-  entranceWidth: 6,   // il negozio all'ingresso e' piu' largo: ci sta il banco
+  // Il negozio e' una stanza, non una fascia: quattro celle di larghezza e tre
+  // di profondita' (12,8 x 9,6 m), con l'atrio sotto che smista le tre uscite.
+  // Prima era largo quanto l'intero braccio centrale -- 105 x 12,8 m, milledue-
+  // cento metri quadri con due lampade -- e sembrava una sala d'attesa, non un
+  // negozio di dischi.
+  entranceWidth: 4,
   approach: 3,        // stanze fra una fascia e la successiva, prima di un'altra sala
   tail: 2,            // stanze dopo l'ultima sala, fino alla porta in fondo
   corridorDepth: 1,   // una fascia di corridoio e' profonda una cella (3.2 m)
@@ -86,12 +91,15 @@ export function armX0(index, width = ROUTE.armWidth) {
 
 // La riga in cui comincia la prima fascia di ogni braccio: sotto il negozio,
 // con una riga di muro in mezzo.
+// Sotto il negozio ci sono due file: quella di muro con la sua porta, e l'atrio
+// che smista. I bracci cominciano dopo, oltre la fila di muro dei loro ingressi.
 export function armsY0(shopDepth = ROUTE.shopDepth) {
-  return shopDepth + 2;
+  return shopDepth + 3;
 }
 
 // Quante stanze in tutto, negozio e corridoi d'ingresso compresi. Serve ai test
 // e alle statistiche, non alla geometria.
 export function stationRooms(wings = ROUTE.wings, arms = ROUTE.arms) {
-  return 1 + (arms - 1) + arms * roomsNeeded(wings);
+  // Il negozio, l'atrio, i corridoi d'ingresso dei bracci laterali, e i bracci.
+  return 2 + (arms - 1) + arms * roomsNeeded(wings);
 }
