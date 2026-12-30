@@ -332,7 +332,7 @@ ok(roomAt(centre.x, centre.z) === room, 'la stanza al centro del locale e quella
 const { TONES, TONE_NAMES, AMBIENT, QUIET, toneFor, checkTone, SHORE_TONE } = await import('../js/station/roomtone.js');
 const { THEMES } = await import('../js/station/themes.js');
 
-equal(TONE_NAMES.length, 6, 'sei famiglie di stanze');
+equal(TONE_NAMES.length, 8, 'otto famiglie di stanze');
 TONE_NAMES.forEach((name) => {
   const problems = checkTone(TONES[name]);
   equal(problems.join('; '), '', `il profilo ${name} sta nei limiti`);
@@ -371,10 +371,23 @@ const pit = ROOMS.find((room) => room.theme.ballPit);
 if (pit) equal(toneFor(pit), TONES.soft, 'un parco giochi suona come palline');
 const outdoor = ROOMS.find((room) => room.outdoor);
 if (outdoor) equal(toneFor(outdoor), TONES.open, 'un cortile suona come l aperto');
+// Le due sale coi tendaggi: la stessa pianta, due suoni opposti. La nera e' la
+// piu' sorda del gioco, la bianca una delle piu' lunghe, e nessuna delle due
+// suona come una sala.
+const black = ROOMS.find((room) => room.theme.id === 'salottonero');
+const white = ROOMS.find((room) => room.theme.id === 'salottobianco');
+if (black && white) {
+  equal(toneFor(black), TONES.velvet, 'il salotto nero suona di stoffa');
+  equal(toneFor(white), TONES.stone, 'il salotto bianco suona di pietra');
+  ok(TONES.velvet.decay < TONES.hall.decay, 'la stanza coi tendaggi coda piu corta di una sala');
+  ok(TONES.stone.decay > TONES.hall.decay, 'il salotto bianco coda piu lunga di una sala');
+  ok(TONES.velvet.toneHz < TONES.stone.toneHz, 'la stanza nera non e piu sorda della bianca');
+  ok(TONES.velvet.highHz >= 80, 'il ronzio della stanza nera non e la corrente');
+}
 const corridor = ROOMS.find((room) => room.corridor);
 if (corridor) equal(toneFor(corridor), TONES.narrow, 'un corridoio suona stretto');
 const hall = ROOMS.find((room) => !room.corridor && !room.outdoor && !room.theme.basin
-  && !room.theme.ballPit && room.theme.id !== 'cattedrale');
+  && !room.theme.ballPit && !room.theme.curtain && room.theme.id !== 'cattedrale');
 if (hall) equal(toneFor(hall), TONES.hall, 'una sala suona come una sala');
 equal(toneFor(null), TONES.hall, 'senza stanza si sente la sala');
 equal(SHORE_TONE, TONES.open, 'la riva suona come l aperto');

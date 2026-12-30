@@ -547,8 +547,9 @@ raises the synthetic hum.
 
 That hum now has the character of the place, which is what the command claimed and did not do: the two sines were
 54 and 81.5 Hz in every room of the game, so holding C told you the key worked and nothing about where you were.
-`js/station/roomtone.js` derives six families from what the room already is — a cathedral is a vault, a theme with a
-basin is water, a ball pit absorbs, an outdoor room is open, a corridor is narrow, everything else is a hall — and
+`js/station/roomtone.js` derives eight families from what the room already is — a cathedral is a vault, a theme with a
+basin is water, a ball pit absorbs, a room hung with curtains is velvet or stone, an outdoor room is open, a corridor
+is narrow, everything else is a hall — and
 each family carries the two frequencies, where the low-pass cuts, how loud the room gets while listening, how long
 the tail is and how dark. `main.js` calls `audio.setRoom(toneFor(room))` when the room under your feet changes, and
 `setRoom` ramps the filter and both oscillators over about a second, so crossing a doorway changes what you hear
@@ -559,8 +560,15 @@ stays where it was, otherwise every doorway would click.
 as long as its `decay`, fed to a `ConvolverNode`. A cathedral rings for 3.4 seconds, a ball pit for 0.28. No file,
 no licence, and `Math.random` there is fine because a tail is not a thing to reproduce. Where the browser has no
 `createConvolver` the burst plays dry, which is worse but still answers the key. The numbers are checked by
-`npm run test:mechanics` (`checkTone` on all six, one family per theme, the ordering of the tails); the audible
+`npm run test:mechanics` (`checkTone` on all eight, one family per theme, the ordering of the tails); the audible
 result is not checked by anything, and is the one thing to judge by ear.
+
+The two curtained rooms are the pair where the sound does the most work, because they are the same plan: the red one
+is `velvet` — 60 and 90 Hz, which is the lamp, a filter at 200 Hz and a tail of 0.62 seconds, the driest room in the
+game — and the white one is `stone`, 540 Hz and 2.85 seconds. The rule that picks between them is the luminance of
+the curtain colour, not an id: dark absorbs, pale reflects, which is the rule the rooms already announce with their
+palette. `smoke-mechanics.mjs` checks that no family shares a tail with another, that velvet is shorter than a hall
+and stone longer, and that every theme still lands in a family.
 
 The fourth effect has no module: `scene.markVisited(id)` lowers to 84 per cent the lamps of the room just left, and
 `main.js` calls it when the id of the room under the feet changes.

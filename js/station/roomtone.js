@@ -55,6 +55,23 @@ export const TONES = {
     lowHz: 48, highHz: 72, toneHz: 560,
     presence: 0.09, decay: 0.35, damp: 0.55, falloff: 4.6, beat: 0.03,
   },
+  // Le pareti di stoffa, cioe' il salotto nero: il velluto mangia gli acuti e
+  // accorcia la coda, quindi resta il ronzio della lampada — 60 e 90 Hz, che e'
+  // la corrente — e nient'altro. E' la stanza piu' silenziosa del gioco, ed e'
+  // l'unica in cui "silenzio" non vuol dire "niente": vuol dire una cosa sola.
+  velvet: {
+    label: 'curtained room',
+    lowHz: 60, highHz: 90, toneHz: 200,
+    presence: 0.15, decay: 0.62, damp: 0.68, falloff: 3.2, beat: 0,
+  },
+  // Il salotto bianco: le stesse tende, ma il doppio dell'altezza e il pavimento
+  // di pietra, quindi la coda torna — due secondi e mezzo, chiari. La differenza
+  // fra le due sale si sente prima di capire perche'.
+  stone: {
+    label: 'stone room',
+    lowHz: 62, highHz: 93, toneHz: 540,
+    presence: 0.1, decay: 2.85, damp: 0.18, falloff: 1.9, beat: 0.04,
+  },
   // Le palline: tutto assorbito, la coda muore subito e non torna niente.
   soft: {
     label: 'ball pit',
@@ -75,6 +92,15 @@ export function toneFor(room) {
   if (theme.id === 'cattedrale') return TONES.vault;
   if (theme.ballPit) return TONES.soft;
   if (theme.basin) return TONES.water;
+  // I tendaggi: la stoffa sta bassa in tutte e due le sale, e a distinguerle e'
+  // la luminanza del velluto — scuro vuol dire assorbe, chiaro vuol dire rimanda.
+  // Non e' acustica da manuale, e' la regola che il posto gia' dichiara con i
+  // colori: una stanza nera e una stanza bianca non possono suonare uguali.
+  if (theme.curtain) {
+    const hex = theme.curtain.color;
+    const light = (((hex >> 16) & 0xff) * 0.299 + ((hex >> 8) & 0xff) * 0.587 + (hex & 0xff) * 0.114) / 255;
+    return light < 0.35 ? TONES.velvet : TONES.stone;
+  }
   if (room.outdoor) return TONES.open;
   if (room.corridor || theme.low) return TONES.narrow;
   return TONES.hall;
