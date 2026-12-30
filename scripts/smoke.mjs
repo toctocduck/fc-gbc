@@ -1110,7 +1110,11 @@ await testAsync('every generated prop has a drawing, and every theme a prop that
   });
   STATION_PROPS.filter((prop) => prop.kind === 'sign' && prop.text !== 'EXIT?').forEach((prop) => {
     const room = STATION_ROOMS.find((entry) => entry.id === prop.room);
-    assertEqual(prop.text, room.theme.sign, `cartello di ${prop.room}: non e' la sensazione del tema`);
+    // Da quando il catalogo e' la mappa, il cartello di una stanza dice il nome
+    // della release che ci abita: la stanza si annuncia. Dove la release non c'e'
+    // (corridoi, cortili, negozio) resta la parola del tema.
+    const wanted = room.release ? room.label : room.theme.sign;
+    assertEqual(prop.text, wanted, `cartello di ${prop.room}: non e' quello che ci abita`);
     if (room.theme.id === 'shop') return;
     assert(prop.text !== room.theme.label, `cartello di ${prop.room}: dice il tipo di ambiente`);
   });

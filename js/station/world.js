@@ -1,6 +1,7 @@
 // Il mondo come dato: pianta delle stanze, celle aperte, muri, porte, terminali
 // d'ascolto, arredi e luci. Nessuna dipendenza dal rendering, cosi' i test
 // possono percorrerlo davvero senza browser.
+import { shelves } from './shelves.js';
 import { CELL, DOOR_WIDTH, FOG_DENSITY, LAYOUT_SEED, RADIUS, SHOP, WALL_H } from './config.js';
 import { ROUTE } from './plan.js';
 import { CORRIDOR_THEMES, HALL_THEMES, OUTDOOR_THEMES, THEME_BY_ID } from './themes.js';
@@ -394,6 +395,68 @@ export const ROOMS = LAYOUT.rooms.map((room) => {
     rect,
     center: { x: mid(rect.x0, rect.x1), z: mid(rect.z0, rect.z1) },
   };
+});
+
+// ------------------------------------------------ il catalogo diventa la mappa
+// Ogni stanza e' una release, e ogni release prende un numero di stanze
+// proporzionale ai suoi minuti: il conto e' in shelves.js, qui si applica.
+//
+// Si applica DOPO che le stanze hanno un tema e un'altezza, perche' la release
+// riscrive tutte e due le cose: l'etichetta della stanza diventa il titolo, e il
+// soffitto diventa la durata (i minuti di quella parte divisi per sei, con un
+// minimo di 3,2 m). Un album di ottantasette minuti in nove stanze ha parti da
+// dieci minuti, quindi stanze da cinque metri: un singolo da tre minuti e' un
+// sottoscala da 3,2. Camminando, il soffitto racconta quanto dura il disco.
+// Solo le stanze vere prendono una release: i corridoi restano corridoi e i
+// cortili restano cortili. Un corridoio intitolato a un disco sarebbe una
+// etichetta appiccicata a un passaggio, e un cortile non ha soffitto da
+// raccontare.
+const releaseable = (index) => {
+  const room = ROOMS[index];
+  return room && room.arm >= 0 && !room.corridor && !room.outdoor && !room.shop;
+};
+const ARM_ORDER = [0, 1, 2].map((arm) => LAYOUT.order
+  .filter((index) => LAYOUT.rooms[index].arm === arm && releaseable(index)));
+const SHELVES = shelves({ arms: ARM_ORDER.length, roomsPerArm: ARM_ORDER.map((list) => list.length) });
+SHELVES.forEach((shelf, arm) => {
+  const walk = ARM_ORDER[arm];
+  let cursor = 0;
+  shelf.forEach(({ record, rooms }) => {
+    const share = record.minutes / rooms;
+    for (let part = 0; part < rooms; part += 1) {
+      const room = ROOMS[walk[cursor]];
+      cursor += 1;
+      if (!room) throw new Error(`catalogo: il braccio ${arm} ha meno stanze di quelle assegnate`);
+      room.release = {
+        index: record.index,
+        title: record.title,
+        year: record.year,
+        tracks: record.tracks,
+        minutes: record.minutes,
+        cover: record.cover,
+        permalink: record.permalink,
+        part,
+        parts: rooms,
+      };
+      // Il nome della stanza e' la release: entrando, il gioco dice dove sei.
+      // Le suite di piu' stanze si numerano come i lati di un disco.
+      room.label = part === 0 ? record.title : `${record.title} / ${part + 1}`;
+      room.signText = room.label;
+      // Il soffitto racconta la durata, e la prima stanza della suite e' la piu'
+      // alta: si entra in una sala e si prosegue in stanze piu' basse, che e'
+      // come sta insieme un disco (la copertina davanti, i solchi dietro).
+      // La cattedrale resta alta come l'ha fatta il tema: le vetrate sono
+      // tagliate per quel soffitto (2,6 + 3,4 m) e senza di lui spariscono.
+      // Per tutte le altre stanze il soffitto racconta la durata.
+      if (room.theme.id !== 'cattedrale') {
+        const height = 3.2 + share / 12 + (rooms > 1 && part === 0 ? 1.2 : 0);
+        room.height = Math.max(3.2, Math.min(WALL_H - 0.6, height));
+      }
+    }
+  });
+  if (cursor !== walk.length) {
+    throw new Error(`catalogo: braccio ${arm}, ${cursor} stanze assegnate su ${walk.length}`);
+  }
 });
 
 const ROOM_BY_ID = new Map(ROOMS.map((room) => [room.id, room]));
@@ -1237,7 +1300,7 @@ function buildProps(room) {
       // scivolo da 5,2 m in una stanza da 5,4 passava la chioma nel solaio.
       height: size.full ? room.height : Math.min(size.height, room.height - 0.3),
       color: room.theme.light,
-      text: text ?? (kind === 'sign' ? room.theme.sign : null),
+      text: text ?? (kind === 'sign' ? (room.signText || room.theme.sign) : null),
       y: 0,
       side: null,
       model: size.model || null,
@@ -1619,7 +1682,71 @@ function exitProps() {
   });
 }
 
-export const PROPS = [...BASE_PROPS, ...exitProps(), ...STATUE_PROPS];
+// Una colonna per brano, nella stanza della sua parte. E' l'unica cosa che il
+// catalogo costruisce: il numero di brani si vede come architettura prima di
+// leggerlo da nessuna parte. Un singolo e' una stanza con una colonna sola; un
+// album da ventiquattro brani in tre stanze e' un colonnato da otto.
+//
+// Le colonne non si mettono davanti a una porta ne' in mezzo al passaggio: il
+// collo di bottiglia chiuso da un pilastro e' il difetto piu' facile da fare con
+// una griglia, e `validateStation` lo direbbe solo a giochi fatti.
+function releaseColumns() {
+  const list = [];
+  ROOMS.forEach((room) => {
+    if (!room.release || !room.ceiling || room.corridor || room.outdoor || room.shop) return;
+    // Niente colonne nella piscina di palline ne' nella vasca: sono buchi nel
+    // pavimento, e un pilastro che ci nasce dentro e' un arredo in mezzo
+    // all'acqua (validateStation lo dice).
+    if (room.theme.ballPit || room.basin) return;
+    const size = SIZES.column;
+    const mine = Math.ceil(room.release.tracks / room.release.parts);
+    // Sei bastano: oltre, la stanza diventa un bosco e non si legge piu' niente.
+    const count = Math.min(mine, 6);
+    const { x0, x1, z0, z1 } = room.rect;
+    const alongX = (x1 - x0) >= (z1 - z0);
+    const span = (alongX ? (x1 - x0) : (z1 - z0)) - CELL * 2;
+    if (span <= CELL * 0.5) return;
+    const roomDoors = DOORS.filter((door) => door.between.includes(room.index));
+    // Gli arredi gia' in stanza sono ostacoli: una colonna dentro il banco o
+    // dentro un chiosco e' una sovrapposizione, e validateStation la conta.
+    const taken = BASE_PROPS
+      .filter((other) => other.room === room.id)
+      .map((other) => ({
+        x: other.x,
+        z: other.z,
+        r: Math.hypot(other.width, other.depth) / 2,
+      }));
+    const mine0 = Math.hypot(size.width, size.depth) / 2 + 0.4;
+    for (let i = 0; i < count; i += 1) {
+      const t = count === 1 ? 0.5 : i / (count - 1);
+      const x = alongX ? x0 + CELL + t * span : room.center.x;
+      const z = alongX ? room.center.z : z0 + CELL + t * span;
+      if (roomDoors.some((door) => Math.hypot(door.x - x, door.z - z) < CELL * 1.5)) continue;
+      if (Math.hypot(room.center.x - x, room.center.z - z) < CELL * 0.8) continue;
+      if (taken.some((other) => Math.hypot(other.x - x, other.z - z) < other.r + mine0)) continue;
+      list.push({
+        room: room.id,
+        kind: 'column',
+        width: size.width,
+        depth: size.depth,
+        height: Math.min(size.height, room.height - 0.3),
+        color: room.theme.light,
+        text: null,
+        y: 0,
+        side: null,
+        model: null,
+        x,
+        z,
+        yaw: 0,
+      });
+    }
+  });
+  return list;
+}
+
+export const RELEASE_PROPS = releaseColumns();
+
+export const PROPS = [...BASE_PROPS, ...RELEASE_PROPS, ...exitProps(), ...STATUE_PROPS];
 
 export const SOLIDS = [
   ...DOOR_CHEEKS.map((cheek) => ({ ...cheek, kind: 'spalla' })),

@@ -602,6 +602,35 @@ the bot stopped forty metres short of the door. The deck is 2.5 m now, and the b
 (lookahead shortened after a jam, sideways slide instead of pushing against the rim) before the three laps ran
 clean.
 
+## The catalogue is the map, and the room is the album
+
+The station has sixty real rooms — not one hundred and seventy-eight: the rest are corridors, courtyards and
+doorways, which are the joints of a building and not places you live in. The catalogue has fifty-nine releases. The
+two numbers are one apart, and that is not a coincidence to be arranged: it is the whole design. One release, one
+room, in catalogue order, three arms of twenty.
+
+What is derived from the data, and why it is not decoration:
+
+- **the ceiling is the duration.** `3.2 + minutes / 12`, never below 3.2 m and never above the wall height. A
+  three-minute single is a closet you can stand up in; `A Found Box` at eighty-seven minutes is seven metres of air.
+  The cathedral keeps its own height regardless: its stained glass is cut for 2.6 + 3.4 m, and letting the
+  catalogue lower that ceiling would mean a cathedral with no windows — which is what happened on the first run,
+  and what the test now checks.
+- **the columns are the tracks.** One per track, capped at six per room, and never in front of a door or inside the
+  furniture already there. A single is a room with one column; an album split over two rooms is a colonnade. The
+  count is architecture before it is a number anywhere.
+- **the sign is the title, and the room's name is the title.** Entering a room announces the release, because the
+  label already existed and was saying `HOSPITAL WARD` in the middle of an album.
+- **the longest release in an arm gets two rooms.** Not a rule about suites: the largest-remainder allocation in
+  `js/station/shelves.js` gives the extra room to whoever has the most minutes, and the two parts come out numbered
+  in walking order (`Voyages`, `Voyages / 2`).
+
+`js/station/records.js` is generated from `data/catalog.json` by `npm run records` and committed, because the plan
+is static data built at import time and cannot wait for a fetch. `scripts/smoke-records.mjs` compares the two, so a
+regenerated catalogue that nobody propagated fails the suite instead of quietly leaving the map a catalogue behind.
+The allocation is largest-remainder, so the room count adds up exactly: a map with a spare room or a release with
+no door is a broken map, not an approximation.
+
 ## What can be shoved, and why it is not all of it
 
 Seventeen props are rigid bodies: the shop's umbrella stand and the two crates of records that arrived the day
