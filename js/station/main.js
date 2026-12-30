@@ -8,7 +8,9 @@
 import { KEYS, RES, RUN, TURN } from './config.js';
 import { SPAWN, validateStation, roomAt, inShore, ROOMS, COLLECTION } from './world.js';
 import { RECORDS } from './records.js';
-import { createViewer, stepViewer, focusExit, focusSleeve, focusSlot, backToStart } from './sim.js';
+import {
+  createViewer, stepViewer, focusExit, focusSleeve, focusSlot, backToStart, focusSeat, sit, standUp,
+} from './sim.js';
 import { createHud } from './hud.js';
 import { createStationAudio } from './audio.js';
 import { createPlaylist, toM3U, m3uFileName } from './playlist.js';
@@ -149,6 +151,7 @@ let saidListHint = false;
 // La busta appesa: si spiega una volta, la prima volta che se ne vede una che
 // non hai ancora preso. Un avviso per ogni stanza sarebbe una tiritera.
 let saidSleeveHint = false;
+let saidSeatHint = false;
 // Quanti giri: ogni porta di fondo riporta al negozio, e il conto dice che il
 // giro e' finito senza che il gioco sia finito.
 let laps = 0;
@@ -512,6 +515,33 @@ function useWall() {
   return true;
 }
 
+// Sedersi non e' un tasto in piu': e' INVIO su una seduta, come sulle buste e
+// come sulle porte. Sta in mezzo alle due perche' un salotto non ha porte, e chi
+// guarda una poltrona non sta guardando un muro.
+//
+// Da seduti INVIO alza: il gesto e' lo stesso e il significato lo dice il posto
+// in cui ti trovi, che e' come funziona una stanza vera.
+function useSeat() {
+  if (viewer.seat) {
+    standUp(viewer);
+    audio.blip(360, 0.05);
+    hud.toast('up. the room is still here');
+    return true;
+  }
+  const seat = focusSeat(viewer);
+  if (!seat) return false;
+  sit(viewer, seat);
+  audio.blip(480, 0.05);
+  // Un avviso solo la prima volta: dopo, la poltrona si spiega da sola.
+  if (!saidSeatHint) {
+    saidSeatHint = true;
+    hud.toast('sitting down. ENTER to get up, or take a step');
+  } else {
+    hud.toast('sitting down');
+  }
+  return true;
+}
+
 function useExit() {
   if (hud.isOpen()) return false;
   const focus = focusExit(viewer);
@@ -685,6 +715,11 @@ function updatePrompt(now) {
   // sparisce quando il gesto e' stato capito: chi ha gia' guardato trascinando
   // non ha bisogno di leggere ancora come si guarda.
   let hint = focus ? 'ENTER: BACK TO THE SHOP' : '';
+  // Seduti lo dice sempre, perche' e' l'unica uscita da uno stato in cui non si
+  // cammina: un gioco che ti chiude in una poltrona senza dire come uscirne e'
+  // un gioco che ti ha intrappolato.
+  if (!hint && viewer.seat) hint = 'ENTER: STAND UP';
+  if (!hint && !viewer.seat && focusSeat(viewer)) hint = 'ENTER: SIT DOWN';
   // Poi la spinta: solo se c'e' davvero qualcosa nel cono, e solo se il motore
   // fisico e' arrivato. Un tasto che non fa niente e' peggio di un tasto che non
   // si sa di avere.
@@ -707,7 +742,16 @@ function frame(now) {
   // griglia dei muri piu' quello che la fisica dice di avere davanti adesso. E
   // la fisica avanza solo se il giocatore sta cercando di camminare, altrimenti
   // resterebbe a spingere un oggetto appoggiato a un muro per l'eternita'.
-  const want = hud.isOpen() ? null : intent();
+  let want = hud.isOpen() ? null : intent();
+  // Da seduti il primo passo e' il gesto che ti rimette in piedi: non si
+  // scivola fuori dalla poltrona camminando, ci si alza e poi si cammina. Il
+  // frame che alza non cammina, altrimenti il corpo farebbe due metri in un
+  // istante.
+  if (want && viewer.seat && (want.forward || want.strafe)) {
+    standUp(viewer);
+    audio.blip(320, 0.04);
+    want = null;
+  }
   if (want) stepViewer(viewer, want, dt, physics ? physics.blocked : null);
   if (physics && !hud.isOpen()) {
     const here = roomAt(viewer.x, viewer.z);
@@ -851,10 +895,13 @@ window.addEventListener('keydown', (event) => {
       startListening();
       return;
     }
-    // Prima quello che si ha davanti, poi la porta: se il mirino e' su una busta
-    // o su una casella, INVIO fa quello. Una porta davanti resta la cosa piu'
-    // importante, quindi si prova `useWall` e si ripiega su `useExit`.
-    if (!hud.isOpen() && !useWall()) useExit();
+    // Prima quello che si ha davanti, poi la porta: se il mirino e' su una busta,
+    // su una casella o su una poltrona, INVIO fa quello. L'ordine e' seduta,
+    // muro, porta: una poltrona non sta davanti a una porta, e una busta non sta
+    // davanti a una poltrona, quindi in pratica l'ordine non si vede. La porta
+    // resta l'ultima perche' e' l'unica che sposta il giocatore in un'altra
+    // stanza.
+    if (!hud.isOpen() && !useSeat() && !useWall()) useExit();
     return;
   }
   if (KEYS.volumeUp.includes(key) || KEYS.volumeDown.includes(key)) {

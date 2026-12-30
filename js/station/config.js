@@ -17,6 +17,22 @@ export const WALL_H = 7.6;      // altezza massima dei locali, i soffitti varian
 export const DOOR_WIDTH = 1.7;
 export const EYE = 1.62;        // altezza degli occhi
 
+// Sedersi. E' l'unico verbo contemplativo del gioco, quindi i numeri contano
+// meno del gesto: gli occhi scendono, il dondolio del passo sparisce, e il primo
+// passo in avanti ti rimette in piedi. Non c'e' un tasto nuovo — e' INVIO, come
+// per le porte e per le buste, perche' un gioco che insegna un tasto per ogni
+// cosa e' un gioco che si gioca leggendo.
+export const SIT = {
+  // Raggio e cono piu' larghi di quelli della busta (2,4 m e 30 gradi): una
+  // poltrona e' un oggetto grosso e basso, e se per prenderla bisogna puntarla
+  // come un francobollo non ci si siede mai.
+  reach: 3.2,
+  dot: 0.45,
+  // Altezza degli occhi da seduti, per tipo di seduta: e' l'unica differenza fra
+  // una poltrona e una sdraio, ed e' quella che fa sentire il corpo.
+  eye: { armchair: 1.16, bench: 1.02, deckchair: 0.9, chairWall: 1.0 },
+};
+
 export const WALK = 1.7;        // metri al secondo: passo lento di proposito
 export const RUN = 1.9;         // moltiplicatore con Shift: si attraversa il negozio senza annoiarsi
 export const ACCEL = 7.0;

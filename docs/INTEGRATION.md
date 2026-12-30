@@ -418,6 +418,34 @@ looking for the word. The two signs still say DISSOCIATION and FASCINANS (Otto's
 absurd objects are still a machine that asks `PLEASE SPEAK ONE AT A TIME.` and a postbox that says `RETURN TO
 SENDER. ALWAYS.`
 
+## Sitting down
+
+The walk had one verb: move. Everything else — save, torch, listen, shove — was a switch, and a room full of
+furniture you cannot use is scenery. `SIT` in `config.js` adds the second verb, and it is the only one in the game
+that is not about going somewhere.
+
+It is not a new key. `ENTER` already means "use what you are looking at", and a chair is a thing you look at, so the
+order in `main.js` is seat, wall, exit: three answers to the same gesture, chosen by what is in the cone. Two of
+them never overlap in practice — a sleeve is not in front of an armchair — and the exit stays last because it is the
+only one that moves the body to another room. Sitting down and standing up are the same key too: the meaning comes
+from where you are, which is how a room works.
+
+`SEATS` in `world.js` is not a table of positions: it filters the props that were placed, so every bench in the
+building is a seat without anyone adding it. Four kinds are seats — armchair, bench, deckchair, chairWall — and the
+only thing that differs between them is the eye height, 1.16 m for an armchair down to 0.9 m for a deckchair. That
+number is the whole feature: the eye drops, the bob stops, and the room gets a metre taller.
+
+Three rules keep it from being a trap. `stepViewer` refuses to move a seated viewer at all, so no future code path
+can slide a chair across a floor; `main.js` reads the first forward or strafe input as "stand up" and drops that
+frame's movement, so you never teleport out of a chair; `standUp` looks for a free spot between 80 cm and 1.7 m in
+front of the seat, so you do not get up inside the furniture or the wall behind it. `eyePosition` returns the seat's
+height with no bob, and the HUD is told which of the two prompts to show — sitting down is the only state where the
+way out has to stay on screen.
+
+`smoke-mechanics.mjs` walks through it: the armchair is found when looked at from the front, it is not found from
+behind (the cone is a cone), sitting snaps the body onto the seat and turns the head towards the front of it, a full
+walking intent while seated moves nothing, and standing up leaves the player on a free cell at walking height.
+
 One placement bug is worth writing down, because it is the kind that hides. The white room places its basin first
 and the columns after; with the columns first, in one arm out of three they landed near the middle of the room and
 the 3.4-metre basin found no free spot among them and was dropped in silence. Nothing failed: the room was still a

@@ -6,9 +6,9 @@
 // che comincia dove la griglia finisce: `pointFree` in world.js conosce tutte e
 // due, quindi qui non serve nessun cambio di mondo, nessuna porta che sposta, e
 // il passo e' lo stesso dal negozio all'acqua.
-import { WALK, ACCEL, FRICTION, RADIUS, EYE, EXIT_REACH, EXIT_DOT } from './config.js';
+import { WALK, ACCEL, FRICTION, RADIUS, EYE, EXIT_REACH, EXIT_DOT, SIT } from './config.js';
 import {
-  pointFree, zoneAt, SPAWN, EXITS, SLEEVE_PROPS as SLEEVES, COLLECTION,
+  pointFree, zoneAt, SPAWN, EXITS, SLEEVE_PROPS as SLEEVES, COLLECTION, SEATS,
 } from './world.js';
 
 const clamp = (value) => Math.max(-1, Math.min(1, value));
@@ -41,6 +41,16 @@ export function canStand(x, z, radius = RADIUS) {
 // prova il giro a piedi, e il bot la fisica non ce l'ha. Il controllo passa
 // quindi da qui, dove vale solo per chi cammina davvero.
 export function stepViewer(viewer, intent = {}, dt = 0.016, blocked = null) {
+  // Da seduti il corpo non cammina: il passo che riporta in piedi lo gestisce
+  // chi legge la tastiera, prima di arrivare qui. Questa riga esiste perche'
+  // nessun altro percorso (il bot del test a piedi, un futuro scivolo) possa
+  // far scivolare una sedia attraverso la stanza con sopra qualcuno.
+  if (viewer.seat) {
+    viewer.vx = 0;
+    viewer.vz = 0;
+    viewer.speed = 0;
+    return { moved: 0, speed: 0 };
+  }
   const step = Math.min(Math.max(dt, 0), 0.05);
   const forward = clamp(intent.forward || 0);
   const strafe = clamp(intent.strafe || 0);
@@ -97,6 +107,10 @@ export function stepViewer(viewer, intent = {}, dt = 0.016, blocked = null) {
 // `bounce` a zero toglie il dondolio: serve a chi ha chiesto meno movimento al
 // sistema. Il resto della camminata non cambia, la testa resta alta.
 export function eyePosition(viewer, bounce = 1) {
+  // Da seduti non c'e' ne' passo ne' dondolio: l'altezza e' quella della seduta.
+  // E' il momento in cui il gioco chiede di stare fermo, e la testa deve stare
+  // ferma davvero, se no il "contemplativo" e' solo una parola.
+  if (viewer.seat) return { x: viewer.seat.x, y: viewer.seat.eye, z: viewer.seat.z };
   const speed = viewer.speed || 0;
   const amplitude = (0.018 + Math.min(0.026, speed * 0.007)) * Math.max(0, Math.min(1, bounce));
   const sink = Math.max(0, Math.min(0.6, viewer.sink || 0));
@@ -177,6 +191,74 @@ export function focusSlot(viewer) {
 
 // Solo per i test e per il rientro dal pannello: riporta il giocatore davanti a
 // una porta senza attraversare muri.
+// La seduta piu' vicina e piu' centrata nel mirino, con lo stesso cono delle
+// buste ma piu' larga: qui non si sceglie fra due dischi sullo stesso muro, si
+// dice "quella poltrona".
+export function focusSeat(viewer) {
+  let best = null;
+  SEATS.forEach((seat) => {
+    const dot = lookAt(viewer, seat.x, seat.aimY, seat.z, SIT.reach);
+    if (dot === null || dot < SIT.dot) return;
+    if (!best || dot > best.dot) best = { ...seat, dot };
+  });
+  return best;
+}
+
+// Sedersi: il corpo va sulla seduta e la testa si gira verso l'uscita della
+// sedia, cioe' dove si guarda stando seduti — la poltrona ha lo schienale
+// dietro, quindi si guarda nel verso opposto allo schienale.
+//
+// La posizione viene presa, non solo l'altezza: senza, ci si siede "in
+// direzione di" una poltrona restando in piedi accanto, e la differenza si vede
+// subito.
+export function sit(viewer, seat) {
+  if (!seat) return false;
+  viewer.seat = {
+    x: seat.x,
+    z: seat.z,
+    eye: seat.eye,
+    kind: seat.kind,
+    room: seat.room,
+    yaw: seat.yaw,
+  };
+  viewer.x = seat.x;
+  viewer.z = seat.z;
+  viewer.vx = 0;
+  viewer.vz = 0;
+  viewer.speed = 0;
+  viewer.sink = 0;
+  // Il davanti della sedia: lo schienale e' a -z locale (decor.js), quindi il
+  // verso in cui guarda chi si siede e' +z locale, cioe' (sin, cos) dello yaw.
+  // Lo yaw del giocatore conta al contrario (guarda verso -z a zero), da cui il
+  // mezzo giro.
+  viewer.yaw = seat.yaw + Math.PI;
+  return true;
+}
+
+// Alzarsi: si cerca un posto libero davanti alla seduta, dal piu' vicino al piu'
+// lontano. Il primo tentativo e' a 80 cm, che e' dove finiscono i piedi di chi si
+// alza; se li' c'e' un muro si prova piu' avanti, e solo se non c'e' proprio
+// niente si resta sul posto — dove la regola "da dentro un oggetto si esce"
+// lascia comunque camminare.
+export function standUp(viewer) {
+  const seat = viewer.seat;
+  if (!seat) return false;
+  viewer.seat = null;
+  const fx = Math.sin(seat.yaw);
+  const fz = Math.cos(seat.yaw);
+  for (let distance = 0.8; distance <= 1.7; distance += 0.15) {
+    const x = seat.x + fx * distance;
+    const z = seat.z + fz * distance;
+    if (!canStand(x, z)) continue;
+    viewer.x = x;
+    viewer.z = z;
+    return true;
+  }
+  viewer.x = seat.x;
+  viewer.z = seat.z;
+  return true;
+}
+
 export function standBeforeExit(viewer, exit = null, distance = 0) {
   const door = exit || activeDoors()[0];
   viewer.x = door.standX + door.n.x * distance;

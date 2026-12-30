@@ -4,7 +4,7 @@
 import { shelves } from './shelves.js';
 import { RECORDS } from './records.js';
 import { localCover } from './covers.js';
-import { CELL, DOOR_WIDTH, FOG_DENSITY, LAYOUT_SEED, RADIUS, SHOP, WALL_H } from './config.js';
+import { CELL, DOOR_WIDTH, FOG_DENSITY, LAYOUT_SEED, RADIUS, SHOP, WALL_H, SIT } from './config.js';
 import { ROUTE } from './plan.js';
 import { CORRIDOR_THEMES, HALL_THEMES, OUTDOOR_THEMES, THEME_BY_ID } from './themes.js';
 import { generateStation, mulberry32 } from './layout.js';
@@ -1227,6 +1227,7 @@ const SIZES = {
 };
 
 export const PROP_SIZES = SIZES;
+
 
 // Ingombro a terra, ruotato: serve alle collisioni e a capire se due arredi si
 // pestano i piedi.
@@ -2647,3 +2648,21 @@ export const STATS = {
   minutes: +(metreWalk() / 1.7 / 60).toFixed(1),
   totalMetres: ARM_STATS.reduce((sum, arm) => sum + arm.metres, 0),
 };
+
+// Le sedute, cioe' i posti. L'elenco si costruisce dagli arredi piazzati e non
+// da una tabella a mano: se un tema mette una panca in piu', quella panca entra
+// qui da sola e diventa un posto dove sedersi. La chiave e' il tipo, perche' e'
+// il tipo che decide quanto si scende.
+export const SEATS = PROPS
+  .filter((prop) => SIT.eye[prop.kind] !== undefined)
+  .map((prop) => ({
+    room: prop.room,
+    kind: prop.kind,
+    x: prop.x,
+    z: prop.z,
+    yaw: prop.yaw || 0,
+    eye: SIT.eye[prop.kind],
+    // Dove si guarda per puntarla: il punto a meta' dello schienale, non il
+    // centro del volume, che in una poltrona e' per terra.
+    aimY: Math.min(1.1, (prop.height || 1.2) * 0.62),
+  }));

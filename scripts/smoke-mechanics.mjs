@@ -6,13 +6,13 @@ import { readFile } from 'node:fs/promises';
 import { createTorch, TORCH_DEFAULTS } from '../js/station/torch.js';
 import { placePresence } from '../js/station/presence.js';
 import { createListener } from '../js/station/listen.js';
-import { KEYS, TORCH } from '../js/station/config.js';
+import { KEYS, TORCH, SIT, EYE } from '../js/station/config.js';
 import {
   ROOMS, roomRect, roomAt, pointFree, ZONES, zoneAt,
-  SLEEVE_PROPS, COLLECTION,
+  SLEEVE_PROPS, COLLECTION, SEATS,
 } from '../js/station/world.js';
 import {
-  createViewer, stepViewer, eyePosition, focusSleeve, focusSlot,
+  createViewer, stepViewer, eyePosition, focusSleeve, focusSlot, focusSeat, sit, standUp,
 } from '../js/station/sim.js';
 
 const failures = [];
@@ -31,6 +31,65 @@ function equal(actual, expected, message) {
 function near(actual, expected, tolerance, message) {
   checks += 1;
   if (!(Math.abs(actual - expected) <= tolerance)) failures.push(`${message}: ${actual} invece di ${expected} (+-${tolerance})`);
+}
+
+// ------------------------------------------------------------------ sedersi
+// La poltrona piu' facile da provare: la prima seduta del primo salotto nero,
+// che e' il posto per cui la meccanica esiste.
+{
+  const armchair = SEATS.find((seat) => seat.kind === 'armchair');
+  ok(Boolean(armchair), 'nel mondo non c e nessuna poltrona');
+  ok(SEATS.length > 100, `le sedute sono ${SEATS.length}: gli arredi non ci sono arrivati`);
+  equal(new Set(SEATS.map((seat) => seat.kind)).has('bench'), true, 'le panche non si possono usare');
+
+  // Ci si mette davanti alla poltrona, a un metro e mezzo, guardandola.
+  const seat = armchair;
+  const front = { x: seat.x + Math.sin(seat.yaw) * 1.5, z: seat.z + Math.cos(seat.yaw) * 1.5 };
+  const viewer = createViewer({ x: front.x, z: front.z, yaw: seat.yaw });
+  const focus = focusSeat(viewer);
+  ok(focus && Math.abs(focus.x - seat.x) < 0.01 && Math.abs(focus.z - seat.z) < 0.01,
+    'guardando la poltrona da davanti non la si trova');
+
+  // Di spalle non si trova: il cono e' un cono, non un raggio.
+  const behind = createViewer({ x: front.x, z: front.z, yaw: seat.yaw + Math.PI });
+  equal(focusSeat(behind), null, 'la poltrona si trova anche guardando dall altra parte');
+
+  // Sedersi: il corpo va sulla seduta, gli occhi scendono, la testa si gira
+  // verso il davanti della sedia.
+  const before = eyePosition(viewer).y;
+  near(before, EYE, 0.001, 'prima di sedersi gli occhi non sono all altezza di cammino');
+  sit(viewer, focus);
+  near(viewer.x, seat.x, 0.001, 'seduti non si e sulla seduta (x)');
+  near(viewer.z, seat.z, 0.001, 'seduti non si e sulla seduta (z)');
+  near(eyePosition(viewer).y, SIT.eye.armchair, 0.001, 'da seduti gli occhi non scendono');
+  ok(eyePosition(viewer).y < before - 0.3, 'da seduti la testa non scende abbastanza');
+  near(viewer.yaw, seat.yaw + Math.PI, 0.001, 'seduti non si guarda verso il davanti della sedia');
+
+  // Da seduti il dondolio non c'e' e il corpo non cammina, nemmeno se qualcuno
+  // chiama `stepViewer` con un intento pieno.
+  const steady = eyePosition(viewer);
+  equal(steady.y, eyePosition(viewer).y, 'da seduti la testa dondola');
+  const startX = viewer.x;
+  const stepped = stepViewer(viewer, { forward: 1, strafe: 1, speedMul: 3 }, 0.05);
+  equal(stepped.moved, 0, 'da seduti ci si sposta');
+  near(viewer.x, startX, 0.0001, 'da seduti il corpo scivola');
+
+  // Alzarsi: si e' in piedi, su un punto libero, all altezza di cammino, e non
+  // dentro la poltrona.
+  standUp(viewer);
+  equal(viewer.seat, null, 'alzandosi la seduta resta occupata');
+  near(eyePosition(viewer).y, EYE - Math.max(0, viewer.sink), 0.06, 'in piedi gli occhi non tornano su');
+  ok(pointFree(viewer.x, viewer.z), 'alzandosi si finisce dentro un mobile o un muro');
+  ok(Math.hypot(viewer.x - seat.x, viewer.z - seat.z) > 0.5, 'alzandosi si resta seduti nello stesso punto');
+  // E si puo' camminare di nuovo.
+  stepViewer(viewer, { forward: 1 }, 0.05);
+  ok(viewer.speed > 0, 'dopo essersi alzati non si cammina');
+
+  // Alzarsi due volte non fa niente: la seconda chiamata non deve spostare il
+  // giocatore all indietro.
+  const afterX = viewer.x;
+  equal(standUp(viewer), false, 'alzarsi da in piedi non deve riuscire');
+  near(viewer.x, afterX, 0.0001, 'alzarsi da in piedi ha spostato il corpo');
 }
 
 // ------------------------------------------------------------------- torcia

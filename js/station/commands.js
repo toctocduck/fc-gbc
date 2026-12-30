@@ -72,7 +72,7 @@ export const COMMANDS = [
     commands: ['export'],
     keys: 'ENTER',
     label: 'use what you are looking at',
-    note: 'a sleeve on a wall: that record is yours. a lit sleeve in the shop wall: it plays. at the exit it takes you back',
+    note: 'a sleeve on a wall: that record is yours. a lit sleeve in the shop wall: it plays. a chair: you sit down, and a step gets you up. at the exit it takes you back',
   },
   {
     commands: ['mute'],
