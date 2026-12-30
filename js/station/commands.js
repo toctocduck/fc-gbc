@@ -71,7 +71,8 @@ export const COMMANDS = [
   {
     commands: ['export'],
     keys: 'ENTER',
-    label: 'at the exit it takes you back to the shop',
+    label: 'use what you are looking at',
+    note: 'a sleeve on a wall: that record is yours. a lit sleeve in the shop wall: it plays. at the exit it takes you back',
   },
   {
     commands: ['mute'],

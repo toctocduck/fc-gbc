@@ -7,7 +7,9 @@
 // due, quindi qui non serve nessun cambio di mondo, nessuna porta che sposta, e
 // il passo e' lo stesso dal negozio all'acqua.
 import { WALK, ACCEL, FRICTION, RADIUS, EYE, EXIT_REACH, EXIT_DOT } from './config.js';
-import { pointFree, zoneAt, SPAWN, EXITS } from './world.js';
+import {
+  pointFree, zoneAt, SPAWN, EXITS, SLEEVE_PROPS as SLEEVES, COLLECTION,
+} from './world.js';
 
 const clamp = (value) => Math.max(-1, Math.min(1, value));
 
@@ -116,6 +118,59 @@ export function focusExit(viewer) {
     const dot = (dx * fx + dz * fz) / dist;
     if (dot < EXIT_DOT) return;
     if (!best || dot > best.dot) best = { ...exit, distance: dist, dot };
+  });
+  return best;
+}
+
+// La busta appesa al muro, se la si sta guardando da vicino. Stessa geometria
+// del fuoco sulle porte, ma in tre dimensioni, perche' qui l'altezza conta: due
+// caselle una sopra l'altra sono allo stesso punto in pianta, e senza il pitch
+// si prenderebbe sempre quella in alto.
+//
+// Il cono e' stretto apposta. Su una parete di cinquantanove caselle da 25 cm,
+// un raggio largo vorrebbe dire "premi INVIO e succede qualcosa", che e' il
+// contrario di guardare.
+const REACH = 2.7;      // la busta: un oggetto, lo si tocca da vicino
+const SLOT_REACH = 3.6; // la casella: una parete, la si guarda da piu' lontano
+const AIM_DOT = 0.86; // circa trenta gradi: si guarda, non si sfiora
+
+function aim(viewer) {
+  const pitch = viewer.pitch || 0;
+  const cos = Math.cos(pitch);
+  return {
+    x: -Math.sin(viewer.yaw) * cos,
+    y: Math.sin(pitch),
+    z: -Math.cos(viewer.yaw) * cos,
+  };
+}
+
+function lookAt(viewer, x, y, z, reach) {
+  const dx = x - viewer.x;
+  const dy = y - viewer.eyeY;
+  const dz = z - viewer.z;
+  const span = Math.hypot(dx, dz);
+  if (span > reach || span < 0.2) return null;
+  const length = Math.hypot(dx, dy, dz) || 1;
+  const forward = aim(viewer);
+  return (dx * forward.x + dy * forward.y + dz * forward.z) / length;
+}
+
+export function focusSleeve(viewer) {
+  let best = null;
+  SLEEVES.forEach((sleeve) => {
+    const dot = lookAt(viewer, sleeve.x, sleeve.y + sleeve.height / 2, sleeve.z, REACH);
+    if (dot === null || dot < AIM_DOT) return;
+    if (!best || dot > best.dot) best = { ...sleeve, dot, index: sleeve.release };
+  });
+  return best;
+}
+
+export function focusSlot(viewer) {
+  let best = null;
+  COLLECTION.slots.forEach((slot) => {
+    const dot = lookAt(viewer, slot.x, slot.y, slot.z, SLOT_REACH);
+    if (dot === null || dot < AIM_DOT) return;
+    if (!best || dot > best.dot) best = { ...slot, dot };
   });
   return best;
 }

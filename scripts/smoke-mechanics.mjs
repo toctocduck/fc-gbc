@@ -9,8 +9,11 @@ import { createListener } from '../js/station/listen.js';
 import { KEYS, TORCH } from '../js/station/config.js';
 import {
   ROOMS, roomRect, roomAt, pointFree, ZONES, zoneAt,
+  SLEEVE_PROPS, COLLECTION,
 } from '../js/station/world.js';
-import { createViewer, stepViewer, eyePosition } from '../js/station/sim.js';
+import {
+  createViewer, stepViewer, eyePosition, focusSleeve, focusSlot,
+} from '../js/station/sim.js';
 
 const failures = [];
 let checks = 0;
@@ -334,6 +337,57 @@ equal(silentAudio.setRoom(TONES.vault), TONES.vault, 'la stanza si registra anch
 equal(silentAudio.tone(), TONES.vault, 'e si puo rileggere');
 equal(silentAudio.listen(true), false, 'ascoltare senza audio non fa niente');
 equal(silentAudio.event(), false, 'senza audio non c e nessun evento');
+
+// ------------------------------------------------------ il mirino sulla carta
+// Prendere un disco e' un gesto, non un passaggio: si guarda la busta e si preme
+// INVIO. Perche' il gesto esista, il mirino deve cadere sulla busta giusta — e
+// qui si sbaglia facilmente, perche' il muro dei dischi e' fatto di caselle una
+// sopra l'altra: in pianta sono nello stesso punto, e senza l'altezza si prende
+// sempre quella in alto.
+{
+  const sleeve = SLEEVE_PROPS[0];
+  const eye = 1.62;
+  // Davanti alla busta, guardandola: si prende.
+  const facing = { x: sleeve.x, z: sleeve.z + 1.4, yaw: 0, pitch: 0, eyeY: eye, bob: 0, speed: 0 };
+  const hit = focusSleeve(facing);
+  ok(hit && hit.text === sleeve.text, 'la busta davanti non si prende');
+  equal(hit && hit.index, sleeve.release, 'la busta non dice a che disco appartiene');
+  // Di spalle, alla stessa distanza: niente.
+  equal(focusSleeve({ ...facing, yaw: Math.PI }), null, 'la busta si prende anche di spalle');
+  // Da sei metri: niente. Una busta non si prende da un'altra stanza.
+  equal(focusSleeve({ ...facing, z: sleeve.z + 6 }), null, 'la busta si prende da lontano');
+  // E in aria: guardare il soffitto non e' guardare la busta.
+  equal(focusSleeve({ ...facing, pitch: 1.0 }), null, 'la busta si prende guardando il soffitto');
+
+  // Il muro: tre file, e il mirino deve distinguerle. Si mira alla casella 31
+  // (seconda fila) stando in piedi davanti alla undicesima (prima fila): il
+  // risultato deve essere la 31, che e' quella che si sta guardando.
+  const lower = COLLECTION.slots[31];
+  const above = COLLECTION.slots[11];
+  equal(above.x, lower.x, 'le due caselle di prova non sono una sopra l\'altra');
+  const standing = { x: lower.x, z: lower.z + 1.8, yaw: 0, eyeY: eye };
+  const aimed = Math.atan2(lower.y - eye, 1.8);
+  equal(focusSlot({ ...standing, pitch: aimed })?.index, lower.index,
+    'mirando una casella si prende quella sopra');
+  const up = Math.atan2(above.y - eye, 1.8);
+  equal(focusSlot({ ...standing, pitch: up })?.index, above.index,
+    'la casella in alto non risponde');
+  // Fuori portata: da cinque metri il muro non risponde. Non e' pignoleria, e' la
+  // differenza fra guardare una casella e premere INVIO in mezzo al negozio
+  // sperando che succeda qualcosa. (Spostarsi di lato non serve a provarlo: due
+  // metri piu' in la' si e' davanti a un'altra casella, e quella risponde
+  // giustamente.)
+  equal(focusSlot({ ...standing, z: lower.z + 5, pitch: aimed }), null,
+    'la casella risponde da cinque metri');
+
+  // E il gesto e' agganciato: se `useWall` sparisse, INVIO tornerebbe a fare solo
+  // le porte, e i dischi non si potrebbero piu' prendere.
+  const main = await readFile('js/station/main.js', 'utf8');
+  ok(main.includes('function useWall'), 'manca il gesto di INVIO sulle cose');
+  ok(main.includes('!useWall()) useExit()'), 'INVIO non prova prima quello che si ha davanti');
+  ok(!main.includes('found.add(room.release.index)'), 'il disco si prende ancora passando');
+  ok(main.includes('function playRelease'), 'il disco trovato non si puo far suonare');
+}
 
 if (failures.length) {
   console.error(`smoke-mechanics: ${checks - failures.length}/${checks} checks passed`);

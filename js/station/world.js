@@ -1910,6 +1910,10 @@ function releaseSleeves() {
           color: room.theme.light,
           text: room.release.title,
           year: room.release.year,
+          // L'indice della release: e' quello che il giocatore "prende" premendo
+          // INVIO davanti alla busta, ed e' la chiave della casella sul muro del
+          // negozio. Senza, la busta sarebbe solo un quadro.
+          release: room.release.index,
           // La copertina vera: quella dell'm3u (`#EXTIMG`), ma servita da qui.
           // Il file locale esiste perche' tommascroce.it non manda il permesso
           // CORS che serve a WebGL; se un giorno manca, `localCover` torna null e

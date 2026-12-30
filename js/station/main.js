@@ -8,7 +8,7 @@
 import { KEYS, RES, RUN, TURN } from './config.js';
 import { SPAWN, validateStation, roomAt, inShore, ROOMS, COLLECTION } from './world.js';
 import { RECORDS } from './records.js';
-import { createViewer, stepViewer, focusExit, backToStart } from './sim.js';
+import { createViewer, stepViewer, focusExit, focusSleeve, focusSlot, backToStart } from './sim.js';
 import { createHud } from './hud.js';
 import { createStationAudio } from './audio.js';
 import { createPlaylist, toM3U, m3uFileName } from './playlist.js';
@@ -146,6 +146,9 @@ let saidShore = false;
 // e quanti ne hai gia' in tasca la prima volta che torni al banco.
 let saidSaveHint = false;
 let saidListHint = false;
+// La busta appesa: si spiega una volta, la prima volta che se ne vede una che
+// non hai ancora preso. Un avviso per ogni stanza sarebbe una tiritera.
+let saidSleeveHint = false;
 // Quanti giri: ogni porta di fondo riporta al negozio, e il conto dice che il
 // giro e' finito senza che il gioco sia finito.
 let laps = 0;
@@ -462,6 +465,53 @@ function intent() {
 // riportano tutte al negozio, da dove si sceglie un altro braccio. La porta del
 // braccio di mezzo non compare qui: non si usa, si attraversa, perche' dietro
 // non c'e' un altro mondo ma la sabbia.
+// Il disco trovato che suona toccandolo dal muro: la collezione non e' un
+// trofeo, e' una scaffalatura che si puo' suonare. Si prende il primo brano di
+// quel disco — non un brano a caso, perche' un disco si ascolta dall'inizio.
+function playRelease(index) {
+  if (!playlist) return false;
+  const record = RECORDS[index];
+  if (!record) return false;
+  const track = playlist.tracks.find((row) => row.release === record.permalink);
+  if (!track) return false;
+  const picked = playlist.pick(track.id);
+  if (!picked) return false;
+  playTrack(picked);
+  audio.blip(720, 0.05);
+  hud.toast(`playing: ${record.title}`);
+  return true;
+}
+
+// INVIO su quello che si ha davanti, quando non e' una porta. Due cose: prendere
+// la busta di un disco, e far suonare un disco gia' preso dal muro del negozio.
+// Torna true se ha fatto qualcosa, cosi' `useExit` resta l'ultima parola e una
+// porta davanti vince sempre su un quadro.
+function useWall() {
+  const sleeve = focusSleeve(viewer);
+  if (sleeve) {
+    if (found.has(sleeve.index)) {
+      hud.toast(`already yours: ${sleeve.text}`);
+      return true;
+    }
+    found.add(sleeve.index);
+    writeFound([...found]);
+    if (scene) scene.setFound([...found]);
+    audio.blip(660, 0.06);
+    hud.toast(`took: ${sleeve.text} (${found.size}/${COLLECTION.slots.length})`);
+    return true;
+  }
+  const slot = focusSlot(viewer);
+  if (!slot) return false;
+  if (!found.has(slot.index)) {
+    // Una casella vuota e' la mappa del gioco: dice che quel disco esiste e che
+    // non l'hai ancora trovato.
+    hud.toast(`empty: ${slot.title} is still in the station`);
+    return true;
+  }
+  if (!playRelease(slot.index)) hud.toast(`${slot.title}: the catalogue is not here`);
+  return true;
+}
+
 function useExit() {
   if (hud.isOpen()) return false;
   const focus = focusExit(viewer);
@@ -588,15 +638,13 @@ function updateRoom() {
   // una cella aperta senza locale) e il carattere resta quello di prima,
   // altrimenti si sentirebbe un cambio a ogni passaggio.
   if (room) audio.setRoom(toneFor(room));
-  // Il disco si trova entrando nella sua stanza: e' l'unica cosa da "fare" che
-  // questo gioco chiede, e non chiede niente — si cammina, e la parete del
-  // negozio si riempie. Il messaggio dice quante caselle sono accese, perche' il
-  // numero e' l'unica cosa che dice che si sta andando da qualche parte.
-  if (room && room.release && !found.has(room.release.index)) {
-    found.add(room.release.index);
-    writeFound([...found]);
-    if (scene) scene.setFound([...found]);
-    hud.toast(`found: ${room.release.title} (${found.size}/${COLLECTION.slots.length})`);
+  // Il disco non si trova passando: si prende guardando la busta e premendo
+  // INVIO. Un gesto invece di un passaggio — la differenza fra raccogliere una
+  // cosa e attraversare una stanza. Qui si dice solo che la busta c'e', una volta
+  // per sessione; il resto lo fa `useWall`.
+  if (room && room.release && !found.has(room.release.index) && !saidSleeveHint) {
+    saidSleeveHint = true;
+    hud.toast('a sleeve on the wall: look at it and press ENTER to take the record');
   }
   // Uscire si sente: un cortile non e' una stanza piu' grande, e' l'unico posto
   // dove sopra la testa c'e' il cielo. Si dice una volta, senza spiegare.
@@ -803,7 +851,10 @@ window.addEventListener('keydown', (event) => {
       startListening();
       return;
     }
-    if (!hud.isOpen()) useExit();
+    // Prima quello che si ha davanti, poi la porta: se il mirino e' su una busta
+    // o su una casella, INVIO fa quello. Una porta davanti resta la cosa piu'
+    // importante, quindi si prova `useWall` e si ripiega su `useExit`.
+    if (!hud.isOpen() && !useWall()) useExit();
     return;
   }
   if (KEYS.volumeUp.includes(key) || KEYS.volumeDown.includes(key)) {
