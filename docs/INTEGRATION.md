@@ -603,7 +603,7 @@ matters: a hand object stays at the same screen fraction on every shape, 32:9 in
 
 ## The budget of the scene
 
-The scene is 11,426 meshes and 4,291 materials: props are built a piece at a time and each piece is its own mesh with
+The scene is 11,610 meshes and 4,415 materials: props are built a piece at a time and each piece is its own mesh with
 its own material, so the number of meshes and the number of draw calls are the same number. That is the ceiling on
 everything else — the lighting, the resolution, more rooms — and it was an estimate until it was measured.
 
@@ -612,7 +612,7 @@ number 300 and chair number 12 have the same measurements and lived in two buffe
 geometry by measurement and keeps it, and the 195 constructions in `decor.js` and the 59 in `scene.js` now ask for one
 instead of building one. It is safe because no geometry in the scene is modified after creation — the transformations
 live on the mesh, not on the geometry — and the sea is the one exception, because it is animated vertex by vertex, so
-it keeps its own. Measurements: 8,512 distinct geometries became 648, with the meshes unchanged. That is memory and
+it keeps its own. Measurements: 8,512 distinct geometries became 650, with the meshes unchanged. That is memory and
 load time, not draw calls: the merge by material is still to come, and it needs a palette of shared materials with
 per-vertex colour, which is the change nobody can check without looking at the screen.
 
@@ -691,6 +691,21 @@ What is derived from the data, and why it is not decoration:
 - **the longest release in an arm gets two rooms.** Not a rule about suites: the largest-remainder allocation in
   `js/station/shelves.js` gives the extra room to whoever has the most minutes, and the two parts come out numbered
   in walking order (`Voyages`, `Voyages / 2`).
+- **the sleeve hangs on the wall.** One per room, 1.15 m square, a metre and a half up: the cover of the record,
+  where you would put a picture. Until this existed the record was the room's *name*, and a name on a HUD line is
+  not a thing you can look at — the map was in the code and not on the screen. It is drawn, not loaded: the covers
+  live on tommascroce.it and that server sends no `Access-Control-Allow-Origin`, and an image without CORS cannot
+  be handed to WebGL as a texture (it can in the HUD, where it is an `<img>`, and there it is). So `sleeve.js`
+  paints the sleeve from the title: a hash picks one of six palettes, one of four motifs and a quarter turn, and
+  the drawing is the same every time you walk in. Two rooms of the same record get the same painting, which is the
+  point — the sleeve is what makes a suite one record and not two rooms that happen to share a word. The part number
+  in the corner (`2/3`) is the only thing that differs. The day the server sends that header, `sleeveTexture` in
+  `scene.js` becomes `swapMap` and the painting stays as the fallback for a slow network.
+
+  The covers were on walls once already, above the shop's terminals, and they went away with the terminals in
+  `86cd3b7`. `scripts/smoke.mjs` used to assert that the scene no longer drew them; the assertion is now reversed,
+  with the reason written next to it, because a test that says "no" without saying why becomes a rule nobody dares
+  to touch.
 
 `js/station/records.js` is generated from `data/catalog.json` by `npm run records` and committed, because the plan
 is static data built at import time and cannot wait for a fetch. `scripts/smoke-records.mjs` compares the two, so a

@@ -29,7 +29,10 @@ import {
   skylineBlocks, stationBounds, SKYLINE_COUNT, SKYLINE_MARGIN,
   NAVES, NAVE_HALF, NAVE_BAY, NAVE_CHANCEL, NAVE_PIER,
   navePoint, BRIDGES as STATION_BRIDGES, PIT_DEPTH as STATION_PIT_DEPTH,
+  SLEEVE_PROPS as STATION_SLEEVES,
 } from '../js/station/world.js';
+import { sleeveSpec, wrapTitle, hashText } from '../js/station/sleeve.js';
+import { RECORDS as STATION_RECORDS } from '../js/station/records.js';
 import {
   PROPS as SHORE_PROPS, GULLS as SHORE_GULLS, HORIZON as SHORE_HORIZON,
   WAVES as SHORE_WAVES, STATS as SHORE_STATS,
@@ -1229,7 +1232,14 @@ await testAsync('the scene builds the iPod and holds it in hand', async () => {
   assert(scene.includes('ipod.tick('), 'l iPod non viene aggiornato a ogni frame');
   assert(scene.includes('ipod.setSaved'), 'l iPod non sa se il brano e salvato');
   assert(!scene.includes('TERMINALS'), 'la scena disegna ancora i terminali');
-  assert(!scene.includes('sleeveTexture'), 'la scena disegna ancora copertine appese al muro');
+  // Le copertine appese erano sparite insieme ai terminali (86cd3b7): stavano
+  // sopra il monitor, e senza il mobile che le reggeva erano un quadro appeso al
+  // niente. Adesso tornano, ma come arredo di ogni stanza di una release, e non
+  // come parte di un terminale: la texture si disegna qui, il pannello che la
+  // appende sta in decor.js. Quindi il controllo si e' rovesciato — la copertina
+  // ci deve essere, il terminale no.
+  assert(scene.includes('sleeveTexture'), 'la copertina appesa non si disegna piu');
+  assert(scene.includes("from './sleeve.js'"), 'la scena non usa il modulo della busta');
 
   const ipod = await readFile('js/station/ipod.js', 'utf8');
   assert(ipod.includes('TubeGeometry'), 'manca il cavo delle cuffie');
@@ -2041,6 +2051,71 @@ test('on the skyway the lamps line the deck, not the void', () => {
     assert(lamps.length >= 5, `${bridge.id}: ${lamps.length} lampioni`);
     const line = lamps[0].z;
     lamps.forEach((lamp) => assert(Math.abs(lamp.z - line) < 0.01, `${bridge.id}: lampioni fuori fila`));
+  });
+});
+
+// ------------------------------------------------------------- la copertina
+// Il disco era il nome della stanza, e il nome lo diceva solo la HUD: la
+// discografia come mappa esisteva nel codice e non nello schermo. Adesso c'e'
+// una busta appesa al muro di ogni stanza, e la busta e' la stessa per tutte le
+// stanze dello stesso album.
+test('the sleeve of a record is drawn, and the same record always gets the same one', () => {
+  // Determinismo: se la copertina cambiasse a ogni partita non sarebbe una
+  // copertina, sarebbe rumore. E' la promessa che rende l'hash una scelta e non
+  // un espediente.
+  assertEqual(JSON.stringify(sleeveSpec('Voyages')), JSON.stringify(sleeveSpec('Voyages')),
+    'la busta non e\' deterministica');
+  const palettes = new Set();
+  const motifs = new Set();
+  STATION_RECORDS.forEach((record) => {
+    const spec = sleeveSpec(record.title);
+    palettes.add(`${spec.palette.paper}/${spec.palette.accent}`);
+    motifs.add(spec.motif);
+    assert(/^#[0-9a-f]{6}$/.test(spec.palette.paper), `${record.title}: fondo non valido`);
+    assert(/^#[0-9a-f]{6}$/.test(spec.palette.ink), `${record.title}: inchiostro non valido`);
+    assert(spec.motif >= 0 && spec.motif <= 3, `${record.title}: motivo ${spec.motif}`);
+    assert(spec.offset >= 0 && spec.offset < 0.5, `${record.title}: scarto ${spec.offset}`);
+  });
+  // Sessanta dischi con quattro copertine sarebbe un catalogo finto: le palette
+  // devono girare tutte e i motivi pure.
+  assert(palettes.size >= 5, `palette usate: ${palettes.size}`);
+  assertEqual(motifs.size, 4, 'motivi delle buste');
+  // Il titolo non esce mai dalla busta, che sia lungo o una parola sola.
+  ['Voyages', 'Cycles Trax vol. 10 - Colossus?', 'K.O. Live in Piacenza'].forEach((title) => {
+    const lines = wrapTitle(title);
+    assert(lines.length <= 3, `${title}: ${lines.length} righe`);
+    lines.forEach((line) => assert(line.length <= 11, `${title}: riga di ${line.length} caratteri`));
+  });
+  assert(hashText('a') !== hashText('b'), 'l hash non distingue due titoli');
+});
+
+test('every room of a record has its sleeve on a wall, at eye height', () => {
+  const rooms = STATION_ROOMS.filter((room) => room.release);
+  assertEqual(STATION_SLEEVES.length, rooms.length, 'copertine appese');
+  const byTitle = new Map();
+  rooms.forEach((room) => {
+    const mine = STATION_SLEEVES.filter((prop) => prop.room === room.id);
+    assertEqual(mine.length, 1, `${room.id}: copertine`);
+    const sleeve = mine[0];
+    assertEqual(sleeve.text, room.release.title, `${room.id}: titolo sulla busta`);
+    // Il `side` e' quello che dice "appesa": senza, la busta sarebbe un quadro
+    // appoggiato per terra, e il test dei mobili a muro la segnalerebbe.
+    assert(sleeve.side, `${room.id}: la copertina non e' contro un muro`);
+    assert(sleeve.y >= 1.2 && sleeve.y <= 2, `${room.id}: busta a ${sleeve.y} m`);
+    assert(sleeve.y + sleeve.height < room.height, `${room.id}: la busta passa il soffitto`);
+    if (!byTitle.has(sleeve.text)) byTitle.set(sleeve.text, []);
+    byTitle.get(sleeve.text).push(sleeve);
+  });
+  // Una suite ha piu' stanze e una copertina sola: le stanze si distinguono
+  // dalla numerazione, non dal disegno.
+  const suites = [...byTitle.values()].filter((list) => list.length > 1);
+  assert(suites.length > 0, 'nessuna suite: manca il caso delle parti');
+  suites.forEach((list) => {
+    const spec = sleeveSpec(list[0].text);
+    list.forEach((sleeve) => assertEqual(JSON.stringify(sleeveSpec(sleeve.text)), JSON.stringify(spec),
+      `${sleeve.room}: la stessa suite ha due copertine diverse`));
+    const marks = new Set(list.map((sleeve) => `${sleeve.part + 1}/${sleeve.parts}`));
+    assertEqual(marks.size, list.length, `${list[0].room}: due parti con la stessa numerazione`);
   });
 });
 

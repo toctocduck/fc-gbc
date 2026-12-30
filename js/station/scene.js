@@ -24,6 +24,7 @@ import { fovFor, handStretch, FOV } from './viewport.js';
 import { placePresence } from './presence.js';
 import { makePropBuilder } from './decor.js';
 import { paintNeon } from './neon.js';
+import { sleeveSpec, paintSleeve } from './sleeve.js';
 import { textureFor, textureRepeat } from './remote.js';
 import { createGeometryCache } from './geometry.js';
 
@@ -349,6 +350,20 @@ export function streetTexture() {
 // Insegna al neon: testo con alone, sfondo trasparente, mescolato in addizione.
 export function neonTexture(text, color = COLORS.neon) {
   return makeTexture(256, 64, (ctx, w, h) => paintNeon(ctx, w, h, text, color));
+}
+
+// La copertina appesa. Una texture per titolo, non per stanza: le stanze di una
+// suite sono lo stesso disco, quindi la stessa busta — e la si disegna una volta
+// sola anche quando le stanze sono otto.
+const SLEEVES = new Map();
+export function sleeveTexture(text) {
+  const key = String(text);
+  const found = SLEEVES.get(key);
+  if (found) return found;
+  const spec = sleeveSpec(key);
+  const texture = makeTexture(128, 128, (ctx, w, h) => paintSleeve(ctx, w, h, spec));
+  SLEEVES.set(key, texture);
+  return texture;
 }
 
 
@@ -1303,6 +1318,7 @@ export function createScene(canvas, options = {}) {
     rainMaps,
     addSpineRow,
     neonTexture,
+    sleeveTexture,
     streetTexture,
     plaque,
     statueScale: STATUE_SCALE,

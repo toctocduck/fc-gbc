@@ -44,6 +44,11 @@ Every third courtyard is a zen garden: moss, reeds, bamboo, step stones, pebbles
 and built as geometry, not drawn as a texture on the floor. Five of them, forty-eight to fifty-eight pieces each,
 with the central path kept clear.
 
+Every room of the catalogue is one record: the ceiling is its duration, the columns are its tracks, the sign is
+its title, and its cover hangs on the wall — drawn, not loaded, because the real covers cannot be handed to WebGL
+(the server sends no CORS header) but a sleeve can be painted from the title, and is painted the same way every
+time.
+
 One courtyard per wing is a skyway instead. The floor is an L 3.4 m wide (a gallery along the facade, and at the far
 end a span across to the opposite one) and the rest of the band is a shaft thirty metres deep, with a wood growing
 at the bottom of it. The rails that keep you out of it are also the solid that stops your body: same numbers, one

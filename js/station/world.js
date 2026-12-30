@@ -1146,6 +1146,10 @@ const SIZES = {
   // (`y + height` passava il soffitto), quindi `place` la scartava in silenzio
   // e in tutte le cattedrali del gioco non c'e' mai stata una vetrata.
   stainedGlass: { width: 2.6, depth: 0.12, height: 3.4, place: 'wall', y: 2.6, solid: false },
+  // La busta del disco appesa al muro: un quadrato da 1,15 m a un metro e mezzo
+  // da terra, cioe' all'altezza degli occhi di chi cammina. Non e' un mobile, e'
+  // la copertina: la si guarda, non ci si sbatte contro.
+  sleeve: { width: 1.15, depth: 0.06, height: 1.15, place: 'wall', y: 1.5, solid: false },
   altar: { width: 2.8, depth: 1.3, height: 1.1, place: 'floor', solid: true },
   candle: { width: 0.6, depth: 0.6, height: 1.4, place: 'floor', solid: true },
 
@@ -1867,6 +1871,65 @@ function releaseColumns() {
 
 export const RELEASE_PROPS = releaseColumns();
 
+// La copertina appesa: in ogni stanza di una release, la busta del disco sul
+// muro. E' la cosa che rende la discografia una mappa invece di un'etichetta —
+// prima il disco era il nome della stanza, e il nome lo diceva solo la HUD;
+// adesso e' un oggetto che si vede appeso, e due stanze dello stesso album
+// hanno la stessa busta.
+//
+// Il muro lo sceglie `wallSlot`, lo stesso che appende le insegne e le vetrine,
+// quindi la busta finisce dove finirebbe un quadro: al centro di un tratto
+// libero, non davanti a una porta. Quello che c'e' gia' in stanza e' un
+// ostacolo: una busta sopra una scaffalatura e' una sovrapposizione, e
+// `validateStation` la conta.
+function releaseSleeves() {
+  const list = [];
+  const size = SIZES.sleeve;
+  ROOMS.forEach((room) => {
+    if (!room.release || !room.ceiling || room.corridor || room.outdoor || room.shop) return;
+    // In una stanza bassa la busta non ci sta: meglio nessuna copertina che una
+    // copertina tagliata dal soffitto.
+    if (size.y + size.height > room.height - 0.1) return;
+    const taken = [...BASE_PROPS, ...RELEASE_PROPS]
+      .filter((prop) => prop.room === room.id)
+      .map((prop) => footprint(prop));
+    const runs = wallRuns(room).filter((run) => runSpan(run).to - runSpan(run).from > 2.2);
+    const fractions = [0.5, 0.25, 0.75, 0.4, 0.6, 0.12, 0.88];
+    for (const t of fractions) {
+      for (const run of runs) {
+        const slot = wallSlot(run, t, size.width, size.depth);
+        if (!slot) continue;
+        const candidate = {
+          room: room.id,
+          kind: 'sleeve',
+          width: size.width,
+          depth: size.depth,
+          height: size.height,
+          color: room.theme.light,
+          text: room.release.title,
+          year: room.release.year,
+          // La parte serve al disegno solo per la numerazione nell'angolo: la
+          // copertina e' la stessa in tutte le stanze dello stesso disco.
+          part: room.release.part,
+          parts: room.release.parts,
+          y: size.y,
+          side: slot.side,
+          model: null,
+          x: slot.x,
+          z: slot.z,
+          yaw: slot.yaw,
+        };
+        if (taken.some((box) => overlap(box, footprint(candidate), 0.06))) continue;
+        list.push(candidate);
+        return;
+      }
+    }
+  });
+  return list;
+}
+
+export const SLEEVE_PROPS = releaseSleeves();
+
 // Il giardino: si riempie, non si decora. La regola che tiene insieme tutto e'
 // che il centro della fascia resta libero -- e' la strada, e ci si cammina -- e
 // il resto si semina con un caso fisso, cosi' lo stesso giardino e' lo stesso
@@ -2008,7 +2071,10 @@ const gardenProps = GARDEN_PROPS.filter((garden) => {
   });
 });
 
-export const PROPS = [...BASE_PROPS, ...gardenProps, ...RELEASE_PROPS, ...exitProps(), ...STATUE_PROPS];
+export const PROPS = [
+  ...BASE_PROPS, ...gardenProps, ...RELEASE_PROPS, ...SLEEVE_PROPS,
+  ...exitProps(), ...STATUE_PROPS,
+];
 
 export const SOLIDS = [
   ...DOOR_CHEEKS.map((cheek) => ({ ...cheek, kind: 'spalla' })),

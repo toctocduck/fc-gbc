@@ -11,7 +11,7 @@ import { createGeometryCache } from './geometry.js';
 export function makePropBuilder(ctx) {
   const {
     THREE, scene, materials, signMeshes, rainMaps, addSpineRow,
-    neonTexture, streetTexture, plaque, statueScale,
+    neonTexture, sleeveTexture, streetTexture, plaque, statueScale,
   } = ctx;
 
 
@@ -163,6 +163,25 @@ function buildProp(prop) {
     });
     signMeshes.push(sign.userData.panel.front);
     group.add(sign);
+  } else if (prop.kind === 'sleeve') {
+    // La busta del disco appesa al muro. E' un pannello opaco, non un'insegna:
+    // la copertina si guarda, non si illumina. La cornice dietro serve a dare
+    // spessore, altrimenti sul muro e' un adesivo, e un adesivo grande un metro
+    // e mezzo si vede subito che non e' un oggetto.
+    const sleeve = panelPair(w, h, sleeveTexture(prop.text), { transparent: false, back: 0x0d0a10 });
+    group.add(sleeve);
+    const frame = new THREE.Mesh(geo.box(w + 0.05, h + 0.05, 0.03), materials.dark);
+    frame.position.z = -0.026;
+    group.add(frame);
+    // La numerazione della parte, in un angolo: "2/3" come il lato di un disco.
+    // Solo per le suite, che sono l'unico caso in cui due stanze hanno la stessa
+    // copertina e vanno distinte.
+    if (prop.parts > 1) {
+      const mark = plaque(`${prop.part + 1}/${prop.parts}`);
+      mark.position.set(w / 2 - 0.16, -h / 2 + 0.1, 0.05);
+      mark.scale.setScalar(0.55);
+      group.add(mark);
+    }
   } else if (prop.kind === 'window') {
     const map = streetTexture();
     map.wrapS = THREE.RepeatWrapping;
