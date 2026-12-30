@@ -383,7 +383,9 @@ function toggleSaved() {
 }
 
 function downloadPlaylist(tracks) {
-  const text = toM3U(tracks);
+  // Il sito del catalogo, non uno scritto qui: se il gioco gira su un altro
+  // dominio o accanto a un altro Faircamp, le pagine dei dischi sono le sue.
+  const text = toM3U(tracks, { site: catalog?.site });
   try {
     const blob = new Blob([text], { type: 'audio/x-mpegurl' });
     const url = URL.createObjectURL(blob);

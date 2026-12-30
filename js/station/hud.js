@@ -214,7 +214,14 @@ export function createHud(options = {}) {
   // The playlist: what was saved while walking, in the order it was saved. Every
   // row can be removed, because one wrong favourite must not ruin the final
   // file.
-  function savedList(tracks) {
+  //
+  // Il disco di ogni riga non e' un'etichetta: e' la porta d'uscita. La scaletta
+  // non contiene musica — contiene indirizzi di flussi — e chi ha appena salvato
+  // un brano vuole poterlo avere, o almeno sapere di che disco e'. Il titolo del
+  // disco diventa quindi il link della sua pagina su tommasocroce.it, dove il
+  // disco si ascolta, si scarica e si legge. Senza, il pannello era un elenco di
+  // titoli con un bottone che scaricava un file di testo: corretto e inutile.
+  function savedList(tracks, catalog) {
     const list = el('ol', 'saved-list');
     if (!tracks.length) {
       list.append(el('li', 'saved-empty', 'Nothing yet. E saves the track that is playing.'));
@@ -232,11 +239,29 @@ export function createHud(options = {}) {
         row.append(el('span', 'saved-cover empty', ''));
       }
       const text = el('span', 'saved-text');
-      text.append(
-        el('span', 'saved-title', `${String(index + 1).padStart(2, '0')} ${track.title}`),
-        el('span', 'saved-meta', [track.artist, track.releaseTitle, formatTime(track.duration)]
-          .filter(Boolean).join(' / ')),
-      );
+      text.append(el('span', 'saved-title', `${String(index + 1).padStart(2, '0')} ${track.title}`));
+      const meta = el('span', 'saved-meta');
+      const parts = [];
+      if (track.artist) parts.push(track.artist);
+      if (track.release && catalog && catalog.releases && catalog.releases.length) {
+        const record = el('a', 'saved-record', track.releaseTitle || 'the record');
+        record.href = releasePageUrl(catalog, track.release);
+        record.target = '_blank';
+        record.rel = 'noopener';
+        // Il verso dice cosa succede: apre la pagina del disco, non il brano.
+        record.title = 'open the record on tommasocroce.it: listen, read, download';
+        parts.push(record);
+      } else if (track.releaseTitle) {
+        parts.push(track.releaseTitle);
+      }
+      if (Number.isFinite(track.duration)) parts.push(formatTime(track.duration));
+      // I separatori sono testo fra i pezzi, non dentro i pezzi: un link con
+      // " / " in mezzo non si clicca bene.
+      parts.forEach((part, position) => {
+        if (position) meta.append(el('span', 'saved-sep', ' / '));
+        meta.append(typeof part === 'string' ? el('span', null, part) : part);
+      });
+      text.append(meta);
       row.append(text);
       const remove = el('button', 'saved-remove', 'REMOVE');
       remove.type = 'button';
@@ -286,10 +311,13 @@ export function createHud(options = {}) {
     const tracks = context.tracks || [];
     const catalog = context.catalog || { releases: [], site: '' };
     const total = tracks.reduce((sum, track) => sum + (track.duration || 0), 0);
+    // I dischi della lista, non quelli del catalogo: la riga in alto diceva "12
+    // brani da 59 dischi", che e' il catalogo travestito da riassunto.
+    const records = new Set(tracks.map((track) => track.release).filter(Boolean));
     const body = el('div', 'playlist-body');
-    body.append(savedList(tracks));
+    body.append(savedList(tracks, catalog));
     body.append(el('p', 'playlist-note', tracks.length
-      ? `${tracks.length} tracks, ${formatTotal(total)}. The .m3u file carries the stream URLs: it opens in VLC, foobar2000, iTunes, any player that reads playlists.`
+      ? `${tracks.length} tracks, ${formatTotal(total)}. Every record title above is the link to its page on the site: that is where the music is, and where you can download it. The .m3u is not the music: it is the list of stream URLs, and it opens in VLC, foobar2000, iTunes — the same files, from the site, while the page stays open there.`
       : `The catalogue holds ${catalog.releases.length} releases. Walk, listen, and save what you like.`));
 
     const download = button(tracks.length ? 'DOWNLOAD THE M3U' : 'NOTHING TO DOWNLOAD', 'primary', () => {
@@ -305,7 +333,9 @@ export function createHud(options = {}) {
       kind: 'playlist',
       kicker: 'IPOD / PLAYLIST',
       title: 'YOUR PLAYLIST',
-      meta: `${tracks.length} saved tracks from ${catalog.releases.length} releases`,
+      meta: tracks.length
+        ? `${tracks.length} saved tracks from ${records.size} ${records.size === 1 ? 'record' : 'records'}`
+        : `The catalogue holds ${catalog.releases.length} releases`,
       body,
       actions: [download, link('THE SITE', catalog.site || 'https://tommasocroce.it'), link('CREDITS', 'credits.html'), button('CLOSE', 'ghost', close)],
     });

@@ -142,11 +142,21 @@ export function createPlaylist(catalog, options = {}) {
 
 // An .m3u file any player can read: a header, one #EXTINF line per track with
 // duration and artist, then the stream URL.
-export function toM3U(tracks) {
+//
+// Che cosa e' questo file, detto una volta. Non e' la musica: sono gli indirizzi
+// da cui la musica arriva, sul sito dell'autore. Un lettore lo apre e suona; chi
+// lo apre col blocco note trova un elenco di indirizzi e basta. La riga che lo
+// dice sta nell'intestazione perche' e' li' che uno guarda, e le righe `# record:`
+// prima di ogni brano portano alla pagina del disco — quella da cui si scarica.
+// I lettori le ignorano: cominciano con `#`, come i commenti dello standard.
+export function toM3U(tracks, options = {}) {
+  const site = String(options.site || '').replace(/\/$/, '');
   const rows = ['#EXTM3U', '#PLAYLIST:Night Walk - Tommaso Croce'];
+  rows.push('# the streams are on the site: this file is the list, not the music');
   tracks.forEach((track) => {
     const seconds = Number.isFinite(track.duration) ? Math.round(track.duration) : -1;
     const who = track.artist ? `${track.artist} - ` : '';
+    if (site && track.release) rows.push(`# record: ${site}${track.release}`);
     rows.push(`#EXTINF:${seconds},${who}${track.title}`);
     rows.push(track.stream);
   });

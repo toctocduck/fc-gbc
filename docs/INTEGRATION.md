@@ -609,6 +609,15 @@ and the operations `next`, `prev`, `pick`, `toggle`, `remove`, `favourites`, `cl
 deck it reshuffles, avoiding the track that was just playing. `toM3U` writes the header, `#PLAYLIST`, one `#EXTINF`
 line per track with duration and artist, and the absolute URL.
 
+The file is a list of streams, not the music: it carries the author's URLs, so it plays anywhere the site is
+reachable and nowhere it is not. Two comment lines make that clear to whoever opens it in a text editor — one after
+the `#PLAYLIST` line saying the streams live on the site, and a `# record: <site><permalink>` line before each
+`#EXTINF` pointing at the release page, which is where the download is. Players skip every line that starts with `#`,
+and the record comment stays before `#EXTINF` rather than between it and its URL, so the pairing parsers expect is
+never broken. In the panel the release title itself is that link: `savedList` renders `a.saved-record` with
+`target="_blank" rel="noopener"`, the separators are `span.saved-sep` outside the anchor, and the count above says how
+many records the *list* holds, not how many the catalogue does.
+
 `js/station/ipod.js` builds the object: yellow body, chrome back, screen as a 256x192 `CanvasTexture` redrawn four
 times a second, click wheel, jack, a `TubeGeometry` cable leaving the frame from below, thumb. The cover is an
 `Image` with `crossOrigin='anonymous'`: if the site sends no CORS header the image never reaches the canvas and the

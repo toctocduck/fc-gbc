@@ -756,6 +756,14 @@ body[data-mode="tutorial"] .hud,
 .saved-title { color: var(--ink); font-size: 0.9rem; }
 .saved-meta { color: var(--dim); font-size: 0.74rem; letter-spacing: 0.04em; }
 
+/* Il titolo del disco e' anche la via per la sua pagina: sottolineato come un
+   link, nel colore di servizio, cosi' si vede che si apre. */
+.saved-record { color: var(--screen); border-bottom: 1px solid rgba(83, 232, 255, 0.35); }
+.saved-record:hover { color: var(--ink); border-bottom-color: var(--ink); }
+
+/* Le barrette fra artista, disco e durata: presenti ma zitte. */
+.saved-sep { opacity: 0.55; }
+
 .saved-remove {
   background: transparent;
   border: 1px solid var(--line);

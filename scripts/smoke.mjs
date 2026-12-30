@@ -880,20 +880,35 @@ test('favourites: added, removed and kept in order', () => {
 
 test('the m3u is a file a player can open', () => {
   const rows = [
-    { id: 'a', artist: 'Tommaso Croce', title: 'Paper Tide', duration: 284, stream: 'https://tommasocroce.it/backwards/paper-tide.opus' },
-    { id: 'b', artist: 'Jangwa', title: 'Subatomic Bonfire', duration: 191.4, stream: 'https://tommasocroce.it/kolp/subatomic.opus' },
+    { id: 'a', artist: 'Tommaso Croce', title: 'Paper Tide', duration: 284, release: '/backwards/', stream: 'https://tommasocroce.it/backwards/paper-tide.opus' },
+    { id: 'b', artist: 'Jangwa', title: 'Subatomic Bonfire', duration: 191.4, release: '/kolp/', stream: 'https://tommasocroce.it/kolp/subatomic.opus' },
   ];
-  const text = toM3U(rows);
+  const text = toM3U(rows, { site: 'https://tommasocroce.it/' });
   const lines = text.trimEnd().split('\n');
   assertEqual(lines[0], '#EXTM3U', 'intestazione');
   assertEqual(lines[1], '#PLAYLIST:Night Walk - Tommaso Croce', 'playlist name');
-  assertEqual(lines[2], '#EXTINF:284,Tommaso Croce - Paper Tide', 'durata e artista del primo brano');
-  assertEqual(lines[3], 'https://tommasocroce.it/backwards/paper-tide.opus', 'URL del primo brano');
-  assertEqual(lines[4], '#EXTINF:191,Jangwa - Subatomic Bonfire', 'la durata e arrotondata');
-  assertEqual(lines[5], 'https://tommasocroce.it/kolp/subatomic.opus', 'URL del secondo brano');
+  // Chi apre il file col blocco note deve capire cos'e' senza leggere il codice.
+  assert(lines[2].startsWith('# ') && lines[2].includes('not the music'), 'la prima riga dice che il file non e la musica');
+  assertEqual(lines[3], '# record: https://tommasocroce.it/backwards/', 'la pagina del primo disco, senza doppia barra');
+  assertEqual(lines[4], '#EXTINF:284,Tommaso Croce - Paper Tide', 'durata e artista del primo brano');
+  assertEqual(lines[5], 'https://tommasocroce.it/backwards/paper-tide.opus', 'URL del primo brano');
+  assertEqual(lines[6], '# record: https://tommasocroce.it/kolp/', 'la pagina del secondo disco');
+  assertEqual(lines[7], '#EXTINF:191,Jangwa - Subatomic Bonfire', 'la durata e arrotondata');
+  assertEqual(lines[8], 'https://tommasocroce.it/kolp/subatomic.opus', 'URL del secondo brano');
   assert(text.endsWith('\n'), 'il file finisce con un a capo');
-  assertEqual(lines.length, 6, 'nessuna riga in piu');
-  assertEqual(toM3U([]).trimEnd().split('\n').length, 2, 'scaletta vuota: solo intestazione');
+  assertEqual(lines.length, 9, 'nessuna riga in piu');
+  // La riga del disco sta prima di #EXTINF, mai in mezzo: un lettore si aspetta
+  // l'URL subito dopo #EXTINF.
+  assert(lines.every((line, index) => !line.startsWith('# record:') || lines[index + 1].startsWith('#EXTINF')), 'la pagina del disco precede il brano');
+
+  // Senza il sito non si inventa un dominio: si scrive solo quello che si sa.
+  const bare = toM3U(rows).trimEnd().split('\n');
+  assertEqual(bare.length, 7, 'senza sito niente righe # record');
+  assert(!toM3U(rows).includes('# record:'), 'nessun indirizzo a caso');
+
+  const empty = toM3U([]).trimEnd().split('\n');
+  assertEqual(empty.length, 3, 'scaletta vuota: intestazione e la riga che spiega il file');
+  assertEqual(empty[2], '# the streams are on the site: this file is the list, not the music', 'anche vuota spiega cos e');
   assertEqual(m3uFileName(new Date(2026, 11, 26)), 'tommaso-croce-night-walk-2026-12-26.m3u', 'nome del file');
 });
 
@@ -901,12 +916,15 @@ test('the playlist panel lists the tracks and the download button', () => {
   const { doc, node } = fakeDom();
   const downloads = [];
   const hud = createHud({ document: doc, onDownload: (tracks) => downloads.push(tracks.length) });
-  const tracks = [{ id: 'a', artist: 'Tommaso Croce', title: 'Paper Tide', releaseTitle: 'Backwards', duration: 284, cover: 'https://tommasocroce.it/backwards/cover.jpg' }];
+  const tracks = [{ id: 'a', artist: 'Tommaso Croce', title: 'Paper Tide', release: '/backwards/', releaseTitle: 'Backwards', duration: 284, cover: 'https://tommasocroce.it/backwards/cover.jpg' }];
 
   const panel = hud.playlistPanel({ tracks, catalog: testCatalog() });
   assertEqual(panel.kind, 'playlist', 'tipo di pannello');
   assertEqual(node('panel-title').textContent, 'YOUR PLAYLIST', 'title');
-  assert(node('panel-meta').textContent.includes('1 saved tracks'), 'meta with the count');
+  assert(node('panel-meta').textContent.includes('1 saved track'), 'meta with the count');
+  // Il conto e' dei dischi della lista, non dei 59 del catalogo.
+  assert(node('panel-meta').textContent.includes('from 1 record'), 'i dischi della lista');
+  assert(!node('panel-meta').textContent.includes('59'), 'il catalogo non si traveste da riassunto');
   const body = node('panel-body').children[0];
   assertEqual(body.tag, 'div', 'corpo del pannello');
   const list = body.children[0];
@@ -915,6 +933,27 @@ test('the playlist panel lists the tracks and the download button', () => {
   const row = list.children[0];
   assertEqual(row.tag, 'li', 'riga');
   assert(row.children[0].src.includes('cover.jpg'), 'la copertina del disco');
+
+  // Il titolo del disco e' il link alla sua pagina: e' da li' che si scarica.
+  const text = row.children[1];
+  const meta = text.children[1];
+  const record = meta.children.find((child) => child.className === 'saved-record');
+  assert(record, 'il disco e un link');
+  assertEqual(record.tag, 'a', 'e un elemento a');
+  assertEqual(record.href, 'https://tommasocroce.it/backwards/', 'la pagina del disco sul sito');
+  assertEqual(record.target, '_blank', 'si apre in una scheda nuova');
+  assertEqual(record.rel, 'noopener', 'senza opener');
+  assertEqual(record.textContent, 'Backwards', 'il testo del link e il titolo del disco');
+  assert(record.href.endsWith('/'), 'la pagina del disco finisce con la barra');
+  assert(meta.children.some((child) => child.className === 'saved-sep'), 'i separatori sono fuori dai link');
+
+  // La nota dice che l'm3u non e' la musica, e dove sta la musica.
+  const note = body.children[1];
+  assertEqual(note.className, 'playlist-note', 'la nota sotto la lista');
+  assert(note.textContent.includes('not the music'), 'la nota dice che l m3u non e la musica');
+  assert(note.textContent.includes('link to its page'), 'la nota dice che i titoli portano alla pagina');
+  assert(note.textContent.includes('VLC'), 'la nota dice con cosa si apre');
+
   const actions = node('panel-actions').children;
   assertEqual(actions[0].textContent, 'DOWNLOAD THE M3U', 'download button');
   assertEqual(actions[0].disabled, false, 'attivo con almeno un brano');
