@@ -392,6 +392,62 @@ if (hall) equal(toneFor(hall), TONES.hall, 'una sala suona come una sala');
 equal(toneFor(null), TONES.hall, 'senza stanza si sente la sala');
 equal(SHORE_TONE, TONES.open, 'la riva suona come l aperto');
 
+// ------------------------------------------------------------------- i passi
+// Il piede e' l'unico strumento che dice su cosa si sta camminando. Qui si
+// controllano i numeri: una superficie che assorda, una che non si sente, un
+// pavimento del gioco senza passo, e due materiali che suonano uguali.
+{
+  const { STEPS, STEP_NAMES, STEP_SURFACES, stepFor, checkStep } = await import('../js/station/roomtone.js');
+  equal(STEP_NAMES.length, 6, 'sei superfici sotto i piedi');
+  STEP_NAMES.forEach((name) => {
+    equal(checkStep(STEPS[name]).join('; '), '', `la superficie ${name} sta nei limiti`);
+  });
+
+  // Ogni pattern che il gioco usa deve avere un passo: un pavimento muto e' un
+  // posto dove si cammina nel vuoto.
+  const patterns = new Set(THEMES.map((theme) => theme.pattern));
+  patterns.forEach((pattern) => {
+    ok(Boolean(STEP_SURFACES[pattern]), `il pavimento ${pattern} non ha un passo`);
+    ok(STEP_NAMES.includes(STEP_SURFACES[pattern]), `il pavimento ${pattern} punta a una superficie che non esiste`);
+  });
+
+  // E i materiali devono distinguersi, se no averne sei non serve.
+  ok(STEPS.soft.toneHz < STEPS.hard.toneHz, 'la moquette non e piu sorda della pietra');
+  ok(STEPS.soft.gain < STEPS.hard.gain, 'la moquette non e piu leggera della pietra');
+  ok(STEPS.grit.grains > STEPS.hard.grains, 'la ghiaia non e fatta di grani');
+  ok(STEPS.grit.toneHz > STEPS.hard.toneHz, 'la ghiaia non e piu aspra della pietra');
+  ok(STEPS.grass.gain <= STEPS.soft.gain, 'l erba non e piu leggera della moquette');
+  ok(STEPS.sand.grains > 1 && STEPS.sand.toneHz < STEPS.grass.toneHz, 'la sabbia non e sabbia');
+  const decays = new Set(STEP_NAMES.map((name) => STEPS[name].decay.toFixed(2)));
+  equal(decays.size, STEP_NAMES.length, 'due superfici durano uguale');
+  // Il peso c'e' su tutti: senza, un passo e' un clic.
+  STEP_NAMES.forEach((name) => {
+    ok(STEPS[name].thump >= 40 && STEPS[name].thump <= 200, `${name}: il colpo del peso non c e`);
+    ok(STEPS[name].spread > 0, `${name}: il passo non varia mai, si sente il loop`);
+  });
+
+  // La mappa dalle stanze vere.
+  const wooden = ROOMS.find((room) => room.theme.pattern === 'wood');
+  if (wooden) equal(stepFor(wooden), STEPS.wood, 'un pavimento di legno suona di legno');
+  const gritty = ROOMS.find((room) => room.theme.pattern === 'gravel');
+  if (gritty) equal(stepFor(gritty), STEPS.grit, 'la ghiaia suona di ghiaia');
+  const carpeted = ROOMS.find((room) => room.theme.pattern === 'carpet');
+  if (carpeted) equal(stepFor(carpeted), STEPS.soft, 'una moquette suona di moquette');
+  const chevroned = ROOMS.find((room) => room.theme.pattern === 'chevron');
+  if (chevroned) equal(stepFor(chevroned), STEPS.hard, 'lo zigzag e pietra');
+  equal(stepFor(null), STEPS.hard, 'senza stanza si cammina su pietra');
+
+  // E il collegamento con la camminata: i passi devono nascere dal dondolio,
+  // cioe' dal corpo, e non da un timer separato che va fuori tempo.
+  const audioSource = await readFile('js/station/audio.js', 'utf8');
+  ok(/function step\(profile/.test(audioSource), 'audio.js non sa fare un passo');
+  ok(audioSource.includes('STEPS'), 'audio.js non conosce le superfici');
+  const walk = await readFile('js/station/main.js', 'utf8');
+  ok(walk.includes('audio.step('), 'la camminata non chiama i passi');
+  ok(/viewer\.bob \/ Math\.PI/.test(walk), 'i passi non sono legati al dondolio del passo');
+  ok(walk.includes('!viewer.seat'), 'da seduti si sentono i passi');
+}
+
 // E il collegamento: la scena del suono deve avere una stanza da suonare.
 const audioSource = await readFile('js/station/audio.js', 'utf8');
 ok(audioSource.includes("from './roomtone.js'"), 'audio.js non conosce le stanze');

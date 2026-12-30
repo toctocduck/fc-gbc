@@ -86,6 +86,73 @@ export const TONE_NAMES = Object.keys(TONES);
 // la regola: prima quello che ha una forma sua (la volta), poi quello che ha un
 // contenuto (palline, acqua), poi la forma (aperto, stretto), e per ultimo la
 // sala, che e' il caso normale.
+// --------------------------------------------------------------- i passi
+// Un walking simulator senza passi cammina nel vuoto: il piede e' l'unico
+// strumento che dice su cosa si sta camminando, e il pavimento di questa casa
+// cambia undici volte. Sei superfici, e si scelgono dal pattern del pavimento,
+// che e' gia' la cosa che il posto dichiara.
+//
+// I numeri:
+//   toneHz   dove taglia il filtro: alto = pietra, basso = moquette
+//   decay    quanto dura il colpo
+//   gain     quanto forte, e dipende da quanto e' duro il materiale
+//   grains   quanti colpi dentro un passo: la ghiaia non e' un colpo solo
+//   thump    il colpo basso del peso, in Hz: senza, un passo e' un clic
+//   spread   di quanto cambia il tono a ogni passo, se no in venti metri si
+//            sente che sono due campioni in loop
+export const STEPS = {
+  hard: { label: 'stone', toneHz: 2600, decay: 0.085, gain: 0.5, grains: 1, thump: 118, spread: 0.12 },
+  wood: { label: 'wood', toneHz: 1450, decay: 0.12, gain: 0.52, grains: 1, thump: 94, spread: 0.15 },
+  soft: { label: 'carpet', toneHz: 480, decay: 0.17, gain: 0.3, grains: 1, thump: 66, spread: 0.1 },
+  grit: { label: 'gravel', toneHz: 3600, decay: 0.19, gain: 0.46, grains: 4, thump: 88, spread: 0.22 },
+  grass: { label: 'grass', toneHz: 2100, decay: 0.21, gain: 0.26, grains: 3, thump: 58, spread: 0.3 },
+  sand: { label: 'sand', toneHz: 1150, decay: 0.23, gain: 0.3, grains: 3, thump: 62, spread: 0.26 },
+};
+
+export const STEP_NAMES = Object.keys(STEPS);
+
+export function checkStep(step) {
+  const problems = [];
+  if (!step || typeof step !== 'object') return ['superficie assente'];
+  const number = (key, min, max) => {
+    const value = step[key];
+    if (!Number.isFinite(value)) problems.push(`${key} non e un numero`);
+    else if (value < min || value > max) problems.push(`${key} fuori da ${min}..${max}: ${value}`);
+  };
+  number('toneHz', 200, 6000);
+  number('decay', 0.03, 0.5);
+  number('gain', 0.05, 0.8);
+  number('grains', 1, 6);
+  number('thump', 40, 200);
+  number('spread', 0, 0.5);
+  return problems;
+}
+
+// Il pattern del pavimento dice la superficie. I pattern non sono i temi: due
+// stanze con lo stesso pavimento devono suonare uguali, ed e' il motivo per cui
+// la tabella e' per pattern e non per stanza.
+export const STEP_SURFACES = {
+  tile: 'hard',
+  marble: 'hard',
+  slate: 'hard',
+  terrazzo: 'hard',
+  chevron: 'hard',
+  white: 'hard',
+  concrete: 'hard',
+  wood: 'wood',
+  linoleum: 'wood',
+  carpet: 'soft',
+  wallpaper: 'soft',
+  gravel: 'grit',
+  asphalt: 'grit',
+  grass: 'grass',
+};
+
+export function stepFor(room) {
+  const pattern = room && room.theme ? room.theme.pattern : null;
+  return STEPS[STEP_SURFACES[pattern] || 'hard'];
+}
+
 export function toneFor(room) {
   if (!room) return TONES.hall;
   const theme = room.theme || {};

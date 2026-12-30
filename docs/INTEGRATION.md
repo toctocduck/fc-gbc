@@ -716,6 +716,29 @@ in `assets/manifest.json` as `kind: font` with `OFL-1.1`, and `scripts/smoke.mjs
 points at a file that exists, that no stylesheet names a CDN, that no `.woff2` on disk goes undeclared, and that the
 three preloads in `index.html` carry `crossorigin` — without it the same file gets fetched twice.
 
+## Footsteps
+
+The walk was silent under the feet. Every other sound in the game was a response — a key, a door, a save — and the
+only continuous one was the room hum, so the body moved without making any noise at all. A walking simulator with
+no footsteps is a camera on rails.
+
+`STEPS` in `roomtone.js` is six surfaces: stone, wood, carpet, gravel, grass, sand. Which one you hear comes from the
+floor pattern of the room under your feet, because the pattern is already the thing the place declares about itself
+(`STEP_SURFACES`, one entry per pattern, and `smoke-mechanics.mjs` fails if a pattern in the game has no step). The
+shore is the exception: there is no room out there, so `main.js` asks `inShore` and hands over sand.
+
+Each step is two things: a noise burst through a low-pass — the surface — and a short sine — the weight. Without the
+second a step is a click; without the first it is a drum. `grains` is how many bursts are packed into a step, and
+that is the whole difference between gravel (four grains over ten milliseconds) and stone (one). `spread` detunes
+each step by a few per cent, because a synthesised footstep that always sounds the same is the one thing the ear
+catches in twenty metres of corridor.
+
+The timing is not a timer. `viewer.bob` already accumulates with speed, and the camera bobs on the same number, so a
+footfall is emitted whenever `bob` crosses a multiple of pi: the foot lands exactly when the head reaches the bottom
+of its dip. Running makes the steps denser by itself, because running advances `bob` faster, and a counter of its own
+would drift out of phase at the first change of speed. While seated nothing advances, so nothing is heard — which is
+also how you can tell the difference between standing still and sitting down.
+
 ## Words and reduced motion
 
 The words on the page follow one rule: they inform, they do not order. The HUD messages are lowercase and in

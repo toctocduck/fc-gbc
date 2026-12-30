@@ -19,7 +19,7 @@ import { createTorch } from './torch.js';
 import { createListener } from './listen.js';
 import { loadCatalog, totalTracks } from '../catalog.js';
 import { renderSize } from './viewport.js';
-import { toneFor, SHORE_TONE } from './roomtone.js';
+import { toneFor, stepFor, STEPS, SHORE_TONE } from './roomtone.js';
 
 const SAVED_KEY = 'fc-station-saved';
 const VOLUME_KEY = 'fc-station-volume';
@@ -152,6 +152,7 @@ let saidListHint = false;
 // non hai ancora preso. Un avviso per ogni stanza sarebbe una tiritera.
 let saidSleeveHint = false;
 let saidSeatHint = false;
+let lastFootfall = 0;
 // Quanti giri: ogni porta di fondo riporta al negozio, e il conto dice che il
 // giro e' finito senza che il gioco sia finito.
 let laps = 0;
@@ -765,6 +766,23 @@ function frame(now) {
       console.warn('fisica spenta', error);
     }
   }
+
+  // I passi. `bob` e' lo stesso numero che fa dondolare la testa: avanza con la
+  // velocita', quindi un passo ogni volta che il dondolio passa per un estremo —
+  // ogni pi greco — e correndo i passi si fanno piu' fitti da soli, senza un
+  // timer in piu' da tenere allineato. Un contapassi separato finirebbe fuori
+  // tempo al primo cambio di velocita', che e' il difetto classico dei passi
+  // sintetizzati: si sente il piede che arriva prima del corpo.
+  //
+  // Su cosa si cammina lo dice il pavimento della stanza (roomtone.js), e sulla
+  // sabbia lo dice la riva: li' non c'e' stanza, c'e' una spiaggia.
+  const footfall = Math.floor(viewer.bob / Math.PI);
+  if (!viewer.seat && viewer.speed > 0.35 && footfall !== lastFootfall) {
+    lastFootfall = footfall;
+    const under = roomAt(viewer.x, viewer.z);
+    audio.step(inShore(viewer.x, viewer.z) || under === null ? STEPS.sand : stepFor(under));
+  }
+  if (viewer.speed <= 0.35) lastFootfall = footfall;
 
   // La torcia si consuma camminando e si ricarica da spenta, piu' in fretta se
   // si cammina: fermarsi ad aspettare non conviene mai. Col pannello aperto il

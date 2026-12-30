@@ -2,7 +2,7 @@
 // tocchi dell'iPod, e un solo elemento <audio> per gli stream veri. Un brano alla
 // volta: quando finisce si passa al successivo della scaletta, e la scelta la fa
 // main.js. Niente campioni: se il browser non ha WebAudio il modulo resta zitto.
-import { TONES, AMBIENT } from './roomtone.js';
+import { TONES, AMBIENT, STEPS } from './roomtone.js';
 
 export function createStationAudio(options = {}) {
   const AudioCtor = options.AudioContext || globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -92,6 +92,76 @@ export function createStationAudio(options = {}) {
     gain.connect(master);
     osc.start();
     osc.stop(audio.currentTime + length + 0.02);
+  }
+
+  // Il rumore bianco serve a tutte le superfici: un secondo di campioni casuali,
+  // costruito una volta e riusato. Non e' un file e non e' una licenza, ed e' la
+  // stessa idea della coda della stanza.
+  let noiseBuffer = null;
+  function noise(audio) {
+    if (noiseBuffer) return noiseBuffer;
+    const length = Math.max(1, Math.round(audio.sampleRate * 0.5));
+    noiseBuffer = audio.createBuffer(1, length, audio.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
+    return noiseBuffer;
+  }
+
+  // Un passo: il peso (un colpo basso cortissimo) piu' la superficie (rumore
+  // filtrato), e la superficie puo' essere fatta di piu' colpi — la ghiaia non
+  // e' un clic, sono quattro grani in dieci millisecondi.
+  //
+  // Il tono cambia a ogni passo di `spread` per cento: con un solo timbro, venti
+  // metri di corridoio fanno sentire che e' lo stesso campione ripetuto, ed e'
+  // l'unica cosa che un passo sintetizzato non puo' nascondere se la si lascia
+  // fissa.
+  function step(profile = STEPS.hard) {
+    const audio = context();
+    if (!audio || muted) return false;
+    const now = audio.currentTime;
+    const variation = 1 + (Math.random() * 2 - 1) * (profile.spread || 0);
+
+    const out = audio.createGain();
+    out.gain.value = profile.gain;
+    out.connect(master);
+
+    const filter = audio.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = Math.min(6000, profile.toneHz * variation);
+    filter.connect(out);
+
+    const grains = Math.max(1, Math.round(profile.grains || 1));
+    for (let grain = 0; grain < grains; grain += 1) {
+      const source = audio.createBufferSource();
+      source.buffer = noise(audio);
+      // Il grano dura meno del passo e parte sfalsato: quattro colpi identici
+      // sarebbero un colpo solo, piu' forte.
+      source.playbackRate.value = 0.8 + Math.random() * 0.7;
+      const at = now + grain * (0.004 + Math.random() * 0.012);
+      const envelope = audio.createGain();
+      const length = profile.decay * (grain === 0 ? 1 : 0.45);
+      envelope.gain.setValueAtTime(0.0001, at);
+      envelope.gain.exponentialRampToValueAtTime(1 / grains, at + 0.004);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, at + length);
+      source.connect(envelope);
+      envelope.connect(filter);
+      source.start(at);
+      source.stop(at + length + 0.02);
+    }
+
+    // Il peso: un colpo basso che c'e' sempre e non si sente come una nota. E'
+    // quello che distingue un passo da un tasto premuto.
+    const thump = audio.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.value = profile.thump * variation;
+    const body = audio.createGain();
+    body.gain.setValueAtTime(profile.gain * 1.1, now);
+    body.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.05, profile.decay * 0.8));
+    thump.connect(body);
+    body.connect(out);
+    thump.start(now);
+    thump.stop(now + profile.decay + 0.05);
+    return true;
   }
 
   function stop() {
@@ -344,6 +414,7 @@ export function createStationAudio(options = {}) {
     },
     startAmbient,
     blip,
+    step,
     play,
     stop,
     pause,
