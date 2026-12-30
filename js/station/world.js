@@ -9,6 +9,7 @@ import { ROUTE } from './plan.js';
 import { CORRIDOR_THEMES, HALL_THEMES, OUTDOOR_THEMES, THEME_BY_ID } from './themes.js';
 import { generateStation, mulberry32 } from './layout.js';
 import { SAND as SHORE_SAND, WATER as SHORE_WATER, PROPS as SHORE_PROPS, FOG as SHORE_FOG } from './shore.js';
+import { PROP_BOUNDS } from './bounds.js';
 
 export const WALL_HEIGHT = WALL_H;
 
@@ -1281,12 +1282,63 @@ export const PROP_SIZES = SIZES;
 
 // Ingombro a terra, ruotato: serve alle collisioni e a capire se due arredi si
 // pestano i piedi.
+//
+// La misura non e' piu' quella dichiarata in `SIZES` ma quella vera, misurata
+// sul pezzo costruito (`bounds.js`, rigenerato con `npm run bounds`). La
+// differenza era il difetto piu' grosso del gioco: `SIZES.width` faceva due
+// mestieri — diceva al decoratore quanto doveva essere largo il mobile e al
+// corpo del giocatore dove non poteva passare — e i due mestieri non
+// coincidevano quasi mai. Il bidone dichiarato novanta centimetri e disegnato
+// quarantotto lasciava un muro d'aria attorno alla lamiera; la cassa dichiarata
+// uno e trentacinque e disegnata due e cinquantasette entrava nella nicchia
+// sbagliata e dentro il mobile di fianco. Adesso c'e' una misura sola, ed e' la
+// sagoma che si vede.
+//
+// La ruotata e' quella di three, sugli angoli: la scatola locale non e'
+// simmetrica (un rastrello ha il manico da una parte) e quattro angoli bastano
+// per il rettangolo che la contiene.
 export function footprint(item) {
-  const cos = Math.abs(Math.cos(item.yaw));
-  const sin = Math.abs(Math.sin(item.yaw));
-  const halfX = (cos * item.width + sin * item.depth) / 2;
-  const halfZ = (sin * item.width + cos * item.depth) / 2;
-  return { x0: item.x - halfX, x1: item.x + halfX, z0: item.z - halfZ, z1: item.z + halfZ };
+  const local = PROP_BOUNDS[item.kind];
+  const halfW = (item.width ?? 0) / 2;
+  const halfD = (item.depth ?? 0) / 2;
+  const box = local ? scaledBore(item, local) : { x0: -halfW, x1: halfW, z0: -halfD, z1: halfD };
+  const cos = Math.cos(item.yaw || 0);
+  const sin = Math.sin(item.yaw || 0);
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let z0 = Infinity;
+  let z1 = -Infinity;
+  [[box.x0, box.z0], [box.x1, box.z0], [box.x0, box.z1], [box.x1, box.z1]].forEach(([x, z]) => {
+    // Rotazione attorno a Y come three: x' = x cos + z sin, z' = -x sin + z cos.
+    const turnedX = item.x + x * cos + z * sin;
+    const turnedZ = item.z - x * sin + z * cos;
+    x0 = Math.min(x0, turnedX); x1 = Math.max(x1, turnedX);
+    z0 = Math.min(z0, turnedZ); z1 = Math.max(z1, turnedZ);
+  });
+  return { x0, x1, z0, z1 };
+}
+
+// La sagoma di un arredo disegnato piu' largo o piu' profondo del solito. Un
+// banco di navata non e' largo quattro metri come quello del catalogo: il
+// piazzamento gli passa `NAVE_PEW` e il decoratore lo costruisce di quella
+// misura. La sagoma misurata a misura di catalogo va quindi scalata, se no il
+// collider del banco resta quello del banco intero e i banchi non entrano piu'
+// nella navata (tre su sei sparivano).
+function scaledBore(item, local) {
+  const size = SIZES[item.kind];
+  const kx = size && size.width ? (item.width ?? size.width) / size.width : 1;
+  const kz = size && size.depth ? (item.depth ?? size.depth) / size.depth : 1;
+  return { x0: local.x0 * kx, x1: local.x1 * kx, z0: local.z0 * kz, z1: local.z1 * kz };
+}
+
+// Quanto spazio prende un arredo: la sagoma misurata, non la misura
+// dichiarata. Chi deve decidere dove passa il corpo o dove finisce un mobile usa
+// questa e non `SIZES`, che dice solo come e' disegnato.
+export function boreOf(kind) {
+  const bounds = PROP_BOUNDS[kind];
+  if (bounds) return bounds;
+  const size = SIZES[kind] || { width: 1, depth: 1 };
+  return { x0: -size.width / 2, x1: size.width / 2, z0: -size.depth / 2, z1: size.depth / 2 };
 }
 
 function overlap(a, b, margin = 0.3) {
@@ -1335,15 +1387,22 @@ function runSpan(run) {
 
 // Un posto lungo il tratto, alla frazione t: il mobile e' appoggiato alla
 // parete, il suo spessore entra nella stanza. E' il punto che mancava prima.
-function wallSlot(run, t, width, depth) {
+// La sagoma, non la misura dichiarata: il dorso del mobile tocca il muro, e con
+// la misura dichiarata una scala a pioli profonda sei centimetri e dichiarata
+// cinquanta restava a ventidue centimetri dalla parete, per aria.
+function wallSlot(run, t, box) {
   const span = runSpan(run);
+  const width = box.x1 - box.x0;
   const free = (span.to - span.from) - width - 0.4;
   if (free < 0) return null;
-  const at = span.from + 0.2 + width / 2 + free * Math.min(1, Math.max(0, t));
+  const at = span.from + 0.2 - box.x0 + free * Math.min(1, Math.max(0, t));
   const n = NORMALS[run.side];
+  // Il dorso e' il bordo locale che guarda il muro: localmente il muro sta dal
+  // lato opposto alla normale, cioe' verso z negativo.
+  const back = -box.z0;
   return {
-    x: span.horizontal ? at : span.line + n.x * (depth / 2),
-    z: span.horizontal ? span.line + n.z * (depth / 2) : at,
+    x: span.horizontal ? at : span.line + n.x * back,
+    z: span.horizontal ? span.line + n.z * back : at,
     yaw: Math.atan2(n.x, n.z),
     side: run.side,
   };
@@ -1427,7 +1486,7 @@ function buildProps(room) {
     && SIZES.sleeve.y + SIZES.sleeve.height <= room.height - 0.1) {
     const wanted = wallRuns(room).filter((run) => runSpan(run).to - runSpan(run).from > 2.2);
     for (const run of wanted) {
-      const slot = wallSlot(run, 0.5, SIZES.sleeve.width, SIZES.sleeve.depth);
+      const slot = wallSlot(run, 0.5, boreOf('sleeve'));
       if (!slot) continue;
       reserved.push(boxAround(slot.x, slot.z, 0.95));
       break;
@@ -1604,7 +1663,7 @@ function buildProps(room) {
       const fractions = shuffle([0.5, 0.2, 0.8, 0.05, 0.95, 0.35, 0.65]);
       for (const run of order) {
         for (const t of fractions) {
-          const slot = wallSlot(run, t, size.width, size.depth);
+          const slot = wallSlot(run, t, boreOf(kind));
           if (!slot) continue;
           const y = size.y ?? 0;
           const candidate = { ...base, x: slot.x, z: slot.z, yaw: slot.yaw, side: slot.side, y };
@@ -1612,7 +1671,13 @@ function buildProps(room) {
           if (y + base.height > room.height - 0.1) continue;
           const box = footprint(candidate);
           if (!fits(box)) continue;
-          if (size.solid && narrowRoom && !walkable(box)) continue;
+          // In un corridoio il varco si pretende largo anche per gli arredi da
+          // muro, non solo per quelli che passano dal ramo a terra: due pezzi
+          // uno di faccia all'altro lasciano 1,2 m, che il corpo passa ma il
+          // reticolo da mezzo metro con cui si prova il giro a piedi no. Il
+          // risultato era che ventotto stanze risultavano tagliate fuori per
+          // colpa di un divano, e nel gioco ci si passava.
+          if (size.solid && narrowRoom && !walkable(box, 0.7)) continue;
           props.push(candidate);
           taken.push(box);
           return true;
@@ -1687,7 +1752,10 @@ function buildProps(room) {
     // corridoio non c'era un mobile a terra, solo cartelli, ed e' la ragione per
     // cui attraversarle sembrava attraversare un disegno. Qui il pezzo piccolo si
     // appoggia al muro lungo, e `walkable` decide se ci puo' stare.
-    if (narrowRoom && Math.max(size.width, size.depth) <= 1.7) {
+    const bore = boreOf(kind);
+    const boreWidth = bore.x1 - bore.x0;
+    const boreDepth = bore.z1 - bore.z0;
+    if (narrowRoom && Math.max(boreWidth, boreDepth) <= 1.7) {
       const along = (rect.x1 - rect.x0) >= (rect.z1 - rect.z0);
       const length = along ? rect.x1 - rect.x0 : rect.z1 - rect.z0;
       const walls = along ? [rect.z0, rect.z1] : [rect.x0, rect.x1];
@@ -1701,8 +1769,8 @@ function buildProps(room) {
           // Lo spessore va contato sull'asse corto: con la rotazione il lato
           // lungo dell'arredo finisce lungo il corridoio.
           const across = side === 0
-            ? walls[0] + size.width / 2 + 0.04
-            : walls[1] - size.width / 2 - 0.04;
+            ? walls[0] + boreWidth / 2 + 0.04
+            : walls[1] - boreWidth / 2 - 0.04;
           const candidate = {
             ...base,
             x: along ? rect.x0 + length * at : across,
@@ -2193,7 +2261,7 @@ function releaseSleeves() {
     const fractions = [0.5, 0.25, 0.75, 0.4, 0.6, 0.12, 0.88];
     for (const t of fractions) {
       for (const run of runs) {
-        const slot = wallSlot(run, t, size.width, size.depth);
+        const slot = wallSlot(run, t, boreOf('sleeve'));
         if (!slot) continue;
         const candidate = {
           room: room.id,
@@ -2487,6 +2555,38 @@ export const SKIRTS = ROOMS.filter((room) => !room.outdoor).flatMap((room) => {
 // Una funzione sola per tutto: muri e ingombri. La usano il movimento, la
 // validazione e i test a piedi, cosi' non esiste il caso in cui il gioco dice
 // che un mobile e' solido e il test dice di no.
+// Gli ingombri in una griglia di celle: senza, ogni punto interrogato — il
+// passo del giocatore, i centosessantamila della validazione a piedi — scorre
+// duemila rettangoli. Con l'indice si guardano le nove celle intorno al corpo.
+// L'indice si costruisce una volta sola: i solidi non si muovono (quelli che si
+// spostano sono in LOOSE, e li' ci pensa la fisica).
+let solidCells = null;
+function solidIndex() {
+  if (solidCells) return solidCells;
+  const index = new Map();
+  SOLIDS.forEach((solid) => {
+    const cx0 = Math.floor(solid.x0 / CELL);
+    const cx1 = Math.floor(solid.x1 / CELL);
+    const cy0 = Math.floor(solid.z0 / CELL);
+    const cy1 = Math.floor(solid.z1 / CELL);
+    for (let cy = cy0; cy <= cy1; cy += 1) {
+      for (let cx = cx0; cx <= cx1; cx += 1) {
+        const key = `${cx},${cy}`;
+        const bucket = index.get(key);
+        if (bucket) bucket.push(solid);
+        else index.set(key, [solid]);
+      }
+    }
+  });
+  solidCells = index;
+  return index;
+}
+
+// Costruito durante il caricamento e non alla prima domanda: la prima domanda e'
+// il primo passo del giocatore, e non e' il momento di ordinare duemila
+// rettangoli.
+solidIndex();
+
 export function pointFree(x, z, radius = RADIUS) {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
   // Fuori dalla griglia c'e' la riva: una regola sola per tutto il mondo, cosi'
@@ -2512,12 +2612,23 @@ export function pointFree(x, z, radius = RADIUS) {
       if (dx * dx + dz * dz < radius * radius) return false;
     }
   }
-  for (const solid of SOLIDS) {
-    const nearX = Math.min(Math.max(x, solid.x0), solid.x1);
-    const nearZ = Math.min(Math.max(z, solid.z0), solid.z1);
-    const dx = x - nearX;
-    const dz = z - nearZ;
-    if (dx * dx + dz * dz < radius * radius) return false;
+  const index = solidIndex();
+  const cell0x = Math.floor(minX);
+  const cell1x = Math.floor(maxX);
+  const cell0z = Math.floor(minZ);
+  const cell1z = Math.floor(maxZ);
+  for (let cy = cell0z; cy <= cell1z; cy += 1) {
+    for (let cx = cell0x; cx <= cell1x; cx += 1) {
+      const bucket = index.get(`${cx},${cy}`);
+      if (!bucket) continue;
+      for (const solid of bucket) {
+        const nearX = Math.min(Math.max(x, solid.x0), solid.x1);
+        const nearZ = Math.min(Math.max(z, solid.z0), solid.z1);
+        const dx = x - nearX;
+        const dz = z - nearZ;
+        if (dx * dx + dz * dz < radius * radius) return false;
+      }
+    }
   }
   return true;
 }
@@ -2837,35 +2948,46 @@ export function validateStation() {
     });
   });
 
-  // Raggiungibilita' vera, con gli ingombri: una griglia da mezzo metro, non le
-  // celle, altrimenti i mobili non contano.
-  // La griglia di prova e' un reticolo vero, agganciato ai multipli di mezzo
-  // metro: se le partenze fossero a coordinate qualsiasi, una porta da 1.7 m
-  // poteva cadere fra due punti e sembrare chiusa.
-  const step = 0.5;
+  // Raggiungibilita' vera, con gli ingombri: una griglia, non le celle,
+  // altrimenti i mobili non contano.
+  //
+  // Due reticoli, non uno. Il primo e' da mezzo metro ed e' quello che si usa
+  // sempre: centosessantamila punti, mezzo secondo. Il secondo e' da un quarto e
+  // costa quattro volte tanto, quindi si paga solo se il primo dice che una
+  // porta non si raggiunge — e il primo lo dice anche quando non e' vero. Un
+  // varco di novanta centimetri esiste (il corpo ne vuole sessantotto) ma un
+  // reticolo da cinquanta ci puo' cadere di fianco, e allora il gioco si
+  // dichiara rotto per colpa della griglia. E' successo davvero: cambiando i
+  // collider di un divano, ventotto stanze sono diventate irraggiungibili per un
+  // test, non per il giocatore. La seconda misura e' quella che decide.
   const free = (x, z) => pointFree(x, z);
-  const start = {
-    x: Math.round(SPAWN.x / step) * step,
-    z: Math.round(SPAWN.z / step) * step,
+  if (!free(SPAWN.x, SPAWN.z)) problems.push('la partenza e occupata');
+  const walkTheWorld = (step) => {
+    const start = {
+      x: Math.round(SPAWN.x / step) * step,
+      z: Math.round(SPAWN.z / step) * step,
+    };
+    const walkKey = (x, z) => `${Math.round(x / step)},${Math.round(z / step)}`;
+    const walked = new Set([walkKey(start.x, start.z)]);
+    const frontier = [start];
+    for (let head = 0; head < frontier.length; head += 1) {
+      const point = frontier[head];
+      [[step, 0], [-step, 0], [0, step], [0, -step]].forEach(([dx, dz]) => {
+        const nx = point.x + dx;
+        const nz = point.z + dz;
+        const key = walkKey(nx, nz);
+        if (walked.has(key)) return;
+        if (nx < 0 || nz < 0 || nx > gridW * CELL || nz > gridH * CELL) return;
+        if (!free(nx, nz)) return;
+        walked.add(key);
+        frontier.push({ x: nx, z: nz });
+      });
+    }
+    return (x, z) => walked.has(walkKey(x, z));
   };
-  if (!free(SPAWN.x, SPAWN.z) || !free(start.x, start.z)) problems.push('la partenza e occupata');
-  const walkKey = (x, z) => `${Math.round(x / step)},${Math.round(z / step)}`;
-  const walked = new Set([walkKey(start.x, start.z)]);
-  const frontier = [start];
-  while (frontier.length) {
-    const point = frontier.shift();
-    [[step, 0], [-step, 0], [0, step], [0, -step]].forEach(([dx, dz]) => {
-      const nx = point.x + dx;
-      const nz = point.z + dz;
-      const key = walkKey(nx, nz);
-      if (walked.has(key)) return;
-      if (nx < 0 || nz < 0 || nx > gridW * CELL || nz > gridH * CELL) return;
-      if (!free(nx, nz)) return;
-      walked.add(key);
-      frontier.push({ x: nx, z: nz });
-    });
-  }
-  const reachable = (x, z) => walked.has(walkKey(x, z));
+  let reachable = walkTheWorld(0.5);
+  const exitsBlocked = () => EXITS.filter((exit) => !reachable(exit.standX, exit.standZ));
+  if (exitsBlocked().length) reachable = walkTheWorld(0.25);
   EXITS.forEach((exit) => {
     if (!reachable(exit.standX, exit.standZ)) problems.push(`uscita ${exit.id}: non e raggiungibile a piedi (ingombri)`);
   });

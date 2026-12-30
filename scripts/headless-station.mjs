@@ -13,7 +13,13 @@ import {
 
 const failures = [];
 let checks = 0;
-const STEP = 0.5;
+// Il reticolo su cui si prova il giro a piedi. Era da mezzo metro, e un varco
+// di sessanta-settanta centimetri — che il corpo attraversa, visto che le spalle
+// sono larghe trentaquattro — cadeva fra due nodi: il test dichiarava tagliate
+// fuori stanze in cui nel gioco si passa. Da un quarto di metro il reticolo e'
+// piu' fino della meta' del varco piu' stretto che il gioco permette, e la
+// risposta smette di dipendere da dove capita la griglia.
+const STEP = 0.25;
 
 function assert(condition, message) {
   checks += 1;
@@ -22,6 +28,12 @@ function assert(condition, message) {
 
 const key = (i, j) => `${i},${j}`;
 const index = (value) => Math.round(value / STEP);
+// Il nodo del reticolo piu' vicino a un punto qualunque. Serve perche' il flood
+// fill vive su un reticolo e i campioni delle stanze no: chiedere `cameFrom` di
+// coordinate fuori reticolo vuol dire chiedere del nodo arrotondato, che puo'
+// cadere dentro un mobile. E' cosi' che una stanza piena diventava una stanza
+// tagliata fuori: si guardava il nodo sbagliato.
+const snap = (value) => index(value) * STEP;
 
 // Un solo flood fill da spawn: la mappa da mezzo metro costa poco e serve sia
 // per la raggiungibilita' delle stanze sia per il percorso verso l'uscita.
@@ -92,7 +104,10 @@ function walkPath(viewer, path, limit = 80000) {
     if (Math.hypot(last.x - viewer.x, last.z - viewer.z) < 0.9) return { ok: true, at: { ...viewer }, node: cursor };
     // Dopo un incastro si resta diffidenti per qualche metro: riallungare subito
     // lo sguardo rimette il corpo contro lo stesso spigolo.
-    const lookahead = cautious > 0 ? 1 : 3;
+    // Lo sguardo e' in metri, non in nodi: con il reticolo a un quarto di metro
+    // tre nodi sono tre quarti di metro, e il bot punta lo spigolo che ha davanti
+    // invece della stanza in fondo.
+    const lookahead = cautious > 0 ? 1 : Math.round(1.5 / STEP);
     if (cautious > 0) cautious -= 1;
     const target = path[Math.min(cursor + lookahead, path.length - 1)];
     const dx = target.x - viewer.x;
@@ -166,9 +181,13 @@ ROOMS.forEach((room) => {
   let reached = 0;
   for (let x = rect.x0 + 0.8; x < rect.x1 - 0.4; x += 1) {
     for (let z = rect.z0 + 0.8; z < rect.z1 - 0.4; z += 1) {
-      if (!canStand(x, z)) continue;
+      // Il punto che conta e' quello del reticolo: si prova quello, non il
+      // campione a caso.
+      const sx = snap(x);
+      const sz = snap(z);
+      if (!canStand(sx, sz)) continue;
       free += 1;
-      if (cameFrom.has(key(index(x), index(z)))) reached += 1;
+      if (cameFrom.has(key(index(sx), index(sz)))) reached += 1;
     }
   }
   assert(free > 0, `${room.id}: nessun punto calpestabile`);
@@ -189,7 +208,7 @@ BRIDGES.forEach((bridge) => {
   let onDeck = 0;
   for (let x = deck.x0 + 0.7; x < deck.x1 - 0.4; x += 0.5) {
     for (let z = deck.z0 + 0.7; z < deck.z1 - 0.4; z += 0.5) {
-      if (cameFrom.has(key(index(x), index(z)))) onDeck += 1;
+      if (cameFrom.has(key(index(snap(x)), index(snap(z))))) onDeck += 1;
     }
   }
   assert(onDeck > 20, `${bridge.id}: il ballatoio non e' raggiungibile (${onDeck} punti)`);
@@ -197,7 +216,7 @@ BRIDGES.forEach((bridge) => {
   let fell = 0;
   for (let x = cavity.x0 + 0.6; x < cavity.x1 - 0.4; x += 0.8) {
     for (let z = cavity.z0 + 0.6; z < cavity.z1 - 0.4; z += 0.8) {
-      if (cameFrom.has(key(index(x), index(z)))) fell += 1;
+      if (cameFrom.has(key(index(snap(x)), index(snap(z))))) fell += 1;
     }
   }
   assert(fell === 0, `${bridge.id}: si scende nel vuoto da ${fell} punti`);

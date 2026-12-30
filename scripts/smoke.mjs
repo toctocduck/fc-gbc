@@ -19,7 +19,8 @@ import {
   isOpenCell as stationOpenCell, roomAt as stationRoomAt,
   STATS as STATION_STATS,
   ARMS as STATION_ARMS, ARM_STATS as STATION_ARMS_STATS, GRID_W as STATION_GRID_W,
-  DOOR_CHEEKS as STATION_CHEEKS, SOLIDS as STATION_SOLIDS, pointFree,
+  DOOR_CHEEKS as STATION_CHEEKS, SOLIDS as STATION_SOLIDS, pointFree, boreOf as STATION_BORE,
+  footprint as stationFootprint, PROP_SIZES as STATION_PROP_SIZES,
   LOW_WALLS, wallHeightAt, WALL_HEIGHT, EXITS as STATION_EXITS,
   CANALS as STATION_CANALS, CANAL_CELLS as STATION_CANAL_CELLS, ZONES as STATION_ZONES,
   PROP_SIZES as STATION_SIZES,
@@ -1036,6 +1037,43 @@ test('the furniture is solid, the doors have jambs', () => {
   assert(STATION_SOLIDS.every((box) => typeof box.kind === 'string'), 'ogni ingombro dice cos e');
 });
 
+// ------------------------------------------- il collider e' quello che si vede
+// `SIZES` dice come e' disegnato un arredo e resta la misura del disegno; lo
+// spazio che occupa lo dice `bounds.js`, misurato sul pezzo costruito. Questo
+// test difende la separazione: se un giorno qualcuno torna a far decidere i
+// collider alla misura dichiarata, qui si vede subito.
+test('the collider is the shape you see, not the size on paper', () => {
+  const off = [];
+  Object.keys(STATION_PROP_SIZES).forEach((kind) => {
+    const size = STATION_PROP_SIZES[kind];
+    const bore = STATION_BORE(kind);
+    if (!bore) return;
+    // Un arredo piazzato senza rotazione: il rettangolo deve essere la sagoma
+    // misurata, non quella dichiarata.
+    const box = stationFootprint({ kind, x: 0, z: 0, yaw: 0, width: size.width, depth: size.depth });
+    const dx = Math.abs((box.x1 - box.x0) - (bore.x1 - bore.x0));
+    const dz = Math.abs((box.z1 - box.z0) - (bore.z1 - bore.z0));
+    if (dx > 0.02 || dz > 0.02) off.push(`${kind} (${dx.toFixed(2)}/${dz.toFixed(2)})`);
+  });
+  assert(off.length === 0, `arredi col collider dichiarato invece che misurato: ${off.slice(0, 6).join(', ')}`);
+  // E i casi che hanno motivato la misura: il bidone disegnato mezzo metro piu'
+  // stretto del suo ingombro dichiarato, la pila di sedie, il tamburo. Se
+  // tornassero a coincidere vorrebbe dire che la tabella non serve piu' — e
+  // allora va tolta, non lasciata li' a mentire.
+  ['stackChairs', 'drum', 'luggage'].forEach((kind) => {
+    const size = STATION_PROP_SIZES[kind];
+    const bore = STATION_BORE(kind);
+    assert(Math.abs((bore.x1 - bore.x0) - size.width) > 0.25,
+      `${kind}: la sagoma misurata coincide con quella dichiarata (${size.width}), il caso non esiste piu'`);
+  });
+  // La tavolozza dei collider deve stare nella tavolozza dei solidi: un arredo
+  // solido senza sagoma misurata userebbe il ripiego, e il ripiego e' proprio
+  // quello che questo test esiste per non avere.
+  const missing = [...new Set(STATION_PROPS.map((prop) => prop.kind))]
+    .filter((kind) => STATION_PROP_SIZES[kind] && STATION_PROP_SIZES[kind].solid && !STATION_BORE(kind));
+  assert(missing.length === 0, `arredi solidi senza sagoma misurata: ${missing.join(', ')}`);
+});
+
 test('the body does not cross walls and slides along them', () => {
   const cell = northWallCell();
   assert(cell, 'serve una cella con muro a nord');
@@ -1741,12 +1779,16 @@ test('every wall panel faces the room it is hung in', () => {
     // La lastra guarda lungo il suo asse +Z: nella pianta e' (sin yaw, cos yaw).
     const fx = Math.sin(prop.yaw);
     const fz = Math.cos(prop.yaw);
+    // Si guarda dietro il dorso del pannello, non a sessanta centimetri dal
+    // centro: con un arredo profondo mezzo metro il campione cadeva esattamente
+    // sul filo del muro e la cella aperta era quella della stanza.
+    const backAt = Math.max(0.6, -(STATION_BORE(prop.kind) || { z0: -0.3 }).z0 + 0.12);
     const front = stationOpenCell(Math.floor((prop.x + fx * 0.6) / STATION_CELL), Math.floor((prop.z + fz * 0.6) / STATION_CELL));
-    const back = stationOpenCell(Math.floor((prop.x - fx * 0.6) / STATION_CELL), Math.floor((prop.z - fz * 0.6) / STATION_CELL));
+    const back = stationOpenCell(Math.floor((prop.x - fx * backAt) / STATION_CELL), Math.floor((prop.z - fz * backAt) / STATION_CELL));
     // Dietro la porta sul mare c'e' il budello, che e' aperto per costruzione:
     // li' il dorso che da' sul passaggio e' giusto, non e' un pannello girato.
-    const backX = Math.floor((prop.x - fx * 0.6) / STATION_CELL);
-    const backY = Math.floor((prop.z - fz * 0.6) / STATION_CELL);
+    const backX = Math.floor((prop.x - fx * backAt) / STATION_CELL);
+    const backY = Math.floor((prop.z - fz * backAt) / STATION_CELL);
     const behindPassage = backX === SHORE.doorway.cell.x && backY >= SHORE.doorway.cell.y;
     assert(front && (!back || behindPassage), `${prop.kind} in ${prop.room}: girato verso il muro (davanti ${front ? 'aperto' : 'muro'}, dietro ${back ? 'aperto' : 'muro'})`);
   });

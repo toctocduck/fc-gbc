@@ -536,14 +536,19 @@ function buildProp(prop) {
   } else if (prop.kind === 'column') {
     // La colonna: base, fusto, capitello. Arriva al soffitto, ed e' l'unico
     // arredo che lo fa: e' quello che fa leggere una navata.
+    // Base e capitello stanno DENTRO la misura dichiarata: prima sporgevano di
+    // tredici centimetri per lato, la colonna vera era 1,36 invece di 1,10, e
+    // nella navata il banco lungo quattro metri le finiva addosso — tre banchi
+    // su sei sparivano per un plinto. Il profilo resta (fusto snello, base e
+    // capitello pieni), ma e' la misura dichiarata a dettarlo.
     const stone = new THREE.MeshLambertMaterial({ color: 0xb8b0a2 });
-    const base = new THREE.Mesh(geo.box(w + 0.26, 0.32, d + 0.26), stone);
+    const base = new THREE.Mesh(geo.box(w, 0.32, d), stone);
     base.position.y = 0.16;
     group.add(base);
     const shaft = new THREE.Mesh(geo.box(w * 0.82, h - 0.6, d * 0.82), stone);
     shaft.position.y = h / 2;
     group.add(shaft);
-    const capital = new THREE.Mesh(geo.box(w + 0.2, 0.28, d + 0.2), stone);
+    const capital = new THREE.Mesh(geo.box(w * 0.94, 0.28, d * 0.94), stone);
     capital.position.y = h - 0.14;
     group.add(capital);
   } else if (prop.kind === 'pew') {
@@ -937,18 +942,23 @@ function buildProp(prop) {
     const body = new THREE.Mesh(geo.box(w, h * 0.66, d), cardboard);
     body.position.y = h * 0.33;
     group.add(body);
-    // I lembi si aprono verso l'esterno e un po' in giu': piegati verso l'alto
-    // sarebbero un coperchio, e la cassa sembrerebbe chiusa.
+    // I lembi si aprono verso l'esterno e pendono in giu': piegati verso l'alto
+    // sarebbero un coperchio, e la cassa sembrerebbe chiusa. Prima pero'
+    // sporgevano di novantacinque centimetri per lato — la cassa disegnata era
+    // larga due metri e mezzo dentro una nicchia da uno e trentacinque, e
+    // finiva dentro il muro e dentro il mobile di fianco. Appesi al bordo,
+    // inclinati appena, occupano quello che dichiarano.
+    const fold = 1.35;
     [-1, 1].forEach((side) => {
-      const flap = new THREE.Mesh(geo.box(w * 0.96, 0.03, d * 0.52), flapPaper);
-      flap.position.set(0, h * 0.66, side * d * 0.72);
-      flap.rotation.x = side * -0.5;
+      const flap = new THREE.Mesh(geo.box(w * 0.94, 0.03, d * 0.34), flapPaper);
+      flap.position.set(0, h * 0.66 - 0.03, side * d * 0.5);
+      flap.rotation.x = side * fold;
       group.add(flap);
     });
     [-1, 1].forEach((side) => {
-      const flap = new THREE.Mesh(geo.box(w * 0.52, 0.03, d * 0.96), flapPaper);
-      flap.position.set(side * w * 0.72, h * 0.66, 0);
-      flap.rotation.z = side * 0.5;
+      const flap = new THREE.Mesh(geo.box(w * 0.34, 0.03, d * 0.94), flapPaper);
+      flap.position.set(side * w * 0.5, h * 0.66 - 0.03, 0);
+      flap.rotation.z = side * -fold;
       group.add(flap);
     });
     // Tre buste in piedi: il colore e' quello dei dischi, la copertina no — da
