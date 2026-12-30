@@ -50,9 +50,13 @@ function near(actual, expected, tolerance, message) {
   ok(focus && Math.abs(focus.x - seat.x) < 0.01 && Math.abs(focus.z - seat.z) < 0.01,
     'guardando la poltrona da davanti non la si trova');
 
-  // Di spalle non si trova: il cono e' un cono, non un raggio.
+  // Di spalle quella poltrona non si trova: il cono e' un cono, non un raggio.
+  // Non si pretende che non si trovi *niente* — in un salotto ci sono piu'
+  // poltrone, e girandosi se ne trova un'altra, che e' il comportamento giusto.
   const behind = createViewer({ x: front.x, z: front.z, yaw: seat.yaw + Math.PI });
-  equal(focusSeat(behind), null, 'la poltrona si trova anche guardando dall altra parte');
+  const away = focusSeat(behind);
+  ok(!away || Math.hypot(away.x - seat.x, away.z - seat.z) > 0.01,
+    'guardando dall altra parte si trova ancora la stessa poltrona');
 
   // Sedersi: il corpo va sulla seduta, gli occhi scendono, la testa si gira
   // verso il davanti della sedia.

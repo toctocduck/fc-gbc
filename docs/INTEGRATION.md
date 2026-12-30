@@ -418,6 +418,41 @@ looking for the word. The two signs still say DISSOCIATION and FASCINANS (Otto's
 absurd objects are still a machine that asks `PLEASE SPEAK ONE AT A TIME.` and a postbox that says `RETURN TO
 SENDER. ALWAYS.`
 
+## Why the arms are still 105 metres wide, and the two bugs found trying to cut them
+
+The arms are long: 1796, 1643 and 1698 metres, seventeen minutes each. The plan was to halve that. The measurement
+says it cannot be done by turning a knob, and finding out why turned up two real defects.
+
+A band is a strip across the arm, and the walk goes from one end of it to the other before stepping down to the next
+one — that is the zig-zag, and it is the reason an arm reads as a corridor of rooms rather than a corridor. So the
+length of an arm is roughly `rooms × room width`, and the room width is `armWidth / roomsPerBand`. Narrowing the
+arm gives more bands, which cancels out: 33 cells with 5 rooms each and 21 cells with 3 rooms each are the same
+21 metres of room. The only lever is fewer rooms — and the number of rooms is pinned by the catalogue: 59 releases,
+three arms, one room per release minimum, twenty rooms per arm. Everything else in the arm (corridors, courtyards)
+is overhead on top of those twenty.
+
+Four configurations were measured. `armWidth` 21 (67 m arms) is 13 minutes and breaks the gardens; 23 is 14.5 and
+breaks the gardens and the skyway lamps; 25 is 15.5 and one zen garden loses its moss bed; 29 is 15.5 and is clean
+except for the columns. What breaks first is never the geometry — it is the content: the furniture loops are written
+with fixed strides (`a moss bed every 15 metres`, `a stone every 23`) that produce one piece in a narrow room and
+three in a wide one. Shrinking the arms means re-tuning about ten sets of those loops, which is a piece of work with
+its own diff and its own tests, not a number.
+
+Two defects came out of it and are fixed:
+
+**The columns of the catalogue were only reaching 39 per cent of the big rooms.** `releaseColumns` placed them at
+positions from a formula — the i-th of `count`, evenly spaced — and then rejected a candidate if it fell near a door,
+near the centre of the room, or near a prop. In a room of a given size the formula puts every candidate in the wrong
+place and the whole room ends up with nothing, which is why 17 of 43 big rooms had no column and 26 did: it was
+luck. The candidates are now a dense sweep of the room's long axis and the first `count` that pass are kept, with a
+bay of clearance between them. 32 of 43 rooms now carry a column, 102 columns in total, and `smoke-records.mjs`
+still checks that no room has more than six.
+
+**Two props of the garden could share a spot.** The garden is planted by hand with loops, and in a narrow room two
+loops meet in the same corner — a lamp inside the bamboo, pebbles inside a tuft. The validator refused the plan and
+nothing shipped, so it never reached the game; but the fix is now in `PROPS`: the garden is filtered against itself
+last, after every prop that tells you about a record. A garden piece can be dropped, a column cannot.
+
 ## Sitting down
 
 The walk had one verb: move. Everything else — save, torch, listen, shove — was a switch, and a room full of

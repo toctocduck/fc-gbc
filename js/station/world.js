@@ -1852,13 +1852,26 @@ function releaseColumns() {
         r: Math.hypot(other.width, other.depth) / 2,
       }));
     const mine0 = Math.hypot(size.width, size.depth) / 2 + 0.4;
-    for (let i = 0; i < count; i += 1) {
-      const t = count === 1 ? 0.5 : i / (count - 1);
+    // Le posizioni non sono piu' quelle di una formula (i-esimo su count): in una
+    // stanza stretta il passo regolare metteva una colonna addosso a una porta o
+    // al centro della stanza, e quella colonna spariva. Nei bracci larghi non si
+    // vedeva — su quarantatre stanze grandi, diciassette avevano una colonna e
+    // le altre no, senza una ragione leggibile. Adesso si prova una griglia
+    // fitta di punti sulla linea lunga della stanza e si tengono i primi
+    // `count` che passano: la fila resta una fila, ma si adatta alla stanza.
+    const spots = [];
+    for (let t = 0.1; t <= 0.9; t += 0.05) spots.push(t);
+    for (const t of spots) {
+      if (list.filter((prop) => prop.room === room.id && prop.kind === 'column').length >= count) break;
       const x = alongX ? x0 + CELL + t * span : room.center.x;
       const z = alongX ? room.center.z : z0 + CELL + t * span;
       if (roomDoors.some((door) => Math.hypot(door.x - x, door.z - z) < CELL * 1.5)) continue;
       if (Math.hypot(room.center.x - x, room.center.z - z) < CELL * 0.8) continue;
       if (taken.some((other) => Math.hypot(other.x - x, other.z - z) < other.r + mine0)) continue;
+      // Due colonne a mezzo metro l'una dall'altra sarebbero un muro: si tiene
+      // almeno una campata libera fra una e la successiva.
+      if (list.some((prop) => prop.room === room.id && prop.kind === 'column'
+        && Math.hypot(prop.x - x, prop.z - z) < CELL * 1.2)) continue;
       list.push({
         room: room.id,
         kind: 'column',
@@ -2091,9 +2104,28 @@ const gardenProps = GARDEN_PROPS.filter((garden) => {
   });
 });
 
+// Il giardino si pianta a mano con dei cicli — un ciuffo ogni tre metri, un
+// sasso ogni ventitre — e due cicli possono finire addosso allo stesso angolo:
+// i sassi dentro il bambu', i ciuffi dentro il muschio. Il validatore lo vede e
+// la pianta non passa. Invece di fidarsi dell'ordine dei cicli, i pezzi del
+// giardino si scartano fra loro: vince il primo piantato, e siccome l'elenco
+// mette il giardino per ultimo non puo' mai scartare un disco.
+const keepsClear = (props) => props.filter((prop, index) => {
+  const mine = footprint(prop);
+  for (let earlier = 0; earlier < index; earlier += 1) {
+    const other = props[earlier];
+    if (other.room !== prop.room) continue;
+    // Uno appeso sopra l'altro non e' una sovrapposizione: la targa sta sopra
+    // il battente, e va bene cosi'.
+    if (Math.abs((other.y || 0) - (prop.y || 0)) > 0.3) continue;
+    if (overlap(mine, footprint(other), 0.05)) return false;
+  }
+  return true;
+});
+
 export const PROPS = [
-  ...BASE_PROPS, ...gardenProps, ...RELEASE_PROPS, ...SLEEVE_PROPS,
-  ...exitProps(), ...STATUE_PROPS,
+  ...BASE_PROPS, ...RELEASE_PROPS, ...SLEEVE_PROPS, ...exitProps(), ...STATUE_PROPS,
+  ...keepsClear(gardenProps),
 ];
 
 export const SOLIDS = [
