@@ -927,6 +927,38 @@ function buildProp(prop) {
       group.add(crate);
     });
     label(group, prop.text, -0.85, 0.95);
+  } else if (prop.kind === 'crateOpen') {
+    // Una cassa di cartone aperta, con quattro lembi piegati in fuori e le buste
+    // ancora dentro, storte. E' il primo oggetto che si guarda entrando, quindi
+    // deve dire una cosa vera: le copertine sul muro sono uscite da qui, non sono
+    // nate appese.
+    const cardboard = M(0xa8834f);
+    const flapPaper = M(0x8f6a3c);
+    const body = new THREE.Mesh(geo.box(w, h * 0.66, d), cardboard);
+    body.position.y = h * 0.33;
+    group.add(body);
+    // I lembi si aprono verso l'esterno e un po' in giu': piegati verso l'alto
+    // sarebbero un coperchio, e la cassa sembrerebbe chiusa.
+    [-1, 1].forEach((side) => {
+      const flap = new THREE.Mesh(geo.box(w * 0.96, 0.03, d * 0.52), flapPaper);
+      flap.position.set(0, h * 0.66, side * d * 0.72);
+      flap.rotation.x = side * -0.5;
+      group.add(flap);
+    });
+    [-1, 1].forEach((side) => {
+      const flap = new THREE.Mesh(geo.box(w * 0.52, 0.03, d * 0.96), flapPaper);
+      flap.position.set(side * w * 0.72, h * 0.66, 0);
+      flap.rotation.z = side * 0.5;
+      group.add(flap);
+    });
+    // Tre buste in piedi: il colore e' quello dei dischi, la copertina no — da
+    // fuori sono cartone colorato, e a questa distanza basta.
+    [[-0.3, 0.1, 0xd0636f], [0.02, -0.12, 0x6f9fd0], [0.33, 0.04, 0xcbb06a]].forEach(([ox, oz, colour], index) => {
+      const sleeve = new THREE.Mesh(geo.box(0.3, 0.3, 0.02), M(colour));
+      sleeve.position.set(ox, h * 0.66 + 0.17, oz);
+      sleeve.rotation.y = (index - 1) * 0.3;
+      group.add(sleeve);
+    });
   } else if (prop.kind === 'barrier') {
     const foot = new THREE.Mesh(geo.cylinder(0.22, 0.24, 0.05, 10), materials.dark);
     foot.position.y = 0.025;

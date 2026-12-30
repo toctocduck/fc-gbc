@@ -20,6 +20,7 @@ import { createListener } from './listen.js';
 import { loadCatalog, totalTracks } from '../catalog.js';
 import { renderSize } from './viewport.js';
 import { toneFor, stepFor, STEPS, SHORE_TONE } from './roomtone.js';
+import { openingLines, OPENING_DELAY } from './opening.js';
 
 const SAVED_KEY = 'fc-station-saved';
 const VOLUME_KEY = 'fc-station-volume';
@@ -423,7 +424,12 @@ function startListening() {
   fitScreen();
   armAudio();
   nextTrack(true);
-  hud.toast('enjoy the walk: E saves the track, space pauses it');
+  // Due righe e non un manuale: la prima dice che cosa sta suonando, la seconda
+  // che cosa si ha davanti. La seconda arriva dopo sei secondi, quando la prima
+  // e' sparita, perche' due avvisi insieme sono un muro di testo.
+  const [heard, ahead] = openingLines(playlist.current());
+  hud.toast(heard);
+  setTimeout(() => hud.toast(ahead), OPENING_DELAY);
 }
 
 function requestLock() {

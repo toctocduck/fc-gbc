@@ -2017,6 +2017,46 @@ await testAsync('the two parlours are the red room, and the name is not lodge', 
   pages.forEach((text) => assert(!/lodge|loggia/i.test(text), 'una pagina dice ancora lodge/loggia'));
 });
 
+await testAsync('the first ninety seconds: a crate under the wall, and two lines that say what to do', async () => {
+  const shop = STATION_ROOMS.find((room) => room.shop);
+  const crate = STATION_PROPS.find((prop) => prop.kind === 'crateOpen');
+  assert(crate, 'la cassa aperta non esiste');
+  assertEqual(crate.room, shop.id, 'la cassa non e nel negozio');
+  // Sotto il muro dei dischi: appoggiata al muro nord, dove stanno le
+  // cinquantanove copertine, e non dentro il muro.
+  assert(crate.z - crate.depth / 2 > shop.rect.z0 + 0.02, 'la cassa e dentro il muro dei dischi');
+  assert(crate.z - shop.rect.z0 < 2.4, `la cassa e a ${(crate.z - shop.rect.z0).toFixed(1)} m dal muro`);
+  // Vicino a dove si comincia: si vede entrando, ma non ci si sbatte sopra.
+  const away = Math.hypot(crate.x - STATION_SPAWN.x, crate.z - STATION_SPAWN.z);
+  // Il muro e' a quattro o cinque metri dal centro del negozio: la cassa sta
+  // sotto il muro, quindi la distanza e' quella. Si vede entrando, che e' il
+  // punto, e non ci si sbatte contro.
+  assert(away > 0.9 && away < 6.5, `la cassa e a ${away.toFixed(1)} m dallo spawn`);
+  assert(pointFree(STATION_SPAWN.x, STATION_SPAWN.z), 'la cassa blocca il punto di partenza');
+  // Solida: una cassa non si attraversa.
+  assert(!pointFree(crate.x, crate.z, 0.2), 'la cassa non e solida');
+
+  // Le due righe dell'apertura. Sono l'unico testo che si legge prima di capire
+  // che cosa si sta guardando, quindi si provano come si prova un'interfaccia.
+  const { openingLines, OPENING_DELAY } = await import('../js/station/opening.js');
+  const [heard, ahead] = openingLines({ title: 'A Title' });
+  assert(heard.includes('A Title'), 'la prima riga non dice che cosa sta suonando');
+  assert(/ENTER/.test(ahead), 'la seconda riga non dice come si prende un disco');
+  assert(/(^|\s)E(\s|$)/.test(ahead), 'la seconda riga non dice come si salva un brano');
+  assert(!/[!]/.test(heard + ahead), 'le prime righe esclamano');
+  assert(heard.length <= 90, `la prima riga e lunga ${heard.length}`);
+  assert(ahead.length <= 140, `la seconda riga e lunga ${ahead.length}`);
+  assertEqual(openingLines(null)[0], 'the shop is closed, and the iPod is already playing',
+    'senza brano la prima riga cambia senso');
+  assert(OPENING_DELAY >= 4000, 'la seconda riga arriva addosso alla prima');
+
+  // E la cassa si disegna: un arredo senza ramo in decor.js e un errore muto.
+  const decor = await readFile('js/station/decor.js', 'utf8');
+  assert(decor.includes("prop.kind === 'crateOpen'"), 'la cassa non ha un disegno');
+  const walk = await readFile('js/station/main.js', 'utf8');
+  assert(walk.includes('openingLines('), 'l apertura non usa le due righe');
+});
+
 // --------------------------------------------------------------- la passerella
 // Tre cortili non hanno piu' il pavimento: hanno un ballatoio sopra un pozzo di
 // trenta metri. E' la forma di corridoio che manca a tutte le altre camminate

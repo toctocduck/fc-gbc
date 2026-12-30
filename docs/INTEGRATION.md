@@ -453,6 +453,33 @@ loops meet in the same corner — a lamp inside the bamboo, pebbles inside a tuf
 nothing shipped, so it never reached the game; but the fix is now in `PROPS`: the garden is filtered against itself
 last, after every prop that tells you about a record. A garden piece can be dropped, a column cannot.
 
+## The first ninety seconds
+
+You start facing the wall of discs, which is the right thing to face. What was missing was the crate they came out of,
+and one sentence telling you what you were looking at.
+
+The crate is `crateOpen`, and it is not in the shop theme's prop list: props in a theme are placed wherever a wall or
+a floor spot is free, and this one has to be in a specific place — under the wall of fifty-nine covers, three and a
+half metres from where you appear, with four flaps folded out and three sleeves still standing in it. So
+`world.js` places it the way it places the collection itself: from the shop's rect, by hand. It is solid, because a
+crate you can walk through is a texture.
+
+The words are `openingLines()` in `js/station/opening.js`, two lines and not a manual. The first names the record
+that is already playing — the music starts on its own, and knowing the title is the difference between a radio that
+is on and a choice that was made. The second, six seconds later, says what is in front of you and the two keys that
+matter. They live in their own module because they are the only text a player reads before understanding what they
+are looking at, so `smoke.mjs` checks them as an interface: no exclamation marks, under ninety and a hundred and
+forty characters, the title in the first, ENTER and E in the second, and the delay long enough that the second does
+not land on top of the first.
+
+Placing the crate turned up something worth writing down. The first position tried was a corner, and the harness
+failed: **the silhouette had stopped appearing in the shop.** `placePresence` needs a free spot between 4.5 and 9.5
+metres ahead with a metre and a quarter of margin from the walls; in a room of 12.8 by 9.6 metres there are only a
+few, and the crate had taken the last one in the fan it searches. Nothing crashed and nothing looked broken — the
+game simply lost the only thing the dark adds. The crate now sits in the middle of the wall of covers instead of the
+corner, and `npm run test:scene` guards it: any future prop that eats that spot fails the build. The deeper fix,
+still open, is that `placePresence` should shorten its minimum distance in small rooms instead of giving up.
+
 ## Sitting down
 
 The walk had one verb: move. Everything else — save, torch, listen, shove — was a switch, and a room full of

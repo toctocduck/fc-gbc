@@ -1210,6 +1210,10 @@ const SIZES = {
   cones: { width: 1.7, depth: 0.8, height: 0.75, place: 'floor', solid: false, loose: 3.0 },
   carousel: { width: 2.7, depth: 2.7, height: 1.2, place: 'floor', solid: true },
   boxes: { width: 1.5, depth: 1.0, height: 1.5, place: 'floor', solid: true, loose: 12.0 },
+  // La cassa aperta: non e' un mobile del tema, e' un posto. Sta sotto il muro
+  // dei dischi perche' e' da li' che sono usciti, ed e' la prima cosa che si
+  // vede entrando — il negozio non e' un museo, e' appena stato aperto.
+  crateOpen: { width: 1.35, depth: 1.0, height: 0.62, place: 'floor', solid: true },
   barrier: { width: 2.0, depth: 0.5, height: 1.0, place: 'floor', solid: false, loose: 6.0 },
   roofBox: { width: 0.9, depth: 0.7, height: 1.2, place: 'floor', solid: true, loose: 5.0 },
   // La sedia a sdraio sta dentro le palline come lo scivolo: e' il posto in cui
@@ -2123,9 +2127,32 @@ const keepsClear = (props) => props.filter((prop, index) => {
   return true;
 });
 
+// La cassa aperta sotto il muro dei dischi. Non e' fra gli arredi del tema
+// perche' non deve capitare dove capita: sta li', a due metri dallo spawn, sotto
+// le cinquantanove copertine, e dice in un colpo d'occhio da dove vengono.
+const SHOP_CRATE = (() => {
+  const shop = ROOMS.find((room) => room.shop);
+  if (!shop) return [];
+  const size = SIZES.crateOpen;
+  return [{
+    room: shop.id,
+    kind: 'crateOpen',
+    width: size.width,
+    depth: size.depth,
+    height: size.height,
+    x: shop.rect.x0 + 3.6,
+    z: shop.rect.z0 + 0.95,
+    yaw: 0,
+    y: 0,
+    text: null,
+    side: null,
+    model: null,
+  }];
+})();
+
 export const PROPS = [
-  ...BASE_PROPS, ...RELEASE_PROPS, ...SLEEVE_PROPS, ...exitProps(), ...STATUE_PROPS,
-  ...keepsClear(gardenProps),
+  ...BASE_PROPS, ...SHOP_CRATE, ...RELEASE_PROPS, ...SLEEVE_PROPS, ...exitProps(),
+  ...STATUE_PROPS, ...keepsClear(gardenProps),
 ];
 
 export const SOLIDS = [
