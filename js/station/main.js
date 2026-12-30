@@ -17,7 +17,7 @@ import { createPlaylist, toM3U, m3uFileName } from './playlist.js';
 import { createKeyState, keyName } from './keys.js';
 import { createTorch } from './torch.js';
 import { createListener } from './listen.js';
-import { loadCatalog, totalTracks } from '../catalog.js';
+import { loadCatalog, loadDownloads, totalTracks } from '../catalog.js';
 import { renderSize } from './viewport.js';
 import { toneFor, stepFor, STEPS, SHORE_TONE } from './roomtone.js';
 import { openingLines, OPENING_DELAY } from './opening.js';
@@ -125,6 +125,9 @@ const visited = new Set();
 let torchShown = '';
 let listenShown = false;
 let catalog = { site: '', releases: [] };
+// Gli zip dei dischi, se il file e' arrivato: senza, il gioco funziona e i
+// dischi restano raggiungibili dalla loro pagina. Vedi data/downloads.json.
+let downloads = null;
 let playlist = null;
 let scene = null;
 // Il motore fisico e il livello che lo usa. Restano null finche' il motore non e'
@@ -403,7 +406,7 @@ function downloadPlaylist(tracks) {
 }
 
 function openPlaylist() {
-  hud.playlistPanel({ tracks: playlist.favourites(), catalog });
+  hud.playlistPanel({ tracks: playlist.favourites(), catalog, downloads });
   try {
     document.exitPointerLock?.();
   } catch (error) {
@@ -1110,7 +1113,7 @@ document.addEventListener('mousemove', (event) => {
 // ------------------------------------------------------------------ avvio
 function showFallback(reason, title) {
   hud.setStatus('TEXT MODE');
-  hud.fallback(catalog, reason, title);
+  hud.fallback(catalog, reason, title, downloads);
   scene = null;
   // Senza 3D il bottone "start walking" non porterebbe da nessuna parte: si
   // toglie la schermata d'avvio e resta il catalogo, che si legge lo stesso.
@@ -1148,6 +1151,16 @@ async function boot() {
   } catch (error) {
     catalogError = error;
     catalog = { site: '', releases: [] };
+  }
+
+  // Il file dei download e' un extra: se non c'e' (404, rete che blocca, sito
+  // ricostruito e token cambiati) il gioco deve partire lo stesso, senza i link
+  // diretti e senza dire niente: la pagina del disco c'e' comunque.
+  try {
+    downloads = await loadDownloads();
+  } catch (error) {
+    downloads = null;
+    console.warn(`downloads non caricati: nessun link diretto agli zip (${describe(error)})`);
   }
 
   playlist = createPlaylist(catalog);

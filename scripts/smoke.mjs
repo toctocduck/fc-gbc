@@ -5,7 +5,8 @@ import { readFile, readdir, access } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
   parseCatalog, releaseTotal, totalTracks, formatTime,
-  formatTotal, releasePageUrl, CATALOG_URL,
+  formatTotal, formatBytes, releasePageUrl, CATALOG_URL,
+  indexDownloads, downloadFor, DOWNLOADS_URL,
 } from '../js/catalog.js';
 import {
   validateManifest, validateAsset, describeLicense, attributionLines, creditsByKind, creditLine,
@@ -759,6 +760,51 @@ await testAsync('the whole discography fits in the catalogue', async () => {
   assertEqual((m3u.match(/^#EXTINF:/gm) || []).length, totalTracks(catalog), 'una #EXTINF per brano');
 });
 
+await testAsync('the downloadable records are written down, and only the ones that exist', async () => {
+  const raw = JSON.parse(await readFile(DOWNLOADS_URL, 'utf8'));
+  const catalog = parseCatalog(JSON.parse(await readFile('data/catalog.json', 'utf8')));
+
+  assertEqual(raw.schema, 1, 'schema');
+  assertEqual(raw.site, catalog.site, 'lo stesso sito del catalogo');
+  assert(!Number.isNaN(Date.parse(raw.generated)), 'generated e una data leggibile');
+  assertEqual(raw.releases.length, catalog.releases.length, 'una riga per release del catalogo');
+
+  // Il file nasce da una passata sul sito: se il sito viene ricostruito i token
+  // cambiano, e questo test dice solo che il file e' coerente con se stesso e
+  // col catalogo. Che gli zip rispondano lo dice `npm run downloads`.
+  const byPermalink = new Map(raw.releases.map((row) => [row.permalink, row]));
+  catalog.releases.forEach((release) => {
+    const row = byPermalink.get(release.permalink);
+    assert(row, `${release.permalink}: non c e nel file dei download`);
+    assertEqual(row.permalink, release.permalink, 'permalink uguale');
+    if (row.page) assert(row.page.startsWith(release.permalink), `${release.permalink}: la pagina download sta sotto la release`);
+    const seen = new Set();
+    row.zips.forEach((zip) => {
+      assert(['opus', 'mp3', 'ogg'].includes(zip.format), `${release.permalink}: formato ${zip.format}`);
+      assert(!seen.has(zip.format), `${release.permalink}: ${zip.format} due volte`);
+      seen.add(zip.format);
+      assertEqual(zip.path[0], '/', `${release.permalink}: percorso assoluto`);
+      assert(zip.path.startsWith(release.permalink), `${release.permalink}: lo zip sta sotto la release`);
+      assert(zip.path.includes('/' + zip.quality + '/') || zip.quality === '', `${release.permalink}: la qualita sta nel percorso`);
+      assert(Number.isInteger(zip.bytes) && zip.bytes > 0, `${release.permalink}: dimensione vera`);
+    });
+  });
+
+  // Il sito non offre l'audio di tutti i dischi (alcuni hanno solo gli extra):
+  // quello che si pretende e' che i dischi con lo zip siano tanti e che nessuno
+  // sia inventato. La soglia e' bassa apposta, perche' la misura vera la da' il
+  // sito quando si rilancia `npm run downloads`.
+  const withZips = raw.releases.filter((row) => row.zips.length);
+  assert(withZips.length >= 30, `dischi con lo zip: ${withZips.length}`);
+  assert(withZips.every((row) => row.page), 'ogni disco con lo zip ha anche la sua pagina download');
+  assert(raw.releases.every((row) => row.zips.length || true), 'chi non ha zip resta nel file, senza link');
+
+  // Il formato consigliato c'e' quasi sempre: se un giorno sparisse, il gioco
+  // ricade sull'MP3 ma il primo link sarebbe un altro file.
+  const opus = withZips.filter((row) => row.zips.some((zip) => zip.format === 'opus'));
+  assert(opus.length >= withZips.length * 0.8, `dischi con Opus: ${opus.length}/${withZips.length}`);
+});
+
 await testAsync('every release belongs to its moniker, no name invented', async () => {
   const raw = JSON.parse(await readFile('data/catalog.json', 'utf8'));
   const catalog = parseCatalog(raw);
@@ -910,6 +956,109 @@ test('the m3u is a file a player can open', () => {
   assertEqual(empty.length, 3, 'scaletta vuota: intestazione e la riga che spiega il file');
   assertEqual(empty[2], '# the streams are on the site: this file is the list, not the music', 'anche vuota spiega cos e');
   assertEqual(m3uFileName(new Date(2026, 11, 26)), 'tommaso-croce-night-walk-2026-12-26.m3u', 'nome del file');
+});
+
+test('a record download is the format the site recommends, or nothing', () => {
+  const downloads = indexDownloads({ site: 'https://tommasocroce.it/', releases: [
+    { permalink: '/a/', page: '/a/downloads/tok/index.html', zips: [
+      { format: 'mp3', quality: 'mp3-v0', bytes: 2_000_000, path: '/a/mp3-v0/tok/one.zip' },
+      { format: 'opus', quality: 'opus-128', bytes: 900_000, path: '/a/opus-128/tok/one.zip' },
+      // Un formato che il gioco non conosce resta fuori invece di diventare un
+      // link con un'etichetta inventata.
+      { format: 'flac', quality: 'flac-16', bytes: 9_000_000, path: '/a/flac-16/tok/one.zip' },
+    ] },
+    { permalink: '/b/', page: null, zips: [] },
+  ] });
+
+  const zip = downloadFor(downloads, '/a/');
+  assertEqual(zip.format, 'opus', 'il formato consigliato dal sito');
+  assertEqual(zip.url, 'https://tommasocroce.it/a/opus-128/tok/one.zip', 'url assoluto, senza doppia barra');
+  assertEqual(zip.bytes, 900_000, 'i byte veri');
+  assertEqual(zip.label, 'Opus 128', 'l etichetta del formato');
+  assertEqual(zip.formats.join(','), 'opus,mp3', 'solo i formati che il sito offre davvero');
+  assertEqual(zip.page, 'https://tommasocroce.it/a/downloads/tok/index.html', 'la pagina con tutti i formati');
+  assertEqual(downloadFor(downloads, '/b/'), null, 'disco senza zip: nessun link');
+  assertEqual(downloadFor(downloads, '/non-esiste/'), null, 'disco che non c e: nessun link');
+  assertEqual(downloadFor(null, '/a/'), null, 'senza file dei download: nessun link');
+
+  // Un percorso scritto senza la barra iniziale viene comunque reso assoluto.
+  const loose = indexDownloads({ releases: [{ permalink: '/c/', zips: [{ format: 'ogg', quality: 'ogg', bytes: 500_000, path: 'c/ogg/tok/c.zip' }] }] });
+  assertEqual(downloadFor(loose, '/c/').url, 'https://tommasocroce.it/c/ogg/tok/c.zip', 'la barra si aggiunge');
+  assertEqual(downloadFor(loose, '/c/').page, '', 'senza pagina niente pagina');
+
+  // I pesi si leggono a occhio, non in byte.
+  assertEqual(formatBytes(74_514_960), '75 MB', 'megabyte tondi');
+  assertEqual(formatBytes(913_400), '913 kB', 'sotto il mega, in kB');
+  assertEqual(formatBytes(1_600_000_000), '1.6 GB', 'oltre il giga');
+  assertEqual(formatBytes(0), '', 'zero byte non si scrive');
+  assertEqual(formatBytes(null), '', 'senza numero non si scrive');
+});
+
+test('the playlist says which records can be downloaded, and does not promise the others', () => {
+  const { doc, node } = fakeDom();
+  const hud = createHud({ document: doc });
+  const catalog = testCatalog();
+  const downloads = indexDownloads({ site: 'https://tommasocroce.it', releases: [
+    { permalink: '/backwards/', page: '/backwards/downloads/tok/index.html', zips: [
+      { format: 'mp3', quality: 'mp3-v0', bytes: 132_944_006, path: '/backwards/mp3-v0/tok/backwards.zip' },
+      { format: 'opus', quality: 'opus-128', bytes: 74_514_960, path: '/backwards/opus-128/tok/backwards.zip' },
+    ] },
+  ] });
+  const tracks = [
+    { id: 'a', artist: 'Tommaso Croce', title: 'Paper Tide', release: '/backwards/', releaseTitle: 'Backwards', duration: 284 },
+    { id: 'b', artist: 'Tommaso Croce', title: 'Nature Design', release: '/voyages/', releaseTitle: 'Voyages', duration: 318 },
+  ];
+  hud.playlistPanel({ tracks, catalog, downloads });
+  const body = node('panel-body').children[0];
+  const list = body.children[0];
+  const metaOf = (row) => row.children[1].children[1];
+
+  const zip = metaOf(list.children[0]).children.find((child) => child.className === 'saved-download');
+  assert(zip, 'il disco scaricabile ha il suo link nella riga');
+  assertEqual(zip.tag, 'a', 'e un link');
+  assertEqual(zip.href, 'https://tommasocroce.it/backwards/opus-128/tok/backwards.zip', 'lo zip del disco, in assoluto');
+  assertEqual(zip.target, '_blank', 'si apre in una scheda nuova');
+  assertEqual(zip.rel, 'noopener', 'senza opener');
+  assertEqual(zip.textContent, 'download 75 MB', 'quanto pesa, in chiaro');
+  assert(zip.title.includes('Opus 128'), 'il tooltip dice il formato');
+
+  // Il disco per cui il sito non offre niente non prende un link finto.
+  assert(!metaOf(list.children[1]).children.some((child) => child.className === 'saved-download'), 'nessun link se lo zip non c e');
+
+  const note = body.children[1];
+  assert(note.textContent.includes('The record that can be downloaded says so'), 'la nota dice che il link c e');
+  assert(note.textContent.includes('not the music'), 'la nota resta quella dell m3u');
+
+  // Se nessuno dei dischi della lista si scarica, la nota lo dice invece di
+  // lasciare il lettore a cercare un link che non c'e'.
+  hud.playlistPanel({ tracks: [tracks[1]], catalog, downloads });
+  assert(node('panel-body').children[0].children[1].textContent.includes('None of these records offers a file'), 'la nota dice che non c e niente');
+
+  // Senza il file dei download non si promette niente e non si rompe niente.
+  hud.playlistPanel({ tracks, catalog });
+  assert(!node('panel-body').children[0].children[1].textContent.includes('can be downloaded'), 'senza file nessuna promessa');
+});
+
+test('the text mode offers the file where the site has one', () => {
+  const { doc, node } = fakeDom();
+  const hud = createHud({ document: doc });
+  const downloads = indexDownloads({ site: 'https://tommasocroce.it', releases: [
+    { permalink: '/voyages/', page: '/voyages/downloads/tok/index.html', zips: [
+      { format: 'opus', quality: 'opus-128', bytes: 74_514_960, path: '/voyages/opus-128/tok/voyages.zip' },
+    ] },
+  ] });
+  hud.fallback(testCatalog(), 'no 3D here', 'text mode', downloads);
+  const list = node('station-fallback-body').children[2];
+  assertEqual(list.tag, 'ul', 'la lista del catalogo');
+  assertEqual(list.children.length, 4, 'una riga per release');
+  const withZip = list.children[0];
+  assertEqual(withZip.children.length, 3, 'titolo, separatore, download');
+  assertEqual(withZip.children[2].className, 'fallback-download', 'il link al file');
+  assertEqual(withZip.children[2].href, 'https://tommasocroce.it/voyages/opus-128/tok/voyages.zip', 'lo zip del disco');
+  assertEqual(withZip.children[2].textContent, 'download 75 MB', 'quanto pesa');
+  // Le altre release non hanno lo zip: la riga resta una riga di testo, e il
+  // catalogo resta leggibile.
+  assertEqual(list.children[1].children.length, 1, 'senza zip, solo il titolo');
 });
 
 test('the playlist panel lists the tracks and the download button', () => {

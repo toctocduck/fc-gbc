@@ -2,7 +2,8 @@
 
 A first-person walk through a building that only opens at night, with a yellow iPod Classic in your hand. The
 soundtrack is the whole [tommasocroce.it](https://tommasocroce.it) discography in shuffle: 59 releases, 289 tracks,
-23.9 hours. A track you like is saved on the iPod, and the selection comes out as an `.m3u` file.
+23.9 hours. A track you like is saved on the iPod, and the selection comes out as an `.m3u` file — the list, not the
+music: the records that the site offers as files say so on their row, one click away.
 
 Live: **https://toctocduck.github.io/fc-gbc/** (no install, no account, no server: the page is the game).
 
@@ -20,7 +21,7 @@ every release linked.
 | `C` | hold to hear the room instead of the music: every place has its own voice |
 | `E` | save the track that is playing |
 | `N` / `P` | next / previous track |
-| `L` | the list, with the `.m3u` download |
+| `L` | the list, with the `.m3u` download and the record files |
 | `+` / `-` | music louder and quieter: the level is kept for the next visit |
 | `Enter` | use the door you are looking at |
 | `Space` | pause, `M` mute, `H` commands, `X` or `Esc` close |
@@ -122,12 +123,12 @@ credits.html         licences, references, and what was read but not used
 `npm run check` runs everything in Node, with no browser and no WebGL:
 
 ```
-npm test              smoke: 61 tests on the plan, the catalogue, the licences, the state machine
+npm test              smoke: 85 tests on the plan, the catalogue, the downloads, the state machine
 npm run test:keys     23 checks on the key table
-npm run test:mechanics 70 checks on torch, playlist, iPod screen
+npm run test:mechanics 419 checks on torch, playlist, iPod screen
 npm run test:help     62 checks on the command bar and the help panel
 npm run licences      every asset declared and allowed
-npm run test:station  a simulated player walks all three wings and the beach: 414 checks
+npm run test:station  a simulated player walks all three wings and the beach: 423 checks
 npm run test:scene    the scene is built and drawn with a fake three.js
 ```
 
@@ -140,7 +141,12 @@ furniture closes a passage, the bot never arrives and the suite fails.
 ```
 npm run serve     # http://localhost:8080, only because ES modules need a server
 npm run catalog   # rebuild data/catalog.json from a Faircamp playlist
+npm run downloads # rebuild data/downloads.json by reading the site and checking every zip
 ```
+
+`npm run downloads` talks to the network on purpose: Faircamp puts a build token in the download paths, so they
+cannot be written by hand. Run it again after every rebuild of the site, and check the output: the records the site
+does not offer as files are listed as such, and the game never links to one of those.
 
 Publishing is a push to `main`: the site is served from the repository root with `.nojekyll`, so what you see
 locally is what is online.

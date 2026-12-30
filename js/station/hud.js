@@ -3,7 +3,7 @@
 // whoever has no WebGL. Someone on a screen reader has to be able to read the
 // same things, so everything is here and not a summary.
 // The functions take the document as a parameter: the tests use a fake DOM.
-import { formatTime, formatTotal, releaseTotal, releasePageUrl } from '../catalog.js';
+import { formatTime, formatTotal, formatBytes, releaseTotal, releasePageUrl, downloadFor } from '../catalog.js';
 import { SHOP } from './config.js';
 import { COMMANDS, commandRows, stripRows } from './commands.js';
 
@@ -221,7 +221,7 @@ export function createHud(options = {}) {
   // disco diventa quindi il link della sua pagina su tommasocroce.it, dove il
   // disco si ascolta, si scarica e si legge. Senza, il pannello era un elenco di
   // titoli con un bottone che scaricava un file di testo: corretto e inutile.
-  function savedList(tracks, catalog) {
+  function savedList(tracks, catalog, downloads) {
     const list = el('ol', 'saved-list');
     if (!tracks.length) {
       list.append(el('li', 'saved-empty', 'Nothing yet. E saves the track that is playing.'));
@@ -255,6 +255,21 @@ export function createHud(options = {}) {
         parts.push(track.releaseTitle);
       }
       if (Number.isFinite(track.duration)) parts.push(formatTime(track.duration));
+      // Il disco intero, non il brano: e' quello che il sito offre, ed e' anche
+      // quello che uno vuole dopo aver camminato. Solo se lo zip esiste davvero:
+      // un link "download" che porta a un 404 e' peggio di nessun link.
+      if (downloads && track.release) {
+        const zip = downloadFor(downloads, track.release);
+        if (zip) {
+          const size = formatBytes(zip.bytes);
+          const get = el('a', 'saved-download', size ? `download ${size}` : 'download');
+          get.href = zip.url;
+          get.target = '_blank';
+          get.rel = 'noopener';
+          get.title = `the whole record as ${zip.label}${size ? `, ${size}` : ''}: ${zip.url}`;
+          parts.push(get);
+        }
+      }
       // I separatori sono testo fra i pezzi, non dentro i pezzi: un link con
       // " / " in mezzo non si clicca bene.
       parts.forEach((part, position) => {
@@ -310,14 +325,26 @@ export function createHud(options = {}) {
   function playlistPanel(context = {}) {
     const tracks = context.tracks || [];
     const catalog = context.catalog || { releases: [], site: '' };
+    const downloads = context.downloads || null;
     const total = tracks.reduce((sum, track) => sum + (track.duration || 0), 0);
     // I dischi della lista, non quelli del catalogo: la riga in alto diceva "12
     // brani da 59 dischi", che e' il catalogo travestito da riassunto.
     const records = new Set(tracks.map((track) => track.release).filter(Boolean));
     const body = el('div', 'playlist-body');
-    body.append(savedList(tracks, catalog));
+    body.append(savedList(tracks, catalog, downloads));
+    // Quanti dischi della lista hanno davvero uno zip: la frase finale si adatta,
+    // perche' il sito non offre l'audio di tutti e il pannello non deve promettere
+    // un download che poi non c'e'.
+    const downloadable = downloads
+      ? records.size - [...records].filter((permalink) => !downloadFor(downloads, permalink)).length
+      : 0;
+    const downloadNote = tracks.length && downloads
+      ? (downloadable
+        ? ` ${downloadable === 1 ? 'The record' : 'The records'} that can be downloaded ${downloadable === 1 ? 'says' : 'say'} so on the row: that is the whole album as a file, in the format the site recommends.`
+        : ' None of these records offers a file on the site yet: the page is the way in.')
+      : '';
     body.append(el('p', 'playlist-note', tracks.length
-      ? `${tracks.length} tracks, ${formatTotal(total)}. Every record title above is the link to its page on the site: that is where the music is, and where you can download it. The .m3u is not the music: it is the list of stream URLs, and it opens in VLC, foobar2000, iTunes — the same files, from the site, while the page stays open there.`
+      ? `${tracks.length} tracks, ${formatTotal(total)}. Every record title above is the link to its page on the site: that is where the music is.${downloadNote} The .m3u is not the music: it is the list of stream URLs, and it opens in VLC, foobar2000, iTunes — the same files, from the site, while the page stays open there.`
       : `The catalogue holds ${catalog.releases.length} releases. Walk, listen, and save what you like.`));
 
     const download = button(tracks.length ? 'DOWNLOAD THE M3U' : 'NOTHING TO DOWNLOAD', 'primary', () => {
@@ -343,7 +370,7 @@ export function createHud(options = {}) {
 
   // Fallback without WebGL: no shop, but the catalogue stays readable and
   // linked, with the length of every release.
-  function fallback(catalog, reason, title) {
+  function fallback(catalog, reason, title, downloads = null) {
     show(nodes['station-fallback'], true);
     // Il titolo cambia con il motivo: "the 3D did not start" e' falso quando il
     // disegno funziona e il problema e' che non c'e' un computer.
@@ -357,6 +384,18 @@ export function createHud(options = {}) {
       const anchor = el('a', null, `${release.title} (${release.year || '----'}, ${release.tracks.length} tracks, ${formatTotal(releaseTotal(release))})`);
       anchor.href = releasePageUrl(catalog, release.permalink);
       row.append(anchor);
+      // Qui non c'e' un quadro, quindi il disco non si puo' nemmeno ascoltare:
+      // se il sito lo offre, almeno si puo' portare a casa.
+      const zip = downloads ? downloadFor(downloads, release.permalink) : null;
+      if (zip) {
+        const size = formatBytes(zip.bytes);
+        const get = el('a', 'fallback-download', size ? `download ${size}` : 'download');
+        get.href = zip.url;
+        get.target = '_blank';
+        get.rel = 'noopener';
+        get.title = `the whole record as ${zip.label}${size ? `, ${size}` : ''}`;
+        row.append(el('span', 'fallback-sep', ' · '), get);
+      }
       list.append(row);
     });
     body.replaceChildren(

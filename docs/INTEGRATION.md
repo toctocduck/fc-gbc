@@ -618,6 +618,25 @@ never broken. In the panel the release title itself is that link: `savedList` re
 `target="_blank" rel="noopener"`, the separators are `span.saved-sep` outside the anchor, and the count above says how
 many records the *list* holds, not how many the catalogue does.
 
+### The files, not the streams
+
+Faircamp publishes a downloads page per release, with a zip per format, and the path of that page carries a token
+generated at build time (`/voyages/downloads/8ZyqrpXcgWA/`, then `/voyages/opus-128/kdHbadnsUwk/…zip`). Nobody can
+compose those from a permalink, and they change whenever the site is rebuilt, so `scripts/downloads-from-site.mjs`
+reads them from the site and writes `data/downloads.json`: one row per release, the page, and for each zip the format,
+the quality, the size from a `HEAD` request and the path relative to the site. It checks the status and the
+content-type before writing anything, so a broken file never reaches the game. `npm run downloads` runs it; the site
+does not offer audio for every release (some have extras only), and the file records that too — an empty `zips` array,
+not a guess.
+
+`js/catalog.js` reads it with `indexDownloads` and picks with `downloadFor`: the formats it knows, in the order the
+site recommends them (Opus 128, then MP3, then Ogg), the first one the release actually has, `null` when it has none.
+`loadDownloads` fails soft in `main.js`: without the file the game walks, the panel says nothing about downloads, and
+the release page is still the way in. `formatBytes` turns the size into `75 MB`, and lives next to `formatTime`
+because both the script and the panel need the same rounding. The panel puts `a.saved-download` at the end of the
+meta line, the text fallback puts one next to every release it can fetch, and the closing note changes with what is
+in the list: it promises a file only where `downloadFor` returns one.
+
 `js/station/ipod.js` builds the object: yellow body, chrome back, screen as a 256x192 `CanvasTexture` redrawn four
 times a second, click wheel, jack, a `TubeGeometry` cable leaving the frame from below, thumb. The cover is an
 `Image` with `crossOrigin='anonymous'`: if the site sends no CORS header the image never reaches the canvas and the

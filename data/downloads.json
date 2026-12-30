@@ -1,0 +1,1024 @@
+{
+  "schema": 1,
+  "generated": "2026-12-30T22:21:02.095Z",
+  "site": "https://tommasocroce.it",
+  "releases": [
+    {
+      "permalink": "/voyages/",
+      "page": "/voyages/downloads/8ZyqrpXcgWA/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 74514960,
+          "path": "/voyages/opus-128/kdHbadnsUwk/Tommaso%20Croce%20-%20Voyages.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 132944006,
+          "path": "/voyages/mp3-v0/L6PeBCQF0Fs/Tommaso%20Croce%20-%20Voyages.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 55989080,
+          "path": "/voyages/ogg/v9n5w7emJv4/Tommaso%20Croce%20-%20Voyages.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/backwards/",
+      "page": "/backwards/downloads/ebpXy5s2BZ8/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 29617717,
+          "path": "/backwards/opus-128/Rg3Uw10mMx8/Tommaso%20Croce%20-%20Backwards.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 49054403,
+          "path": "/backwards/mp3-v0/r4AiNSj8RnM/Tommaso%20Croce%20-%20Backwards.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 22041298,
+          "path": "/backwards/ogg/HliVpGtA2aE/Tommaso%20Croce%20-%20Backwards.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/ct10-colossus/",
+      "page": "/ct10-colossus/downloads/gT4HGCw_bDU/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 65489694,
+          "path": "/ct10-colossus/opus-128/abDhonQ6kUQ/Tommaso%20Croce%20-%20Cycles%20Trax%20vol.%2010%20-%20Colossus.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 114637971,
+          "path": "/ct10-colossus/mp3-v0/cA9G3mSpnWs/Tommaso%20Croce%20-%20Cycles%20Trax%20vol.%2010%20-%20Colossus.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 48140398,
+          "path": "/ct10-colossus/ogg/tsGjvr2paP4/Tommaso%20Croce%20-%20Cycles%20Trax%20vol.%2010%20-%20Colossus.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/koemc/",
+      "page": "/koemc/downloads/vxsgmCZcndo/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 84496904,
+          "path": "/koemc/opus-128/tjX4q21-7jM/Tommaso%20Croce%20-%20KO%3DEMC.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 157113303,
+          "path": "/koemc/mp3-v0/RI5PZJyQ2OE/Tommaso%20Croce%20-%20KO%3DEMC.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 66820229,
+          "path": "/koemc/ogg/ByKshABZeJg/Tommaso%20Croce%20-%20KO%3DEMC.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/ct9/",
+      "page": "/ct9/downloads/yD524DIoWFE/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 71706202,
+          "path": "/ct9/opus-128/9CJD3AsBGNA/Tommaso%20Croce%20-%20Cycles%20Trax%20vol.%209%20-%20Scenes.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 92446608,
+          "path": "/ct9/mp3-v0/rv8r2bdXdbQ/Tommaso%20Croce%20-%20Cycles%20Trax%20vol.%209%20-%20Scenes.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 37951512,
+          "path": "/ct9/ogg/GHiJ6WbLEfM/Tommaso%20Croce%20-%20Cycles%20Trax%20vol.%209%20-%20Scenes.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/chinese-sushi/",
+      "page": "/chinese-sushi/downloads/dvVMd_jVoMc/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/these-last-months/",
+      "page": "/these-last-months/downloads/6bdq4rSXZ6A/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/kolp/",
+      "page": "/kolp/downloads/Ww7Y0oB_Wa4/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 31662849,
+          "path": "/kolp/opus-128/z5ysex8btyI/Tommaso%20Croce%20-%20K.O.%20Live%20in%20Piacenza.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 55535914,
+          "path": "/kolp/mp3-v0/wvY7rFXwfBY/Tommaso%20Croce%20-%20K.O.%20Live%20in%20Piacenza.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 27679117,
+          "path": "/kolp/ogg/cQ6HErSymgA/Tommaso%20Croce%20-%20K.O.%20Live%20in%20Piacenza.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/quests-mfr/",
+      "page": "/quests-mfr/downloads/ozJ_Dk1n1wg/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 26213273,
+          "path": "/quests-mfr/opus-128/tpTj0GrmI2Q/Tommaso%20Croce%20-%20Quests%20Music%20for%20Roleplaying.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 42668769,
+          "path": "/quests-mfr/mp3-v0/PrVoEM8G00g/Tommaso%20Croce%20-%20Quests%20Music%20for%20Roleplaying.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 19350881,
+          "path": "/quests-mfr/ogg/Hn6leHxuJ44/Tommaso%20Croce%20-%20Quests%20Music%20for%20Roleplaying.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/g-o-s/",
+      "page": "/g-o-s/downloads/vcJTKTc__90/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 15857118,
+          "path": "/g-o-s/opus-128/9gQi1YDCYtE/Jangwa%20-%20Goat%20Of%20Shetland.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 29311976,
+          "path": "/g-o-s/mp3-v0/NuHKrRWlsro/Jangwa%20-%20Goat%20Of%20Shetland.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 12623871,
+          "path": "/g-o-s/ogg/TEGiuVuRRFY/Jangwa%20-%20Goat%20Of%20Shetland.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/teenage-furious/",
+      "page": "/teenage-furious/downloads/J-p8JRSUz0M/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 15923292,
+          "path": "/teenage-furious/opus-128/g-V3hZBAbNM/Jangwa%20-%20teenage%20furious.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 30689199,
+          "path": "/teenage-furious/mp3-v0/d_8Fq493On0/Jangwa%20-%20teenage%20furious.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 12860271,
+          "path": "/teenage-furious/ogg/75axCY2iiek/Jangwa%20-%20teenage%20furious.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/celle/",
+      "page": "/celle/downloads/fA6uQAG8wew/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 28994059,
+          "path": "/celle/opus-128/C7quk5Xa69g/Jangwa%20-%20celle%20EP.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 45303271,
+          "path": "/celle/mp3-v0/KrknGVAKVBQ/Jangwa%20-%20celle%20EP.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 20583543,
+          "path": "/celle/ogg/1zlWOfuP9Ok/Jangwa%20-%20celle%20EP.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/brute-patrol/",
+      "page": "/brute-patrol/downloads/_W5Lqt6rVuA/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/heavylight/",
+      "page": null,
+      "zips": []
+    },
+    {
+      "permalink": "/sdth/",
+      "page": null,
+      "zips": []
+    },
+    {
+      "permalink": "/ct8-2025wm/",
+      "page": "/ct8-2025wm/downloads/QjpDPPbfFgw/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 30637394,
+          "path": "/ct8-2025wm/opus-128/AD_qAEPttGg/Jangwa%20-%20Cycles%20Trax%20vol.%208%20-%202025%20World%20Music.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 38339440,
+          "path": "/ct8-2025wm/mp3-v0/3WVclsBv9BU/Jangwa%20-%20Cycles%20Trax%20vol.%208%20-%202025%20World%20Music.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 16758353,
+          "path": "/ct8-2025wm/ogg/mu4bi8cJLfA/Jangwa%20-%20Cycles%20Trax%20vol.%208%20-%202025%20World%20Music.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/cotr/",
+      "page": "/cotr/downloads/Sq4qpG2G4K8/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/boreday/",
+      "page": "/boreday/downloads/S2_CfQ-jKVM/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/incomingrain/",
+      "page": null,
+      "zips": []
+    },
+    {
+      "permalink": "/ct7-lb/",
+      "page": "/ct7-lb/downloads/pibAHJe1hME/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 61597611,
+          "path": "/ct7-lb/opus-128/ZH0aMoxl9zg/Jangwa%2C%20Tommaso%20Croce%20-%20Cycles%20Trax%20vol.%207%20-%20Loosening%20Bounds.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 95874007,
+          "path": "/ct7-lb/mp3-v0/fmyTUgR_f94/Jangwa%2C%20Tommaso%20Croce%20-%20Cycles%20Trax%20vol.%207%20-%20Loosening%20Bounds.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 44229388,
+          "path": "/ct7-lb/ogg/9Cua1pYddMI/Jangwa%2C%20Tommaso%20Croce%20-%20Cycles%20Trax%20vol.%207%20-%20Loosening%20Bounds.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/ambient-generation/",
+      "page": "/ambient-generation/downloads/P0_VfcHjrtM/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 41310723,
+          "path": "/ambient-generation/opus-128/sVzPxfhVvFE/PCxTC%20-%20Ambient%20Generation.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 65391775,
+          "path": "/ambient-generation/mp3-v0/oeqtsDl-4TQ/PCxTC%20-%20Ambient%20Generation.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 31982258,
+          "path": "/ambient-generation/ogg/33-cDOWvRvk/PCxTC%20-%20Ambient%20Generation.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/time-cracks/",
+      "page": "/time-cracks/downloads/jpvDrgjEhAI/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 45269696,
+          "path": "/time-cracks/opus-128/qxyfeD6fst0/Jangwa%20-%20Time%20Cracks.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 73343487,
+          "path": "/time-cracks/mp3-v0/Gj6XhfMn4rs/Jangwa%20-%20Time%20Cracks.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 34347641,
+          "path": "/time-cracks/ogg/RFjzc8vMcQk/Jangwa%20-%20Time%20Cracks.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/novo-dia/",
+      "page": "/novo-dia/downloads/T4B6Lf2UTB0/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 28334615,
+          "path": "/novo-dia/opus-128/7LrvYqhdXg4/Jangwa%20-%20Novo%20Dia.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 44852017,
+          "path": "/novo-dia/mp3-v0/yBkZ3nklVgw/Jangwa%20-%20Novo%20Dia.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 21191880,
+          "path": "/novo-dia/ogg/OBkjAZI4Tgw/Jangwa%20-%20Novo%20Dia.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/closed-gates/",
+      "page": "/closed-gates/downloads/zr6I5SR3850/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 25897450,
+          "path": "/closed-gates/opus-128/vK19gjhgsPY/Jangwa%20-%20Closed%20Gates.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 35976506,
+          "path": "/closed-gates/mp3-v0/LUKPL2fe3-4/Jangwa%20-%20Closed%20Gates.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 17739056,
+          "path": "/closed-gates/ogg/GeIBtqRaBrA/Jangwa%20-%20Closed%20Gates.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/stone-of-stumbling/",
+      "page": null,
+      "zips": []
+    },
+    {
+      "permalink": "/sleepless-beast/",
+      "page": "/sleepless-beast/downloads/GFEoe7SfGDc/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/arch-btw/",
+      "page": "/arch-btw/downloads/bk0XiXf2_zg/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/slowmedown/",
+      "page": "/slowmedown/downloads/M_W6xAqFmdM/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 10754477,
+          "path": "/slowmedown/opus-128/lvCnr6ciX38/Jangwa%20-%20Slow%20Me%20Down.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 15365570,
+          "path": "/slowmedown/mp3-v0/49MhRuHNwDg/Jangwa%20-%20Slow%20Me%20Down.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 7130297,
+          "path": "/slowmedown/ogg/ZH1Ybv-SkIY/Jangwa%20-%20Slow%20Me%20Down.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/a-2024/",
+      "page": "/a-2024/downloads/zJfanbnkFOY/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/sheep-of-iceland/",
+      "page": "/sheep-of-iceland/downloads/lHvhHlS0_lE/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 10098125,
+          "path": "/sheep-of-iceland/opus-128/T6m9jLkKfeI/Jangwa%20-%20Sheep%20Of%20Iceland.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 16698514,
+          "path": "/sheep-of-iceland/mp3-v0/1fbvzsme-c8/Jangwa%20-%20Sheep%20Of%20Iceland.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 7496658,
+          "path": "/sheep-of-iceland/ogg/GjcmzKuNgFo/Jangwa%20-%20Sheep%20Of%20Iceland.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/bad-dreams-ep/",
+      "page": "/bad-dreams-ep/downloads/gIrUSZruPGo/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 21415348,
+          "path": "/bad-dreams-ep/opus-128/dNQjVI_YYQM/Jangwa%20-%20Bad%20Dreams%20EP.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 33231243,
+          "path": "/bad-dreams-ep/mp3-v0/xT0nUM0If-s/Jangwa%20-%20Bad%20Dreams%20EP.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 18821032,
+          "path": "/bad-dreams-ep/ogg/JEofTbyM9Sk/Jangwa%20-%20Bad%20Dreams%20EP.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/mfr/",
+      "page": "/mfr/downloads/pzByvYdvJSI/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 19587173,
+          "path": "/mfr/opus-128/WaObgPVtjsc/Jangwa%20-%20mental%20field%20recordings.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 31216275,
+          "path": "/mfr/mp3-v0/IrVXTkw4M0A/Jangwa%20-%20mental%20field%20recordings.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 14622195,
+          "path": "/mfr/ogg/BkwdCJa2tTk/Jangwa%20-%20mental%20field%20recordings.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/salt-statue-ctv6/",
+      "page": "/salt-statue-ctv6/downloads/rNGn33LoP4c/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 26331678,
+          "path": "/salt-statue-ctv6/opus-128/XazMY6iamRQ/Jangwa%20-%20Cycles%20Trax%20vol.%206%20-%20Salt%20Statue.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 35015271,
+          "path": "/salt-statue-ctv6/mp3-v0/CwzMgA6l5fk/Jangwa%20-%20Cycles%20Trax%20vol.%206%20-%20Salt%20Statue.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 14258685,
+          "path": "/salt-statue-ctv6/ogg/Ji_gJmXLk9A/Jangwa%20-%20Cycles%20Trax%20vol.%206%20-%20Salt%20Statue.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/flutter/",
+      "page": "/flutter/downloads/CERUyO40ZM4/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/jangwa-volcano/",
+      "page": "/jangwa-volcano/downloads/OpgqNmD51yE/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/year-one/",
+      "page": "/year-one/downloads/AcvbZsdIaDI/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/cloudy-horizon/",
+      "page": "/cloudy-horizon/downloads/wXesLo5SSlM/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/at-sea/",
+      "page": "/at-sea/downloads/z-OdIFQIn4E/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/first-beach/",
+      "page": "/first-beach/downloads/1Hzhsbkqo9c/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/ambients/",
+      "page": "/ambients/downloads/sBR_2WoUpoY/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 56892534,
+          "path": "/ambients/opus-128/tDcug2eDWyE/Jangwa%20-%20Ambients.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 85221150,
+          "path": "/ambients/mp3-v0/L_htimJ9D-k/Jangwa%20-%20Ambients.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 38160033,
+          "path": "/ambients/ogg/ArMZ-5w9Nik/Jangwa%20-%20Ambients.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/trianguitar-album/",
+      "page": "/trianguitar-album/downloads/9U1zEYVOglk/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 49064013,
+          "path": "/trianguitar-album/opus-128/dEQjSa5WiYw/Jangwa%20-%20Trianguitar.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 73731185,
+          "path": "/trianguitar-album/mp3-v0/OfRWTDNzz0w/Jangwa%20-%20Trianguitar.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 38916798,
+          "path": "/trianguitar-album/ogg/YIp6_Y_Gci8/Jangwa%20-%20Trianguitar.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/dune-dreamer/",
+      "page": "/dune-dreamer/downloads/9bVFmAMEAVs/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/runner/",
+      "page": "/runner/downloads/uUqzlZF35Zc/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/machine-land/",
+      "page": "/machine-land/downloads/0sLFomHmbng/index.html",
+      "zips": []
+    },
+    {
+      "permalink": "/drones-cytx-vol5/",
+      "page": "/drones-cytx-vol5/downloads/HPfwT5_XRkw/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 44315612,
+          "path": "/drones-cytx-vol5/opus-128/Jiadk0SVwG8/Jangwa%20-%20Cycles%20Trax%20vol.%205%20-%20Drones.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 65237186,
+          "path": "/drones-cytx-vol5/mp3-v0/gTuRf0E4d4I/Jangwa%20-%20Cycles%20Trax%20vol.%205%20-%20Drones.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 28079674,
+          "path": "/drones-cytx-vol5/ogg/f2cjOOrUbZ4/Jangwa%20-%20Cycles%20Trax%20vol.%205%20-%20Drones.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/colors-cytx-vol4/",
+      "page": "/colors-cytx-vol4/downloads/7gJcITEIlu0/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 47223332,
+          "path": "/colors-cytx-vol4/opus-128/O_ZUYLn61O0/Jangwa%20-%20Cycles%20Trax%20vol.%204%20-%20Colors.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 77951980,
+          "path": "/colors-cytx-vol4/mp3-v0/IY6nerIC8sg/Jangwa%20-%20Cycles%20Trax%20vol.%204%20-%20Colors.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 31376483,
+          "path": "/colors-cytx-vol4/ogg/rkVd5wZZa7M/Jangwa%20-%20Cycles%20Trax%20vol.%204%20-%20Colors.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/a-found-box/",
+      "page": "/a-found-box/downloads/zyntFIIJj_I/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 94544856,
+          "path": "/a-found-box/opus-128/npM5TxS7zXc/Dilating%20Times%20-%20A%20Found%20Box.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 118322079,
+          "path": "/a-found-box/mp3-v0/lOfKcAG131c/Dilating%20Times%20-%20A%20Found%20Box.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 62508771,
+          "path": "/a-found-box/ogg/Hx_ar8LbLbU/Dilating%20Times%20-%20A%20Found%20Box.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/silhouettes-cytx-vol3/",
+      "page": "/silhouettes-cytx-vol3/downloads/X5ecZYOiPYE/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 40762393,
+          "path": "/silhouettes-cytx-vol3/opus-128/u1ralFAYyN4/Jangwa%20-%20Cycles%20Trax%20vol.%203%20-%20Silhouettes.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 60512317,
+          "path": "/silhouettes-cytx-vol3/mp3-v0/PfVPByGHtXs/Jangwa%20-%20Cycles%20Trax%20vol.%203%20-%20Silhouettes.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 26894784,
+          "path": "/silhouettes-cytx-vol3/ogg/z1Ieu43MUD4/Jangwa%20-%20Cycles%20Trax%20vol.%203%20-%20Silhouettes.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/outside-the-box/",
+      "page": "/outside-the-box/downloads/Gj-If4hPY4o/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 18171270,
+          "path": "/outside-the-box/opus-128/Dc4345eAfGc/Dilating%20Times%20-%20Outside%20The%20Box.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 28121517,
+          "path": "/outside-the-box/mp3-v0/2dhx62AGCPo/Dilating%20Times%20-%20Outside%20The%20Box.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 14454618,
+          "path": "/outside-the-box/ogg/y-7zmIrkrIw/Dilating%20Times%20-%20Outside%20The%20Box.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/unboxed/",
+      "page": "/unboxed/downloads/wYfpC7cR-3o/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 15655148,
+          "path": "/unboxed/opus-128/09EvnYXuFvs/Dilating%20Times%20-%20Unboxed.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 20529807,
+          "path": "/unboxed/mp3-v0/lEudhLC6jx0/Dilating%20Times%20-%20Unboxed.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 10335622,
+          "path": "/unboxed/ogg/biZwcb5rf9U/Dilating%20Times%20-%20Unboxed.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/singles-cytx-vol2/",
+      "page": "/singles-cytx-vol2/downloads/i-WbNVSVnCs/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 65226830,
+          "path": "/singles-cytx-vol2/opus-128/NtDjPSzvips/Jangwa%20-%20Cycles%20Trax%20vol.%202%20-%20Singles.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 85309447,
+          "path": "/singles-cytx-vol2/mp3-v0/BrtdPgQI-9M/Jangwa%20-%20Cycles%20Trax%20vol.%202%20-%20Singles.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 36155680,
+          "path": "/singles-cytx-vol2/ogg/ng75Mn00kpw/Jangwa%20-%20Cycles%20Trax%20vol.%202%20-%20Singles.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/works-2016-2019/",
+      "page": "/works-2016-2019/downloads/I4tVR9LG4Bo/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 55647215,
+          "path": "/works-2016-2019/opus-128/ICehoShdKaw/PCxTC%20-%20Works%202016-2019.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 82085273,
+          "path": "/works-2016-2019/mp3-v0/papJ2z08SZM/PCxTC%20-%20Works%202016-2019.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 41974626,
+          "path": "/works-2016-2019/ogg/qKlSHcdlvcE/PCxTC%20-%20Works%202016-2019.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/jams-cytx-vol1/",
+      "page": "/jams-cytx-vol1/downloads/zIcAX9pW61k/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 64882130,
+          "path": "/jams-cytx-vol1/opus-128/Mn8nTo2viAM/Jangwa%2C%20Tommaso%20Croce%20-%20Cycles%20Trax%20vol.%201%20-%20Jams.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 75415477,
+          "path": "/jams-cytx-vol1/mp3-v0/MA3mRSg4fuc/Jangwa%2C%20Tommaso%20Croce%20-%20Cycles%20Trax%20vol.%201%20-%20Jams.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 33476440,
+          "path": "/jams-cytx-vol1/ogg/WccdbJjKesc/Jangwa%2C%20Tommaso%20Croce%20-%20Cycles%20Trax%20vol.%201%20-%20Jams.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/rf-tracks/",
+      "page": "/rf-tracks/downloads/KsYXGv5H3Fs/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 34459964,
+          "path": "/rf-tracks/opus-128/QD5Pk6IzKWM/Roland%20Furious%20-%20Roland%20Furious.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 49650848,
+          "path": "/rf-tracks/mp3-v0/qibl4n7EiCs/Roland%20Furious%20-%20Roland%20Furious.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 25185442,
+          "path": "/rf-tracks/ogg/oF2BmwJAiyw/Roland%20Furious%20-%20Roland%20Furious.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/mindt-sessions/",
+      "page": "/mindt-sessions/downloads/BI3PcVR53No/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 27397724,
+          "path": "/mindt-sessions/opus-128/gZF1zkf3wg0/Pannelli%20Solari%20-%20Mindt%20Sessions.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 50157439,
+          "path": "/mindt-sessions/mp3-v0/WgoEMPccKJE/Pannelli%20Solari%20-%20Mindt%20Sessions.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 22017306,
+          "path": "/mindt-sessions/ogg/_8I5aCzGcfQ/Pannelli%20Solari%20-%20Mindt%20Sessions.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/gaslight-demon/",
+      "page": "/gaslight-demon/downloads/-W_GQoZNlI4/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 12722693,
+          "path": "/gaslight-demon/opus-128/sczK11oLjKM/Dilating%20Times%20-%20Gaslight%20Demon.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 21796976,
+          "path": "/gaslight-demon/mp3-v0/j_aprPTtDn0/Dilating%20Times%20-%20Gaslight%20Demon.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 9833457,
+          "path": "/gaslight-demon/ogg/jNnerUYuEdo/Dilating%20Times%20-%20Gaslight%20Demon.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/cane-randagio-agonizzante/",
+      "page": "/cane-randagio-agonizzante/downloads/M-49o0wLwiw/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 32446667,
+          "path": "/cane-randagio-agonizzante/opus-128/jVHYu9F-3CE/Pannelli%20Solari%20-%20Cane%20Randagio%20Agonizzante%20O.S.T..zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 45709371,
+          "path": "/cane-randagio-agonizzante/mp3-v0/6QIWysrr9nU/Pannelli%20Solari%20-%20Cane%20Randagio%20Agonizzante%20O.S.T..zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 24042402,
+          "path": "/cane-randagio-agonizzante/ogg/FMAZOSLP49g/Pannelli%20Solari%20-%20Cane%20Randagio%20Agonizzante%20O.S.T..zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/san-va-lentino-sessions/",
+      "page": "/san-va-lentino-sessions/downloads/k58lCVYvXHE/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 23624920,
+          "path": "/san-va-lentino-sessions/opus-128/SkJyV7hAlJE/Pannelli%20Solari%20-%20San%20Va%20Lentino%20Sessions.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 33446902,
+          "path": "/san-va-lentino-sessions/mp3-v0/9yPDHC-MM08/Pannelli%20Solari%20-%20San%20Va%20Lentino%20Sessions.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 16084685,
+          "path": "/san-va-lentino-sessions/ogg/OQfjX98u2zk/Pannelli%20Solari%20-%20San%20Va%20Lentino%20Sessions.zip"
+        }
+      ]
+    },
+    {
+      "permalink": "/mhiab/",
+      "page": "/mhiab/downloads/o7UKFw7UWtI/index.html",
+      "zips": [
+        {
+          "format": "opus",
+          "quality": "opus-128",
+          "bytes": 23442549,
+          "path": "/mhiab/opus-128/ks219NHSJvg/Dilating%20Times%20-%20My%20home%20is%20a%20box.zip"
+        },
+        {
+          "format": "mp3",
+          "quality": "mp3-v0",
+          "bytes": 35401375,
+          "path": "/mhiab/mp3-v0/aUmoQDGO0yA/Dilating%20Times%20-%20My%20home%20is%20a%20box.zip"
+        },
+        {
+          "format": "ogg",
+          "quality": "ogg",
+          "bytes": 16141571,
+          "path": "/mhiab/ogg/y-E3DV--skQ/Dilating%20Times%20-%20My%20home%20is%20a%20box.zip"
+        }
+      ]
+    }
+  ]
+}
