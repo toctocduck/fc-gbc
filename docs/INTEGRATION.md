@@ -398,15 +398,40 @@ four drapes you could see the wall, so the room read as a room with four curtain
 skirting boards come from — and hangs a panel on every cell of every room with that theme. Same colour, one
 `InstancedMesh`: ninety-four panels, two draw calls, no per-room bookkeeping.
 
-Each panel is a vertex strip with a sine profile, one pleat every 26 centimetres, both ends open, normals computed
-from the surface. Geometry and not a texture, because the torch is a raking light: it has to find a flank of a pleat
-to light up, and a flat curtain with a bright stripe painted on it is visible as a drawing from two metres away. The
-pleat count is the one real trade-off in the room — denser turns into a milkshake at the 320x240 internal
-resolution, wider reads as a column — and the panels sit seven centimetres proud of the wall so half the wave is not
-buried in it.
+Each panel is a grid, not a strip: `curtainField()` in `profile.js` — no three import, so `smoke.mjs` can call it —
+builds positions, indices and a grey per vertex, and `scene.js` wraps them in a `BufferGeometry`. A strip two rows
+tall was a corrugated cardboard ribbon: every pleat the same width, every line dead vertical from ceiling to floor,
+and two scalloped edges that say *sheet* instead of *cloth*. The grid gives each row its own weight instead:
+
+- at the top the fabric hangs from the rod: the pleats are narrow and the top edge is straight, because a curtain
+  does not have a wavy edge;
+- going down they open (the weight pulls), and each pleat twists a little, so no line is vertical;
+- the bottom 8% is the hem: the pleat closes up and the edge goes straight again.
+
+The width is per *pleat*, not per sample, and interpolated with a smoothstep: taking the value of the pleat the
+sample falls in puts a step at every boundary, and a step in the surface is a dark vertical line — a crease, not a
+fold. A second table shifts each pleat along the panel (also interpolated, and forced to zero at both ends so two
+panels still meet), because varying only the width leaves the crests evenly spaced, and an evenly spaced row of
+crests reads as a row of columns. Both noise tables are deterministic (sine of a constant), so the panel is the same
+on every load.
+
+The grey per vertex is the velvet: the belly of a pleat sits at 0.6 and the crest at 1, the fabric is a shade
+darker towards the floor, the hem is the darkest part, and `MeshPhongMaterial` with shininess 7 and a specular of a
+third of the curtain colour gives the raking sheen a flat `Lambert` cannot. White light on red velvet reads as
+plastic immediately, which is why the specular is the room's own colour.
+
+Geometry and not a texture, because the torch is a raking light: it has to find a flank of a pleat to light up, and a
+flat curtain with a bright stripe painted on it is visible as a drawing from two metres away. The pleat count is the
+one real trade-off in the room — denser turns into a milkshake at the 320x240 internal resolution, wider reads as a
+column — one pleat every 26 centimetres, six samples each.
+
+The lift is the other half of the same decision: the crest of a pleat points *into* the wall, so the panel has to sit
+at least as far from it as the pleat is deep, plus a margin. It used to be 5 centimetres of pleat and 7 of lift;
+with 7.5 of pleat the panel now stands 10.5 out, or the crest disappears into the plaster and what is left in the
+room is the concave side of every fold, which is the stripe pattern again.
 
 The floor is `patternTexture('chevron')`, drawn as one polyline per band rather than a grid of rectangles: the tooth
-is a V of period half the tile and amplitude one band, so `chevronZig()` — which lives in `config.js`, no three
+is a V of period half the tile and amplitude one band, so `chevronZig()` — which lives in `profile.js`, no three
 import — tiles exactly at the edge and `smoke.mjs` checks the periodicity. A theme may declare `patternAccent`, and
 the two parlours are the only ones that do; that is also why they no longer take a floor texture from
 `raw.githubusercontent.com`, and `smoke-remote.mjs` now allows a missing remote floor only where the floor is drawn.

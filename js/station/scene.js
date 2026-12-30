@@ -10,7 +10,7 @@
 import {
   RES, CELL, WALL_H, FOG_DENSITY, COLORS, TORCH, ALBEDO_CURVE, AMBIENT,
 } from './config.js';
-import { chevronZig, curtainWave } from './profile.js';
+import { chevronZig, curtainField } from './profile.js';
 import {
   WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, LOOSE, SKIRTS, DOORS, DOOR_CHEEKS,
   CANALS, CANAL_CELLS, ZONES, STATUE_SCALE, GRID_W, GRID_H, EXITS, SHORE,
@@ -1382,25 +1382,32 @@ export function createScene(canvas, options = {}) {
     // risoluzione interna, piu' larga sembra una colonna.
     const folds = Math.max(4, Math.round(CELL / 0.26));
     const height = theme.height - 0.12;
-    const wave = curtainWave(folds);
-    const columns = wave.length;
-    const positions = [];
-    const indices = [];
-    for (let i = 0; i < columns; i += 1) {
-      const x = -CELL / 2 + (CELL * i) / (columns - 1);
-      const z = wave[i];
-      positions.push(x, 0, z, x, height, z);
-    }
-    for (let i = 0; i < columns - 1; i += 1) {
-      const a = i * 2;
-      indices.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
-    }
+    // La profondita' della piega e quanto il pannello sta staccato dal muro sono
+    // la stessa decisione: il colmo va *dentro* il muro, quindi il pannello si
+    // scosta almeno di altrettanto. Prima erano 5 cm di piega e 7 di scarto; con
+    // 7,5 cm di piega servono almeno 10, se no il colmo sparisce nella parete e
+    // della tenda resta la faccia concava, cioe' una fila di strisce.
+    const depth = 0.075;
+    const lift = depth + 0.03;
+    const field = curtainField({ cell: CELL, height, folds, rows: 17, samples: 8, amplitude: depth, wander: 0.35, sway: 0.14, hollow: 0.1 });
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setIndex(indices);
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(field.positions, 3));
+    // Il grigio per vertice e' il velluto: il ventre della piega beve la luce, il
+    // colmo la tiene, e l'orlo in basso e' piu' scuro del resto.
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(field.shade, 3));
+    geometry.setIndex(field.indices);
     geometry.computeVertexNormals();
-    const material = new THREE.MeshLambertMaterial({
+    // Phong e non Lambert, per una ragione sola: il velluto ha un riflesso che
+    // si vede di taglio. Il gioco e' fatto di Lambert perche' e' piatto come una
+    // PlayStation, ma una tenda piatta e' un muro colorato — la lucentezza bassa
+    // e larga e' quello che la fa leggere come stoffa quando la torcia la prende
+    // di striscio. Lo specchio e' il colore della stanza schiarito poco: un
+    // riflesso bianco su velluto rosso si vede subito che e' plastica.
+    const material = new THREE.MeshPhongMaterial({
       color: theme.curtain.color,
+      vertexColors: true,
+      shininess: 7,
+      specular: new THREE.Color(theme.curtain.color).multiplyScalar(0.3),
       // La stanza sta da una parte sola, ma il pannello e' visto anche di
       // taglio dal vano della porta: una faccia sola lascerebbe un buco nero.
       side: THREE.DoubleSide,
@@ -1409,11 +1416,11 @@ export function createScene(canvas, options = {}) {
     const curtainMatrix = new THREE.Matrix4();
     const curtainTint = new THREE.Color();
     spots.forEach((spot, index) => {
-      // Lo spot del battiscopa e' gia' 3,5 cm dentro la stanza; altri 7 cm
-      // portano le pieghe fuori dal muro, se no meta' onda e' dentro la parete.
+      // Lo spot del battiscopa e' gia' 3,5 cm dentro la stanza; il resto lo
+      // mette `lift`, che e' la piega piu' un margine.
       const normal = { x: Math.sin(spot.yaw), z: Math.cos(spot.yaw) };
       curtainMatrix.makeRotationY(spot.yaw);
-      curtainMatrix.setPosition(spot.x - normal.x * 0.07, 0.06, spot.z - normal.z * 0.07);
+      curtainMatrix.setPosition(spot.x - normal.x * lift, 0.06, spot.z - normal.z * lift);
       mesh.setMatrixAt(index, curtainMatrix);
       // Nessun pannello ha lo stesso tono del vicino: una fila identica si legge
       // come una texture, e la stoffa appesa non lo e' mai.

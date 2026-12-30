@@ -57,7 +57,7 @@ import {
   CELL as STATION_CELL, SHOP, RUN, FOG_DENSITY, EXIT_REACH,
   ALBEDO_CURVE, AMBIENT,
 } from '../js/station/config.js';
-import { chevronZig, curtainWave } from '../js/station/profile.js';
+import { chevronZig, curtainField } from '../js/station/profile.js';
 
 let passed = 0;
 const failures = [];
@@ -2285,23 +2285,78 @@ await testAsync('the two parlours are the red room, and the name is not lodge', 
   assertEqual(chevronZig(64, period, band), chevronZig(0, period, band), 'lo zigzag non combacia a 64 px');
   assertEqual(chevronZig(-8, period, band), chevronZig(period - 8, period, band), 'la V non e periodica anche sotto zero');
 
-  // Le pieghe delle tende: se l'onda campiona gli zeri, il pannello esce piatto
-  // e nessun test se ne accorge guardando la scena. E' successo scrivendolo.
+  // Le pieghe delle tende. Se l'onda campiona gli zeri il pannello esce piatto,
+  // e nessun test se ne accorge guardando la scena: e' successo scrivendolo.
   [6, 12, 18].forEach((folds) => {
-    const wave = curtainWave(folds);
-    assertEqual(wave.length, folds * 4 + 1, `${folds} pieghe: colonne`);
-    // Zero, ma con la tolleranza: seno di 2 pi greco non fa zero, fa -7e-17, e
-    // un test che pretende lo zero esatto fallisce per un motivo che non esiste.
-    assert(Math.abs(wave[0]) < 1e-9, `${folds} pieghe: l'onda non parte dal piano`);
-    assert(Math.abs(wave[wave.length - 1]) < 1e-9,
-      `${folds} pieghe: l'onda non torna al piano (${wave[wave.length - 1]}), due pannelli non combaciano`);
-    const front = Math.max(...wave);
-    const back = Math.min(...wave);
-    assert(front > 0.045 && front <= 0.05, `${folds} pieghe: il colmo e ${front}`);
-    assert(back < -0.045 && back >= -0.05, `${folds} pieghe: il ventre e ${back}`);
-    // E il pannello non e' piatto: la differenza fra il colmo e il ventre e
-    // tutta l'onda, e vale il doppio dell'ampiezza.
-    assert(front - back > 0.09, `${folds} pieghe: il pannello e piatto (${front} / ${back})`);
+    const field = curtainField({ cell: 3.2, height: 3, folds });
+    const { positions, shade } = field;
+    const at = (row, column, axis) => positions[(row * field.columns + column) * 3 + axis];
+    // Sei campioni per piega di serie: colmi, ventri e i punti di contatto.
+    assertEqual(field.columns, folds * 6 + 1, `${folds} pieghe: colonne`);
+    assertEqual(field.rows, 13, `${folds} pieghe: righe`);
+    assertEqual(positions.length, field.columns * field.rows * 3, `${folds} pieghe: vertici`);
+    assertEqual(field.indices.length, (field.rows - 1) * (field.columns - 1) * 6, `${folds} pieghe: triangoli`);
+
+    // I due bordi laterali restano sul piano: due pannelli vicini si toccano, e
+    // se il primo vertice fosse in avanti resterebbe una fessura sulla parete.
+    for (let row = 0; row < field.rows; row += 1) {
+      assert(Math.abs(at(row, 0, 2)) < 1e-9, `${folds} pieghe: il bordo sinistro esce dal piano`);
+      assert(Math.abs(at(row, field.columns - 1, 2)) < 1e-9, `${folds} pieghe: il bordo destro esce dal piano`);
+    }
+    // E la colonna non torna mai indietro: se x non cresce la stoffa si piega su
+    // se stessa e si vede il rovescio, cioe' una riga nera.
+    for (let row = 0; row < field.rows; row += 1) {
+      for (let column = 1; column < field.columns; column += 1) {
+        assert(at(row, column, 0) > at(row, column - 1, 0),
+          `${folds} pieghe: la colonna ${column} della riga ${row} torna indietro`);
+      }
+    }
+
+    // La piega e' profonda ma non oltre l'ampiezza chiesta, e in alto e in basso
+    // e' richiusa: la tenda e' appesa a un'asta e ha un orlo cucito, non due
+    // bordi a onde.
+    let deepest = 0;
+    for (let index = 2; index < positions.length; index += 3) deepest = Math.max(deepest, Math.abs(positions[index]));
+    // L'apertura verso il basso arriva a 1,15 volte l'ampiezza, la piega a 1,17:
+    // il massimo e' 0,09 × 1,15 × 1,17, un filo sotto 0,13.
+    assert(deepest > 0.05 && deepest < 0.13, `${folds} pieghe: profondita ${deepest}`);
+    for (let column = 0; column < field.columns; column += 1) {
+      assert(Math.abs(at(0, column, 2)) < 1e-9, `${folds} pieghe: il bordo di sopra non e dritto`);
+      assert(Math.abs(at(field.rows - 1, column, 2)) < deepest * 0.36, `${folds} pieghe: l'orlo non e richiuso`);
+    }
+
+    // Il velluto: il ventre e' piu' scuro del colmo, l'orlo e' il piu' scuro di
+    // tutto, e niente esce dai limiti (un grigio sopra 1 accenderebbe la stoffa).
+    let crest = 0; let crestCount = 0; let valley = 0; let valleyCount = 0; let darkest = 1;
+    for (let row = 0; row < field.rows; row += 1) {
+      for (let column = 0; column < field.columns; column += 1) {
+        const gain = shade[(row * field.columns + column) * 3];
+        assert(gain > 0.4 && gain <= 1, `${folds} pieghe: grigio ${gain}`);
+        darkest = Math.min(darkest, gain);
+        if (at(row, column, 2) > deepest * 0.7) { crest += gain; crestCount += 1; }
+        if (at(row, column, 2) < -deepest * 0.7) { valley += gain; valleyCount += 1; }
+      }
+    }
+    assert(crestCount > 0 && valleyCount > 0, `${folds} pieghe: colmi o ventri mancanti`);
+    assert(crest / crestCount > valley / valleyCount + 0.05, `${folds} pieghe: il ventre non e piu scuro del colmo`);
+    assert(darkest < 0.72, `${folds} pieghe: l'orlo non e piu scuro (${darkest})`);
+
+    // Due chiamate identiche danno lo stesso pannello: il disegno non tira i dadi.
+    const again = curtainField({ cell: 3.2, height: 3, folds });
+    assertEqual(again.positions.length, positions.length, 'il campo cambia misura a ogni chiamata');
+    assert(again.positions.every((value, index) => value === positions[index]), 'il campo non e deterministico');
+
+    // Le pieghe non sono equidistanti: se lo fossero il pannello sarebbe una
+    // fila di colonne, che e' il difetto da cui nasce tutto questo.
+    const crests = [];
+    for (let column = 1; column < field.columns - 1; column += 1) {
+      if (at(6, column, 2) > at(6, column - 1, 2) && at(6, column, 2) >= at(6, column + 1, 2)) crests.push(at(6, column, 0));
+    }
+    const gaps = crests.slice(1).map((x, index) => x - crests[index]);
+    assert(gaps.length >= folds - 2, `${folds} pieghe: colmi trovati ${crests.length}`);
+    const widest = Math.max(...gaps);
+    const narrowest = Math.min(...gaps);
+    assert(widest / narrowest > 1.25, `${folds} pieghe: passo troppo regolare (${narrowest.toFixed(3)} / ${widest.toFixed(3)})`);
   });
   const chevron = scene.slice(scene.indexOf("pattern === 'chevron'"), scene.indexOf("pattern === 'marble'"));
   assert(chevron.length > 300, 'il ramo dello zigzag non si trova');
@@ -2314,7 +2369,16 @@ await testAsync('the two parlours are the red room, and the name is not lodge', 
   assert(curtain.length > 500, 'il blocco delle tende non si trova');
   assert(/InstancedMesh/.test(curtain), 'le tende non sono istanziate: una mesh per cella di muro e troppo');
   assert(/computeVertexNormals/.test(curtain), 'le pieghe non hanno normali');
-  assert(/Math\.sin/.test(curtain), 'le pieghe non sono pieghe: il pannello e piatto');
+  assert(/curtainField\(/.test(curtain), 'le pieghe non vengono dal campo della tenda: il pannello e piatto');
+  assert(/setAttribute\('color'|setAttribute\("color'/.test(curtain) || /'color'/.test(curtain),
+    'il pannello non ha il grigio per vertice: il ventre della piega non e piu scuro del colmo');
+  assert(/vertexColors: true/.test(curtain), 'la tenda non usa il colore per vertice');
+  assert(/MeshPhongMaterial/.test(curtain), 'la tenda non ha il riflesso di taglio che la fa leggere come stoffa');
+  assert(/shininess: \d+/.test(curtain), 'la lucentezza della tenda non e dichiarata');
+  // La piega va nel muro, quindi il pannello si scosta di almeno la piega: con
+  // lo scarto piu' corto della profondita' il colmo sparisce nella parete.
+  const lift = curtain.match(/const lift = ([^;]+);/);
+  assert(lift && /depth/.test(lift[1]) && /\+/.test(lift[1]), 'lo scarto dal muro non tiene conto della profondita della piega');
   assert(!/geo\.plane/.test(curtain), 'la tenda e un piano: le pieghe non ci sono');
 
   // L'arredo delle tende non esiste piu': se resta, qualcuno lo rimette.
