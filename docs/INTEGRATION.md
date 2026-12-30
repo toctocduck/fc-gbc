@@ -428,8 +428,25 @@ rises in about half a second and drops in a fifth of a second.
 
 `js/station/listen.js` is a timer with hysteresis: 1.2 seconds of pressure to fire the event, twenty seconds of
 cooldown, and the event does not repeat until the key is released. `audio.js` exposes `setDuck(0..1)`,
-`listen(active)` and `event()`; listening lowers the volume of the `<audio>` element without touching the synthetic
-hum, which in fact rises.
+`listen(active)` and `event()`; listening lowers the volume of the `<audio>` element and, in the opposite direction,
+raises the synthetic hum.
+
+That hum now has the character of the place, which is what the command claimed and did not do: the two sines were
+54 and 81.5 Hz in every room of the game, so holding C told you the key worked and nothing about where you were.
+`js/station/roomtone.js` derives six families from what the room already is — a cathedral is a vault, a theme with a
+basin is water, a ball pit absorbs, an outdoor room is open, a corridor is narrow, everything else is a hall — and
+each family carries the two frequencies, where the low-pass cuts, how loud the room gets while listening, how long
+the tail is and how dark. `main.js` calls `audio.setRoom(toneFor(room))` when the room under your feet changes, and
+`setRoom` ramps the filter and both oscillators over about a second, so crossing a doorway changes what you hear
+while you hold the key. On the threshold there is no room (a door is an open cell with no theme) and the character
+stays where it was, otherwise every doorway would click.
+
+`event()` builds its tail instead of downloading one: a noise burst shaped by the profile's `damp` and `falloff`,
+as long as its `decay`, fed to a `ConvolverNode`. A cathedral rings for 3.4 seconds, a ball pit for 0.28. No file,
+no licence, and `Math.random` there is fine because a tail is not a thing to reproduce. Where the browser has no
+`createConvolver` the burst plays dry, which is worse but still answers the key. The numbers are checked by
+`npm run test:mechanics` (`checkTone` on all six, one family per theme, the ordering of the tails); the audible
+result is not checked by anything, and is the one thing to judge by ear.
 
 The fourth effect has no module: `scene.markVisited(id)` lowers to 84 per cent the lamps of the room just left, and
 `main.js` calls it when the id of the room under the feet changes.

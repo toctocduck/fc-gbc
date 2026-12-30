@@ -17,7 +17,7 @@ every release linked.
 | `Shift` | run |
 | mouse or trackpad | look; where the pointer lock is not allowed, hold the button and drag |
 | `F` | torch on and off: the battery drains while it is on |
-| `C` | hold to hear the room instead of the music |
+| `C` | hold to hear the room instead of the music: every place has its own voice |
 | `E` | save the track that is playing |
 | `N` / `P` | next / previous track |
 | `L` | the list, with the `.m3u` download |

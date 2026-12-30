@@ -263,6 +263,78 @@ ROOMS.forEach((entry) => seen.add(entry.id));
 equal(seen.size, ROOMS.length, 'ogni stanza ha un nome suo');
 ok(roomAt(centre.x, centre.z) === room, 'la stanza al centro del locale e quella giusta');
 
+// ------------------------------------------------------------- la stanza che si sente
+// Tenere premuto C deve dire dove si e', non solo che il tasto risponde. Quello
+// che si puo' sbagliare in silenzio sono i numeri: un profilo che assorda, uno
+// che non si sente, un tema del gioco che non cade in nessuna famiglia.
+const { TONES, TONE_NAMES, AMBIENT, QUIET, toneFor, checkTone, SHORE_TONE } = await import('../js/station/roomtone.js');
+const { THEMES } = await import('../js/station/themes.js');
+
+equal(TONE_NAMES.length, 6, 'sei famiglie di stanze');
+TONE_NAMES.forEach((name) => {
+  const problems = checkTone(TONES[name]);
+  equal(problems.join('; '), '', `il profilo ${name} sta nei limiti`);
+});
+ok(Object.values(TONES).every((tone) => tone.presence > AMBIENT * 1.1),
+  'ascoltare deve alzare il ronzio sopra il riposo');
+ok(QUIET < AMBIENT, 'la soglia di silenzio sta sotto il riposo');
+
+// Le famiglie si distinguono: se due suonassero uguali, averle non serve.
+const decays = new Set(Object.values(TONES).map((tone) => tone.decay.toFixed(2)));
+equal(decays.size, TONE_NAMES.length, 'nessuna famiglia ha la stessa coda di un altra');
+ok(TONES.vault.decay > TONES.hall.decay && TONES.hall.decay > TONES.narrow.decay,
+  'la cattedrale dura piu di una sala, la sala piu di un corridoio');
+ok(TONES.soft.decay < TONES.narrow.decay, 'le palline assorbono piu di un corridoio');
+ok(TONES.open.decay < TONES.hall.decay, 'all aperto la coda e piu corta che in una sala');
+ok(TONES.vault.toneHz < TONES.open.toneHz, 'la volta e piu scura dell aria aperta');
+
+// Ogni tema del gioco deve cadere in una famiglia conosciuta.
+THEMES.forEach((theme) => {
+  const tone = toneFor({ theme, outdoor: false, corridor: false });
+  ok(TONE_NAMES.includes(Object.keys(TONES).find((name) => TONES[name] === tone)),
+    `il tema ${theme.id} non ha una famiglia`);
+});
+// Ogni stanza vera, idem: e' la garanzia che nessuna resti muta.
+ROOMS.forEach((room) => {
+  const tone = toneFor(room);
+  ok(tone && Number.isFinite(tone.presence), `la stanza ${room.id} non ha una voce`);
+});
+
+// La regola, caso per caso.
+const cathedral = ROOMS.find((room) => room.theme.id === 'cattedrale');
+if (cathedral) equal(toneFor(cathedral), TONES.vault, 'una cattedrale suona come una volta');
+const pool = ROOMS.find((room) => room.theme.basin);
+if (pool) equal(toneFor(pool), TONES.water, 'una vasca suona come acqua');
+const pit = ROOMS.find((room) => room.theme.ballPit);
+if (pit) equal(toneFor(pit), TONES.soft, 'un parco giochi suona come palline');
+const outdoor = ROOMS.find((room) => room.outdoor);
+if (outdoor) equal(toneFor(outdoor), TONES.open, 'un cortile suona come l aperto');
+const corridor = ROOMS.find((room) => room.corridor);
+if (corridor) equal(toneFor(corridor), TONES.narrow, 'un corridoio suona stretto');
+const hall = ROOMS.find((room) => !room.corridor && !room.outdoor && !room.theme.basin
+  && !room.theme.ballPit && room.theme.id !== 'cattedrale');
+if (hall) equal(toneFor(hall), TONES.hall, 'una sala suona come una sala');
+equal(toneFor(null), TONES.hall, 'senza stanza si sente la sala');
+equal(SHORE_TONE, TONES.open, 'la riva suona come l aperto');
+
+// E il collegamento: la scena del suono deve avere una stanza da suonare.
+const audioSource = await readFile('js/station/audio.js', 'utf8');
+ok(audioSource.includes("from './roomtone.js'"), 'audio.js non conosce le stanze');
+ok(audioSource.includes('function setRoom'), 'audio.js non sa cambiare stanza');
+ok(audioSource.includes('createConvolver'), 'la coda della stanza non usa il convolutore');
+ok(main.includes('setRoom'), 'main.js non dice all audio in che stanza si trova');
+ok(main.includes('toneFor'), 'main.js non chiede il carattere della stanza');
+
+// Senza WebAudio il modulo resta zitto ma non si rompe: il gioco deve partire
+// anche dove AudioContext non c'e'.
+const { createStationAudio } = await import('../js/station/audio.js');
+const silentAudio = createStationAudio({ Audio: null });
+equal(silentAudio.silent, true, 'senza WebAudio il suono tace');
+equal(silentAudio.setRoom(TONES.vault), TONES.vault, 'la stanza si registra anche senza audio');
+equal(silentAudio.tone(), TONES.vault, 'e si puo rileggere');
+equal(silentAudio.listen(true), false, 'ascoltare senza audio non fa niente');
+equal(silentAudio.event(), false, 'senza audio non c e nessun evento');
+
 if (failures.length) {
   console.error(`smoke-mechanics: ${checks - failures.length}/${checks} checks passed`);
   failures.forEach((line) => console.error(`  x ${line}`));

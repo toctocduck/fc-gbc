@@ -16,6 +16,7 @@ import { createTorch } from './torch.js';
 import { createListener } from './listen.js';
 import { loadCatalog, totalTracks } from '../catalog.js';
 import { renderSize } from './viewport.js';
+import { toneFor, SHORE_TONE } from './roomtone.js';
 
 const SAVED_KEY = 'fc-station-saved';
 const VOLUME_KEY = 'fc-station-volume';
@@ -82,6 +83,8 @@ const audio = createStationAudio();
 // Il volume salvato vale da subito, prima che esista un brano: cosi' la prima
 // traccia parte gia' al livello scelto l'altra sera.
 audio.setVolume(readVolume());
+// Il primo ronzio e' gia' quello del negozio, prima ancora di alzare il volume.
+audio.setRoom(toneFor(roomAt(SPAWN.x, SPAWN.z)));
 const viewer = createViewer(SPAWN);
 const input = createKeyState(KEYS);
 // La torcia e l'ascolto: due regole piccole, tenute fuori dalla scena e fuori
@@ -523,6 +526,9 @@ function updateRoom() {
     }
     lastRoomLabel = SHORE_LABEL;
     hud.setRoom(SHORE_LABEL);
+    // Sulla sabbia non c'e' nessuna parete che rimandi: la stanza si sente come
+    // l'aperto, perche' e' aperto.
+    audio.setRoom(SHORE_TONE);
     if (!saidShore) {
       saidShore = true;
       hud.toast('the passage lets out on the sand. the sea is grey and closed');
@@ -545,6 +551,11 @@ function updateRoom() {
   const previous = lastRoomLabel;
   lastRoomLabel = label;
   hud.setRoom(label);
+  // Il ronzio si ritara attraversando la porta: tenere premuto C dice qualcosa
+  // di questo posto e non del gioco. Sulla soglia non c'e' stanza (una porta e'
+  // una cella aperta senza locale) e il carattere resta quello di prima,
+  // altrimenti si sentirebbe un cambio a ogni passaggio.
+  if (room) audio.setRoom(toneFor(room));
   // Uscire si sente: un cortile non e' una stanza piu' grande, e' l'unico posto
   // dove sopra la testa c'e' il cielo. Si dice una volta, senza spiegare.
   if (room && room.role === 'esterno' && previous !== null) {

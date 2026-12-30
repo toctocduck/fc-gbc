@@ -2,6 +2,8 @@
 // tocchi dell'iPod, e un solo elemento <audio> per gli stream veri. Un brano alla
 // volta: quando finisce si passa al successivo della scaletta, e la scelta la fa
 // main.js. Niente campioni: se il browser non ha WebAudio il modulo resta zitto.
+import { TONES, AMBIENT } from './roomtone.js';
+
 export function createStationAudio(options = {}) {
   const AudioCtor = options.AudioContext || globalThis.AudioContext || globalThis.webkitAudioContext;
   const AudioEl = options.Audio || globalThis.Audio;
@@ -12,6 +14,10 @@ export function createStationAudio(options = {}) {
   let muted = false;
   let ducked = 1;      // 1 = musica a volume pieno, 0.18 = si sta ascoltando la stanza
   let baseVolume = 0.85;
+  // La stanza che si sente: la decide main.js quando si attraversa una porta,
+  // perche' qui non si sa niente della pianta (vedi roomtone.js).
+  let tone = TONES.hall;
+  let listening = false;
 
   // Il volume e' una preferenza di chi ascolta, non del brano: un numero fuori
   // scala o una stringa non devono poter azzerare la musica in silenzio.
@@ -42,18 +48,18 @@ export function createStationAudio(options = {}) {
     gain.gain.value = 0.0;
     const filter = audio.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 320;
+    filter.frequency.value = tone.toneHz;
 
     const low = audio.createOscillator();
     low.type = 'sine';
-    low.frequency.value = 54;
+    low.frequency.value = tone.lowHz;
     const high = audio.createOscillator();
     high.type = 'sine';
-    high.frequency.value = 81.5;
+    high.frequency.value = tone.highHz;
 
     const lfo = audio.createOscillator();
     lfo.type = 'sine';
-    lfo.frequency.value = 0.07;
+    lfo.frequency.value = 0.07 + tone.beat;
     const lfoGain = audio.createGain();
     lfoGain.gain.value = 0.006;
     lfo.connect(lfoGain);
@@ -67,9 +73,9 @@ export function createStationAudio(options = {}) {
     low.start();
     high.start();
     lfo.start();
-    gain.gain.linearRampToValueAtTime(0.055, audio.currentTime + 2.5);
+    gain.gain.linearRampToValueAtTime(AMBIENT, audio.currentTime + 2.5);
 
-    hum = { gain, low, high, lfo };
+    hum = { gain, low, high, lfo, filter };
     return hum;
   }
 
@@ -205,8 +211,9 @@ export function createStationAudio(options = {}) {
   }
 
   function listen(active) {
+    listening = Boolean(active);
     if (!hum?.gain || !ctx) return false;
-    const target = active ? 0.13 : 0.055;
+    const target = listening ? tone.presence : AMBIENT;
     try {
       hum.gain.gain.cancelScheduledValues?.(ctx.currentTime);
       hum.gain.gain.linearRampToValueAtTime(muted ? 0 : target, ctx.currentTime + 0.35);
@@ -216,31 +223,98 @@ export function createStationAudio(options = {}) {
     return Boolean(active);
   }
 
+  // La coda di una stanza, costruita e non scaricata: un soffio che si spegne,
+  // filtrato quanto dice `damp`, lungo quanto dice `decay`. Nessun file, nessuna
+  // licenza, e due stanze diverse suonano diverse.
+  function impulse(audio, profile) {
+    const seconds = Math.max(0.15, Math.min(4, profile.decay));
+    const length = Math.max(1, Math.round(audio.sampleRate * seconds));
+    const buffer = audio.createBuffer(2, length, audio.sampleRate);
+    for (let channel = 0; channel < 2; channel += 1) {
+      const data = buffer.getChannelData(channel);
+      let last = 0;
+      for (let i = 0; i < length; i += 1) {
+        const t = i / length;
+        last += (Math.random() * 2 - 1 - last) * profile.damp;
+        data[i] = last * (1 - t) ** profile.falloff;
+      }
+    }
+    return buffer;
+  }
+
+  // Il posto in cui si e'. Il ronzio si ritara attraversando una porta, cosi'
+  // tenere premuto C dice qualcosa di quel posto e non del gioco: era questo che
+  // mancava, non un volume.
+  function setRoom(next) {
+    tone = next || TONES.hall;
+    if (!ctx || !hum) return tone;
+    const now = ctx.currentTime;
+    const ramp = (param, value) => {
+      try {
+        param.cancelScheduledValues?.(now);
+        param.linearRampToValueAtTime(value, now + 1.1);
+      } catch (error) {
+        param.value = value;
+      }
+    };
+    ramp(hum.filter.frequency, tone.toneHz);
+    ramp(hum.low.frequency, tone.lowHz);
+    ramp(hum.high.frequency, tone.highHz);
+    ramp(hum.lfo.frequency, 0.07 + tone.beat);
+    // Se si sta gia' ascoltando, il livello segue la stanza nuova invece di
+    // restare quello di prima.
+    if (listening) ramp(hum.gain.gain, muted ? 0 : tone.presence);
+    return tone;
+  }
+
   // Il rumore lontano che si sente restando in ascolto: due sinusoidi basse che
-  // muoiono subito, filtrate. Non si capisce da dove viene, ed e' il punto.
+  // muoiono, filtrate e passate per la coda della stanza. Non si capisce da dove
+  // viene, ed e' il punto.
   function event() {
     const audio = context();
     if (!audio || muted) return false;
-    const gain = audio.createGain();
-    const filter = audio.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 240;
-    gain.gain.value = 0.12;
-    gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 1.1);
+    const now = audio.currentTime;
+    const out = audio.createGain();
+    out.gain.value = Math.max(0.02, tone.presence * 2.2);
+    out.connect(master);
+
+    const burst = audio.createBiquadFilter();
+    burst.type = 'lowpass';
+    burst.frequency.value = tone.toneHz;
     const low = audio.createOscillator();
     low.type = 'sine';
-    low.frequency.value = 58;
+    low.frequency.value = tone.lowHz;
     const high = audio.createOscillator();
     high.type = 'sine';
-    high.frequency.value = 43;
-    low.connect(filter);
-    high.connect(filter);
-    filter.connect(gain);
-    gain.connect(master);
-    low.start();
-    high.start();
-    low.stop(audio.currentTime + 1.15);
-    high.stop(audio.currentTime + 1.15);
+    high.frequency.value = tone.highHz;
+    low.connect(burst);
+    high.connect(burst);
+    burst.connect(out);
+
+    // La coda: dove il browser sa convolvere il posto acquista una dimensione,
+    // e la dimensione e' diversa in un corridoio e in una cattedrale. Dove non
+    // sa, resta il colpo secco, che e' meglio di niente.
+    if (typeof audio.createConvolver === 'function' && typeof audio.createBuffer === 'function') {
+      try {
+        const wet = audio.createGain();
+        wet.gain.value = 0.85;
+        const convolver = audio.createConvolver();
+        convolver.buffer = impulse(audio, tone);
+        burst.connect(wet);
+        wet.connect(convolver);
+        convolver.connect(out);
+      } catch (error) {
+        // niente coda: il colpo secco basta a dire che il tasto risponde
+      }
+    }
+
+    const end = now + Math.max(0.6, Math.min(4, tone.decay) + 0.4);
+    low.start(now);
+    high.start(now);
+    low.stop(end);
+    high.stop(end);
+    out.gain.setValueAtTime(out.gain.value, now);
+    out.gain.exponentialRampToValueAtTime(0.0001, end);
     return true;
   }
 
@@ -279,6 +353,8 @@ export function createStationAudio(options = {}) {
     setVolume,
     volume: () => baseVolume,
     setDuck,
+    setRoom,
+    tone: () => tone,
     listen,
     event,
     toggleMuted: () => setMuted(!muted),
