@@ -506,15 +506,20 @@ exist for this, all built from boxes and cylinders like the rest.
 Each room places its identity first, then draws from the cupboard on a wheel that starts at a different point for
 every room, so two rooms of a theme never get the same hand. The wheel is deliberate rather than random: with pure
 chance, roughly one kind in ten never appeared in any room at all, and a prop nobody sees is dead code wearing
-content's clothes. Measured on the world as built: 1862 props, 6.4 kinds of furniture per room, and pairs of
-same-theme rooms with identical contents down from all of them to 18%.
+content's clothes. Measured on the world as built: 1959 props, 6.1 kinds of furniture per room, and pairs of
+same-theme rooms with identical contents down from all of them to 19%.
+
+Each round after the first places the theme first and one cupboard piece after it. Mixing the two lists in one
+shuffled handful was cheaper to write and cost six benches out of a hundred and sixty: a stack of chairs won the wall
+and the bench did not. A bench is a place to sit; a stack of chairs is a stack of chairs.
 
 Three things had to be protected on the way, and they are the reason the order inside `buildProps` is what it is:
 
 - **The columns.** A column is the catalogue — one per track, and the row is read by walking the room. When the
   cupboard grew, the column pass started finding its spot taken and giving up: rooms with a column fell from 30 to
-  25. Now a column displaces cupboard furniture and refuses only to displace the theme's own furniture. Columns are
-  back to 32 rooms, up from 30 before this work.
+  25. Now a column displaces whatever is in the way except a seat and except furniture that fills a room. Columns are
+  back to 32 rooms and 48 columns, up from 30 rooms and 32 columns before this work — a nave keeps its own piers and
+  is skipped, because a ninth column in a nave is a mistake you can see.
 - **The sleeve.** The cover of the record hangs on a wall, and it used to be hung last. Five releases out of thirty
   lost their cover to a radiator. The wall slot for the sleeve is now reserved before the furniture is placed.
 - **The joke.** One absurd object per environment: two of the twenty-one were being crowded out by a stack of chairs.
@@ -535,8 +540,10 @@ Floor furniture in a corridor now goes against a long wall, small and flat, and 
 margin — it is a measurement. Before an object is placed, a flood fill at 25 cm with a radius of 70 cm asks whether you
 can still get from one end to the other. The number is not the body (34 cm): it is the body plus the width of the
 validation grid, because the map's own walkability test moves in half-metre steps, and a gap narrower than a metre and
-forty can fall entirely between two of them and read as closed while being open. Fifty-three of a hundred and eight
-corridors now have something on the floor.
+forty can fall entirely between two of them and read as closed while being open. Seventy of a hundred and eight
+corridors now have something from the cupboard on the floor, and all hundred and eight have something solid: the
+yellow rooms were the last eight bare ones, because every prop their theme owns hangs on a wall, so a bin joined their
+cupboard.
 
 Getting there took three attempts, and each failed in a way worth naming.
 
@@ -552,9 +559,13 @@ signs and noticeboards hanging at two metres; a corridor of empty air read as fu
 wall furniture at a metre deep, so it ate a third of the corridor without ever being measured as floor furniture. The
 `walkable` check now belongs to the placement itself, so it applies to whichever branch is placing the prop.
 
-`smoke-mechanics.mjs` guards the result cheaply — three cross-sections per corridor must keep a point where the body
-fits — but the real guard is older than this work: `validateStation` walks the whole map at half-metre steps, and
-`npm run test:scene` walks to all three doors on foot. Both of them would have caught the fourteen closed corridors.
+`smoke-mechanics.mjs` now checks the result with arithmetic rather than with a walk: for every corridor it slices the
+length every 25 cm, takes the solid footprints crossing each slice, widens them by the body's radius, and asks whether
+one free interval survives and overlaps the one before. No grid, so nothing to land beside. To know the test can fail,
+the placement rule was removed on purpose: eighteen corridors became chokepoints and eighty-seven props ended up in
+the middle of the passage. The older guards are still there — `validateStation` walks the whole map at half-metre
+steps, `npm run test:scene` walks to all three doors on foot — and they were what caught the fourteen closed corridors
+in the first place.
 
 ## Sitting down
 

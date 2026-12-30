@@ -97,7 +97,11 @@ export const THEMES = [
     height: 3.2,
     low: true,
     props: ['puddle', 'door', 'sign'],
-    extra: ['radiator', 'mattress', 'tv', 'pipes', 'clock'],
+    // `bin` c'e' perche' i corridoi gialli erano gli unici otto del palazzo
+    // senza niente di solido dentro: tutti gli altri pezzi di questo tema stanno
+    // appesi al muro, e una stanza di corridoio con tre cartelli e nient'altro
+    // per terra resta un disegno.
+    extra: ['radiator', 'mattress', 'tv', 'pipes', 'clock', 'bin'],
   },
   {
     id: 'mall',

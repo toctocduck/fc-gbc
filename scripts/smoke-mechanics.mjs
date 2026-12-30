@@ -9,7 +9,7 @@ import { createListener } from '../js/station/listen.js';
 import { KEYS, TORCH, SIT, EYE } from '../js/station/config.js';
 import {
   ROOMS, roomRect, roomAt, pointFree, ZONES, zoneAt,
-  SLEEVE_PROPS, COLLECTION, SEATS, PROPS, PROP_SIZES, SPAWN,
+  SLEEVE_PROPS, COLLECTION, SEATS, PROPS, PROP_SIZES, SPAWN, footprint,
 } from '../js/station/world.js';
 import { CELL } from '../js/station/config.js';
 import {
@@ -219,35 +219,66 @@ equal(blockedSpot.visible, false, 'un posto occupato da un mobile non tiene');
 const corridors = ROOMS.filter((room) => !room.outdoor
   && Math.min(room.rect.x1 - room.rect.x0, room.rect.z1 - room.rect.z0) <= CELL + 0.01);
 ok(corridors.length > 90, `corridoi: ${corridors.length}`);
+
+// L'attraversabilita' qui si calcola a mano, con le misure degli ingombri e il
+// raggio del corpo, senza chiedere niente a `pointFree`: il test deve poter dire
+// di no al codice che sta provando. Per ogni fetta del corridoio si prendono gli
+// arredi solidi che la attraversano, si allargano di 34 cm e si guarda che cosa
+// resta libero. Una fetta senza niente di libero e' un tappo; due fette che non
+// si toccano sono un tappo anche se qualcosa di libero c'e' sempre.
+const RADIUS = 0.34;
 let stuck = 0;
 let furnished = 0;
+let hugging = 0;
 corridors.forEach((room) => {
   const { x0, x1, z0, z1 } = room.rect;
   const along = x1 - x0 >= z1 - z0;
-  const across = along ? [z0, z1] : [x0, x1];
   const from = along ? x0 : z0;
   const to = along ? x1 : z1;
-  // Tre sezioni, a un quarto a meta' e a tre quarti: in ognuna deve restare un
-  // punto in cui il corpo ci sta. Non e' una prova di attraversabilita' — quella
-  // la fanno `validateStation` (che cammina tutta la mappa a passi da mezzo
-  // metro) e `test:scene`, che porta a piedi fino a tutte e tre le porte — ma e'
-  // il difetto che si e' visto davvero: un arredo messo di traverso che tappa il
-  // corridoio in un punto, e la stanza diventa un vicolo cieco.
-  const open = [0.25, 0.5, 0.75].every((t) => {
-    const at = from + (to - from) * t;
-    for (let s = across[0] + 0.05; s <= across[1] - 0.05; s += 0.05) {
-      if (pointFree(along ? at : s, along ? s : at)) return true;
-    }
-    return false;
+  const wallA = (along ? z0 : x0) + RADIUS;
+  const wallB = (along ? z1 : x1) - RADIUS;
+  const solids = PROPS
+    .filter((prop) => prop.room === room.id && PROP_SIZES[prop.kind] && PROP_SIZES[prop.kind].solid)
+    .map((prop) => footprint(prop));
+  let previous = null;
+  let blockedAt = false;
+  for (let t = from + 0.3; t <= to - 0.3; t += 0.25) {
+    // Intervalli occupati su questa fetta.
+    const used = solids
+      .filter((box) => (along ? box.x0 - RADIUS <= t && box.x1 + RADIUS >= t : box.z0 - RADIUS <= t && box.z1 + RADIUS >= t))
+      .map((box) => (along ? [box.z0 - RADIUS, box.z1 + RADIUS] : [box.x0 - RADIUS, box.x1 + RADIUS]))
+      .sort((a, b) => a[0] - b[0]);
+    const free = [];
+    let cursor = wallA;
+    used.forEach(([lo, hi]) => {
+      if (lo > cursor) free.push([cursor, Math.min(lo, wallB)]);
+      cursor = Math.max(cursor, hi);
+    });
+    if (cursor < wallB) free.push([cursor, wallB]);
+    const open = free.filter(([lo, hi]) => hi - lo > 0.001);
+    if (!open.length) { blockedAt = true; break; }
+    previous = previous === null
+      ? open
+      : open.filter(([lo, hi]) => previous.some(([plo, phi]) => lo <= phi && hi >= plo));
+    if (!previous.length) { blockedAt = true; break; }
+  }
+  if (blockedAt) stuck += 1;
+  // Un mobile a terra in corridoio: appoggiato al muro, non in mezzo ai piedi.
+  const mine = PROPS.filter((prop) => prop.room === room.id
+    && PROP_SIZES[prop.kind].place === 'floor'
+    && (room.theme.extra || []).includes(prop.kind));
+  if (mine.length) furnished += 1;
+  mine.forEach((prop) => {
+    const box = footprint(prop);
+    const gap = Math.min(box.z0 - z0, z1 - box.z1, box.x0 - x0, x1 - box.x1);
+    if (gap > 0.35) hugging += 1;
   });
-  if (!open) stuck += 1;
-  if (PROPS.some((prop) => prop.room === room.id && PROP_SIZES[prop.kind].place === 'floor')) furnished += 1;
 });
-equal(stuck, 0, `corridoi con la sezione tappata: ${stuck}`);
-// Meta' dei corridoi basta: alcuni sono d'ospedale, pieni di letti addossati, e
-// li' un mobile in piu' chiuderebbe il passaggio — che e' esattamente la regola
-// che questo test difende. Prima erano cinque su centootto.
-ok(furnished > corridors.length * 0.4, `corridoi con un mobile a terra: ${furnished} su ${corridors.length}`);
+equal(stuck, 0, `corridoi con un tappo: ${stuck}`);
+equal(hugging, 0, `mobili in mezzo al corridoio invece che al muro: ${hugging}`);
+// Non tutti i corridoi devono avere un mobile a terra: quelli d'ospedale sono
+// gia' pieni di letti addossati, e li' un pezzo in piu' chiuderebbe il passo.
+ok(furnished > corridors.length * 0.35, `corridoi con un mobile a terra: ${furnished} su ${corridors.length}`);
 
 // ------------------------------------------------------------- le palline
 // Nella piscina di palline si cammina piano e la testa scende. Sono le due cose

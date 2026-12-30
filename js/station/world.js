@@ -1853,19 +1853,23 @@ function buildProps(room) {
     // identica, ed e' la ragione per cui il mondo sembrava dodici copie di
     // quattro arredi invece di un posto.
     for (let round = 0; round < reps; round += 1) {
-      const kinds = round === 0 ? core : sample([...core, ...spare], core.length);
+      // Il tema va sempre, in ogni giro: prima il giro dopo il primo pescava dal
+      // calderone *mescolato* al tema, e sei panche su centosessanta hanno perso
+      // il posto da un pacco di sedie. Una panca e' un posto dove sedersi, il
+      // pacco di sedie e' un pacco di sedie.
+      const kinds = round === 0 ? core : [...shuffle(core), ...sample(spare, 1)];
       kinds.forEach((kind) => place(kind));
     }
     // E un pezzo che non tutte le stanze dello stesso tema hanno: e' quello che
     // si nota entrando nella seconda stanza, ed e' la differenza fra un tema e
     // una stanza. Nelle sale grandi ne arriva un secondo, perche' il pavimento
     // li' e' grande e due arredi non bastano a riempire il vuoto.
+    // In un corridoio si guarda per terra: il muro e' gia' pieno di targhe,
+    // quindi il pezzo preferito e' quello che sta sul pavimento.
+    const narrowHere = Math.min(rect.x1 - rect.x0, rect.z1 - rect.z0) <= CELL + 0.01;
+    const floorFirst = (kind) => SIZES[kind] && SIZES[kind].place === 'floor';
     if (!room.outdoor && spare.length) {
-      // In un corridoio si guarda per terra: il muro e' gia' pieno di targhe.
-      const narrowHere = Math.min(rect.x1 - rect.x0, rect.z1 - rect.z0) <= CELL + 0.01;
-      const floorFirst = (kind) => SIZES[kind] && SIZES[kind].place === 'floor';
-      lateSpare = spareTurn(area > 220 ? 2 : 1, narrowHere ? floorFirst : null);
-      if (narrowHere) lateSpare = spareTurn(2, floorFirst);
+      lateSpare = spareTurn(narrowHere || area > 220 ? 2 : 1, narrowHere ? floorFirst : null);
     }
     // Nei corridoi i pezzi da parete si ripetono lungo il muro, uno ogni
     // 8 m circa: un solo cartello in 105 m di corridoio e' un corridoio vuoto.
@@ -2082,7 +2086,9 @@ function exitProps() {
 function releaseColumns() {
   const list = [];
   ROOMS.forEach((room) => {
-    if (!room.release || !room.ceiling || room.corridor || room.outdoor || room.shop) return;
+    // Nella navata le colonne ci sono gia': sono i pilastri, e sono un'altra
+    // cosa. Una colonna del catalogo in mezzo a loro sarebbe la nona.
+    if (!room.release || !room.ceiling || room.corridor || room.outdoor || room.shop || room.nave) return;
     // Niente colonne nella piscina di palline ne' nella vasca: sono buchi nel
     // pavimento, e un pilastro che ci nasce dentro e' un arredo in mezzo
     // all'acqua (validateStation lo dice).
@@ -2107,6 +2113,11 @@ function releaseColumns() {
     // punto buono c'e' solo roba del calderone, quella si toglie e la colonna
     // entra; se c'e' un mobile del tema, la colonna lascia perdere.
     const spareKinds = new Set(ROOMS.flatMap((entry) => entry.theme.extra || []));
+    // Cosa puo' spostare una colonna: il contorno, e anche i mobili del tema che
+    // non sono un posto dove sedersi e non occupano una stanza intera. Una panca
+    // no: e' un posto, e i posti sono gia' pochi. Il banco di un ufficio si'.
+    const movable = (kind) => spareKinds.has(kind)
+      || (SIT.eye[kind] === undefined && !(SIZES[kind] && (SIZES[kind].big || SIZES[kind].inPit)));
     const clashAt = (x, z) => BASE_PROPS.filter((other) => other.room === room.id
       && Math.hypot(other.x - x, other.z - z) < Math.hypot(other.width, other.depth) / 2 + mine0);
     // Le posizioni non sono piu' quelle di una formula (i-esimo su count): in una
@@ -2125,7 +2136,7 @@ function releaseColumns() {
       if (roomDoors.some((door) => Math.hypot(door.x - x, door.z - z) < CELL * 1.5)) continue;
       if (Math.hypot(room.center.x - x, room.center.z - z) < CELL * 0.8) continue;
       const clash = clashAt(x, z);
-      if (clash.some((other) => !spareKinds.has(other.kind))) continue;
+      if (clash.some((other) => !movable(other.kind))) continue;
       clash.forEach((other) => {
         const at = BASE_PROPS.indexOf(other);
         if (at >= 0) BASE_PROPS.splice(at, 1);
