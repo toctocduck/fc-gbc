@@ -186,9 +186,9 @@ the sky above your head.
 
 Every third courtyard is a zen garden. The temptation was to paint one: a strip of grass colour on the floor, two
 benches, a lantern. It reads as a garden in a screenshot and as a car park in motion, because a texture on the
-ground does not move, does not cast a shadow, and does not change size when you walk past it. The textures in this
-repository are placeholders — Kenney's prototype grid — and stretching one over a courtyard makes the courtyard
-look exactly as cheap as it is.
+ground does not move, does not cast a shadow, and does not change size when you walk past it. A stretched texture
+covers a courtyard and nothing more: no blade bends, no stone throws a shadow, and the picture stays the same
+whatever the torch does to it.
 
 So the five gardens are built from six new kinds of furniture, all real geometry: `mossBed` (a cushion of nine
 spheres, three greens), `reedTuft` (eleven bent cones and a tuft), `bamboo` (four stalks, three knot rings and three
@@ -433,8 +433,8 @@ room is the concave side of every fold, which is the stripe pattern again.
 The floor is `patternTexture('chevron')`, drawn as one polyline per band rather than a grid of rectangles: the tooth
 is a V of period half the tile and amplitude one band, so `chevronZig()` — which lives in `profile.js`, no three
 import — tiles exactly at the edge and `smoke.mjs` checks the periodicity. A theme may declare `patternAccent`, and
-the two parlours are the only ones that do; that is also why they no longer take a floor texture from
-`raw.githubusercontent.com`, and `smoke-remote.mjs` now allows a missing remote floor only where the floor is drawn.
+the two parlours are the only ones that do. No floor is downloaded any more: `patternTexture` draws every one of
+them, and the walls are drawn too (see "The walls are drawn, not downloaded").
 
 The names are the part that took the longest to decide. The rooms are the ones from Twin Peaks and the reference is
 the point; the word is not. `lodge` is the thing a copy keeps and a place loses, so the labels say BLACK PARLOUR and
@@ -548,7 +548,13 @@ Three things had to be protected on the way, and they are the reason the order i
 - **The sleeve.** The cover of the record hangs on a wall, and it used to be hung last. Five releases out of thirty
   lost their cover to a radiator. The wall slot for the sleeve is now reserved before the furniture is placed.
 - **The joke.** One absurd object per environment: two of the twenty-one were being crowded out by a stack of chairs.
-  The cupboard is now placed after them.
+  The cupboard is now placed after them. Where the joke *stands* is a rule too: a screenshot found `RESIDENTS
+  PARKING ONLY` with three traffic cones in the middle of a corridor, which is not absurd, it is broken. `placeGag`
+  searched a grid of points and kept the ones whose *centre* was within 0.95 m of a wall, so a 2.7 m luggage
+  carousel against a wall was rejected every time and a small sign in the middle of the room was accepted. It now
+  works the other way round: the footprint is measured once, the candidate positions are laid out from each wall
+  inward with a 30 cm gap, and the object ends up against the plaster whatever size it is. `smoke.mjs` checks that
+  every absurd object in the building sits within 60 cm of a wall of its own room and never crosses it.
 
 Two of these protections needed a measurement nobody had: `npm run test:scene` never looked at whether the scene
 could still be *walked*. A 16 cm radiator on a corridor wall passed every check and then stopped the headless walk at
@@ -619,6 +625,19 @@ way out has to stay on screen.
 `smoke-mechanics.mjs` walks through it: the armchair is found when looked at from the front, it is not found from
 behind (the cone is a cone), sitting snaps the body onto the seat and turns the head towards the front of it, a full
 walking intent while seated moves nothing, and standing up leaves the player on a free cell at walking height.
+
+A seat could also be used **through a wall**, and that is the defect a screenshot found: a hospital corridor with
+nothing in it offered `ENTER: SIT DOWN` for an armchair in the ward next door. The reach was 3.2 m and a corridor is
+3.2 m wide, so distance and cone both said yes; there was no line-of-sight test at all. `reachable` in `sim.js` now
+walks from the player towards the seat with `pointFree` in twelve-centimetre steps and stops seventy centimetres
+short of the seat's centre — the seat itself is solid, and a sample taken on its own body would read as a wall, which
+is what broke the first version of the fix. Seventy and not fifty because a bench is forty-five deep, and not eighty
+because someone standing against the chair has to keep the prompt.
+
+`smoke-mechanics.mjs` does not test one chair: it takes all 179 seats, puts a viewer at 2.2 m in twenty-four
+directions around each, and checks both halves of the rule — no position with an obstacle in the way may use the
+seat (over two hundred such positions), and the open ones must still use it. Without the second half, a `reachable`
+that always returns false would pass.
 
 One placement bug is worth writing down, because it is the kind that hides. The white room places its basin first
 and the columns after; with the columns first, in one arm out of three they landed near the middle of the room and
@@ -872,6 +891,41 @@ light and its target by the same shift, so the beam still leaves the barrel.
 `scripts/smoke-viewport.mjs` checks the two real machines, the cap, the narrow-window fallback and the property that
 matters: a hand object stays at the same screen fraction on every shape, 32:9 included. `harness/run-scene.mjs` calls
 `resize` on those machines and fails if the iPod drifts or the beam leaves the barrel.
+
+## The walls are drawn, not downloaded
+
+The walls used to be the "Prototype Textures" of Kenney, fetched from a GitHub mirror on every load. They are not
+materials: they are level-design calibration sheets, a grid with `WALL`, `1x1 meter` and `1024x1024` printed on them.
+At 320x240 in a dark room that text is the most legible thing on the wall, and it was the same wall in the shop, in
+the ward and in the cathedral.
+
+`js/station/materials.js` draws them instead: nine patterns (plaster, concrete, tile, tilefine, brick, wood, carpet,
+wallpaper, metal) in a 256x256 canvas each, in greys, multiplied by the room's own colour at the instance. One texture therefore
+serves eleven rooms without washing out, and a theme only has to say which pattern and how many times it repeats per
+3.2 m cell — `WALL_MATERIALS`, twenty-three entries, one per theme.
+
+The rules in that file are the ones that decide whether a wall reads as a wall at this resolution, and they are
+written down in its header: draw *past* the edges so the repetition has no seam (a blob is drawn nine times, one per
+wrap), let the large mark carry the material and the noise fill the gaps, give every tile and every brick its own
+tone, and put a light face and a shadow face on every joint, because a flat black line looks drawn with a marker.
+Nothing in it may draw text — that is the defect the file exists to fix, and `smoke-materials.mjs` fails on
+`fillText`, `strokeText`, `measureText` and `ctx.font` in the source.
+
+A wall is shared by two rooms, and a cube has one texture: whichever room is chosen, the other one sees the wrong
+material. That was visible in the shop, whose walls showed the tiles of the corridor behind them. Walls are now one
+plane per *exposed side*, instanced per theme: the face is emitted only where the neighbouring cell is open, and it
+takes the theme of the room on that side. The face that would be hidden inside another wall is never built, so this
+is cheaper in triangles than the box (3,346 faces against 2,415 boxes), and both rooms see their own material.
+`harness/run-scene.mjs` rebuilds, for every declared face, the room on its far side and fails if the theme does not
+match; it also fails if two faces land on the same plane, which would shimmer.
+
+The tests run the painters against a fake 2D context that records every call with the colour in force, so they check
+what a screenshot cannot: that every declared theme has a pattern, that every pattern makes more than two hundred
+drawing calls and at least four distinct tones (a flat fill would silently pass a "does it draw" check), that the
+same seed paints the same wall twice and a different seed paints a different one, and that the generator
+`mulberry32` stays inside [0,1) over two thousand draws. Wall textures are cached per theme in `scene.js`, one canvas
+per theme, with the repeat set to `repeat * (WALL_H / CELL)` vertically, rounded to a whole number so the tiles
+stay square on a 7.6 m wall without a seam every cell.
 
 ## The budget of the scene
 

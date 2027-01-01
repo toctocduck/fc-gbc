@@ -11,6 +11,7 @@ import {
   RES, CELL, WALL_H, FOG_DENSITY, COLORS, TORCH, ALBEDO_CURVE, AMBIENT,
 } from './config.js';
 import { chevronZig, curtainField } from './profile.js';
+import { wallMaterialFor, paintWall } from './materials.js';
 import {
   WALL_CELLS, LOW_WALLS, LIGHTS, ROOMS, PROPS, LOOSE, SKIRTS, DOORS, DOOR_CHEEKS,
   CANALS, CANAL_CELLS, ZONES, STATUE_SCALE, GRID_W, GRID_H, EXITS, SHORE,
@@ -28,7 +29,7 @@ import { placePresence } from './presence.js';
 import { makePropBuilder } from './decor.js';
 import { paintNeon } from './neon.js';
 import { sleeveSpec, paintSleeve } from './sleeve.js';
-import { textureFor, textureRepeat } from './remote.js';
+import { modelUrlFor } from './remote.js';
 import { createGeometryCache } from './geometry.js';
 
 // Il disegno del neon vive in neon.js, senza three: qui si riesporta perche' il
@@ -334,24 +335,44 @@ export function patternTexture(pattern = 'concrete', base = 0xcccccc, accent = n
   });
 }
 
-// Muri: un disegno neutro, il colore arriva dall'istanza, quindi la stessa
-// texture serve undici stanze senza sbiadire.
-export function wallTexture() {
-  return makeTexture(64, 64, (ctx, w, h) => {
-    ctx.fillStyle = '#c8c8c8';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 90; i += 1) {
-      ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.06)';
-      ctx.beginPath();
-      ctx.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = 'rgba(0,0,0,0.14)';
-    ctx.fillRect(0, h - 6, w, 6);
-    ctx.fillStyle = 'rgba(0,0,0,0.05)';
-    for (let x = 0; x < w; x += 16) ctx.fillRect(x, 0, 1, h);
-    noise(ctx, w, h, 220, 0.3);
-  });
+// Muri: il disegno viene da materials.js, il colore arriva dall'istanza, quindi
+// la stessa texture serve undici stanze senza sbiadire. Prima erano le
+// "Prototype Textures" di Kenney scaricate da GitHub: griglie UV da level
+// design, con "WALL 1x1 meter" stampato sopra. In una stanza buia quel testo
+// era la cosa piu' leggibile della parete.
+export function wallTexture(pattern = 'plaster', seed = 3) {
+  // `paintWall` vuole (contesto, lato, pattern, seme): passare anche l'altezza
+  // sposta tutto di un posto, il pattern diventa 256 e il seme diventa il nome,
+  // e ogni muro della casa ricade sull'intonaco. E' successo, e per un po' tutte
+  // le pareti hanno avuto la stessa faccia.
+  return makeTexture(256, 256, (ctx, w) => paintWall(ctx, w, pattern, seed));
+}
+
+// Una texture di muro per tema, costruita una volta e riusata: i gruppi di muri
+// sono uno per tema, e rifare il disegno a ogni gruppo vorrebbe dire ventitre
+// canvas identici in memoria.
+const wallMaps = new Map();
+function wallMapFor(themeId) {
+  if (!themeId) return wallTexture();
+  const cached = wallMaps.get(themeId);
+  if (cached) return cached;
+  const entry = wallMaterialFor(themeId);
+  // Il seme viene dal nome del tema: lo stesso tema ha la stessa parete a ogni
+  // caricamento, e due temi non hanno le stesse macchie.
+  let seed = 7;
+  for (let index = 0; index < themeId.length; index += 1) seed = (seed * 31 + themeId.charCodeAt(index)) % 100003;
+  const map = makeTexture(256, 256, (ctx, w) => paintWall(ctx, w, entry.pattern, seed));
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  // La cella e' 3,2 x 7,6 m: la ripetizione verticale segue l'altezza, cosi' le
+  // piastrelle restano quadrate anche su una parete alta sette metri. Arrotondata
+  // a un intero: con 4,75 giri ogni cella finisce a meta' disegno, e il muro
+  // successivo ricomincia da capo -- una cucitura ogni 3,2 m, che su una
+  // piastrella si vede benissimo. Un giro in piu' cambia il formato del 5 per
+  // cento: non si vede.
+  map.repeat.set(entry.repeat, Math.max(entry.repeat, Math.round(entry.repeat * (WALL_H / CELL))));
+  wallMaps.set(themeId, map);
+  return map;
 }
 
 // Vetrina sulla strada: pioggia, insegne fuori fuoco, notte.
@@ -478,22 +499,6 @@ function upgradeSleeves(remote) {
 // Scambia la mappa procedurale di un materiale con la texture remota del tema
 // quando arriva: stessa ripetizione, stesso filtro nearest. Se non arriva
 // (rete giu', URL sbagliato) resta la mappa procedurale di sempre.
-function swapMap(material, url, rx, ry, remote, tint = null) {
-  if (!remote || !url) return;
-  remote.texture(url, (tex) => {
-    if (!tex) return;
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(rx, ry);
-    tex.magFilter = THREE.NearestFilter;
-    tex.minFilter = THREE.NearestFilter;
-    tex.generateMipmaps = false;
-    material.map = tex;
-    if (tint !== null && material.color) material.color.setHex(tint);
-    material.needsUpdate = true;
-  });
-}
-
 // Un rettangolo meno un altro rettangolo: fino a quattro pezzi. Serve al fondo
 // sotto tutto, che sotto una passerella non c'e' — li' il pavimento scende di
 // trenta metri e un piano a meno due e mezzo lo tapperebbe.
@@ -679,13 +684,6 @@ export function createScene(canvas, options = {}) {
       geo.plane(width, depth),
       new THREE.MeshLambertMaterial({ map }),
     );
-    const floorUrl = textureFor(room.theme.id, 'floor');
-    if (floorUrl) {
-      const fr = textureRepeat(room.theme.id, 'floor');
-      swapMap(piece.material, floorUrl,
-        Math.max(1, (width / 3.2) * fr), Math.max(1, (depth / 3.2) * fr),
-        remote, room.theme.floor);
-    }
     piece.rotation.x = -Math.PI / 2;
     piece.position.set((x0 + x1) / 2, 0.004, (z0 + z1) / 2);
     scene.add(piece);
@@ -1220,48 +1218,64 @@ export function createScene(canvas, options = {}) {
   // Muri: una sola geometria instanziata, colore per cella preso dalla prima
   // stanza che la parete chiude. Una parete condivisa da due stanze tiene uno dei
   // due colori: e' il prezzo di un solo draw call invece di trecento.
-  const wallGeometry = geo.box(CELL, WALL_H, CELL);
+  // I muri: una faccia per lato esposto, non un cubo per cella.
+  //
+  // Una cella di muro sta fra due stanze diverse, e un cubo ha una texture
+  // sola: per forza una delle due vede il materiale dell'altra. Era il difetto
+  // del negozio, che mostrava le piastrelle del corridoio accanto. Con una
+  // faccia per lato, ogni stanza vede il proprio muro, e la faccia che non si
+  // puo' vedere (perche' di la' c'e' altro muro) non viene nemmeno disegnata:
+  // si risparmiano triangoli, non se ne aggiungono.
   const tallCells = WALL_CELLS.filter((cell) => wallHeightAt(cell.x, cell.y) >= WALL_H
     && !CANAL_CELLS.has(`${cell.x},${cell.y}`));
   const matrix = new THREE.Matrix4();
   const tint = new THREE.Color();
-  // Le pareti si raggruppano per tema della stanza adiacente: una mesh
-  // instanziata per tema, cosi' ogni gruppo puo' avere la sua texture remota
-  // (remote.js). Il colore resta per istanza, come prima.
+  const wallGeometry = geo.plane(CELL, WALL_H);
+  // Le quattro facce: dove sta la faccia rispetto al centro della cella, e come
+  // gira una faccia che nasce verso +z. L'ordine e' (dx, dz, rotazione).
+  const FACES = [
+    [1, 0, Math.PI / 2],
+    [-1, 0, -Math.PI / 2],
+    [0, 1, 0],
+    [0, -1, Math.PI],
+  ];
   const wallGroups = new Map();
   tallCells.forEach((cell) => {
-    const neighbours = [
-      [cell.x + 1, cell.y], [cell.x - 1, cell.y], [cell.x, cell.y + 1], [cell.x, cell.y - 1],
-      [cell.x + 1, cell.y + 1], [cell.x - 1, cell.y - 1], [cell.x + 1, cell.y - 1], [cell.x - 1, cell.y + 1],
-    ];
-    let room = null;
-    for (const [nx, ny] of neighbours) {
-      room = roomAt((nx + 0.5) * CELL, (ny + 0.5) * CELL);
-      if (room) break;
-    }
-    const key = room ? room.theme.id : 'none';
-    if (!wallGroups.has(key)) wallGroups.set(key, { room, cells: [] });
-    wallGroups.get(key).cells.push(cell);
+    FACES.forEach(([dx, dz, yaw]) => {
+      const nx = cell.x + dx;
+      const ny = cell.y + dz;
+      // La faccia esiste solo dove di la' c'e' spazio aperto: contro un'altra
+      // cella di muro sarebbe un piano invisibile dentro la pietra.
+      if (!isOpenCell(nx, ny)) return;
+      const room = roomAt((nx + 0.5) * CELL, (ny + 0.5) * CELL);
+      const key = room ? room.theme.id : 'none';
+      if (!wallGroups.has(key)) wallGroups.set(key, { room, faces: [] });
+      wallGroups.get(key).faces.push({ cell, dx, dz, yaw });
+    });
   });
-  wallGroups.forEach(({ room, cells }) => {
-    const material = new THREE.MeshLambertMaterial({ map: wallTexture() });
-    const walls = new THREE.InstancedMesh(wallGeometry, material, cells.length);
-    cells.forEach((cell, index) => {
-      matrix.makeTranslation((cell.x + 0.5) * CELL, WALL_H / 2, (cell.y + 0.5) * CELL);
+  wallGroups.forEach(({ room, faces }) => {
+    const material = new THREE.MeshLambertMaterial({ map: wallMapFor(room ? room.theme.id : null) });
+    const walls = new THREE.InstancedMesh(wallGeometry, material, faces.length);
+    faces.forEach((face, index) => {
+      // Sul piano della faccia, non al centro della cella: altrimenti il muro
+      // sta mezzo metro dentro la stanza.
+      const x = (face.cell.x + 0.5) * CELL + (face.dx * CELL) / 2;
+      const z = (face.cell.y + 0.5) * CELL + (face.dz * CELL) / 2;
+      matrix.makeRotationY(face.yaw);
+      matrix.setPosition(x, WALL_H / 2, z);
       walls.setMatrixAt(index, matrix);
       tint.setHex(room ? lifted(room.theme.wall) : COLORS.wall);
       walls.setColorAt(index, tint);
     });
     walls.instanceMatrix.needsUpdate = true;
     if (walls.instanceColor) walls.instanceColor.needsUpdate = true;
+    // Le facce si dichiarano: il test della scena ricostruisce da qui la stanza
+    // che sta di la' e controlla che il materiale sia il suo.
+    walls.userData.wallTheme = room ? room.theme.id : 'none';
+    walls.userData.wallFaces = faces.map((face) => ({
+      x: face.cell.x, y: face.cell.y, dx: face.dx, dz: face.dz,
+    }));
     scene.add(walls);
-    const wallUrl = room ? textureFor(room.theme.id, 'wall') : null;
-    if (wallUrl) {
-      // La cella e' 3,2 x 7,6 m: la ripetizione verticale segue l'altezza,
-      // cosi' le mattonelle restano quadrate.
-      const wr = textureRepeat(room.theme.id, 'wall');
-      swapMap(material, wallUrl, wr, wr * (WALL_H / CELL), remote);
-    }
   });
 
   // Sopra l'acqua il muro resta: sotto i 2,6 m la cella e' aperta, sopra e' pieno

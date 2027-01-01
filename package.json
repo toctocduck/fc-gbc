@@ -17,7 +17,7 @@
   "scripts": {
     "test": "node scripts/smoke.mjs",
     "licences": "node scripts/check-licences.mjs",
-    "check": "node scripts/measure-bounds.mjs && node scripts/smoke.mjs && node scripts/smoke-records.mjs && node scripts/smoke-keys.mjs && node scripts/smoke-mechanics.mjs && node scripts/smoke-physics.mjs && node scripts/smoke-help.mjs && node scripts/smoke-tutorial.mjs && node scripts/smoke-remote.mjs && node scripts/smoke-viewport.mjs && node scripts/check-licences.mjs && node scripts/headless-station.mjs && node harness/run-scene.mjs",
+    "check": "node scripts/measure-bounds.mjs && node scripts/smoke.mjs && node scripts/smoke-records.mjs && node scripts/smoke-keys.mjs && node scripts/smoke-mechanics.mjs && node scripts/smoke-physics.mjs && node scripts/smoke-help.mjs && node scripts/smoke-tutorial.mjs && node scripts/smoke-remote.mjs && node scripts/smoke-materials.mjs && node scripts/smoke-viewport.mjs && node scripts/check-licences.mjs && node scripts/headless-station.mjs && node harness/run-scene.mjs",
     "catalog": "node scripts/catalog-from-m3u.mjs",
     "downloads": "node scripts/downloads-from-site.mjs --write",
     "serve": "node scripts/serve.mjs",
@@ -28,6 +28,7 @@
     "test:help": "node scripts/smoke-help.mjs",
     "test:tutorial": "node scripts/smoke-tutorial.mjs",
     "test:remote": "node scripts/smoke-remote.mjs",
+    "test:materials": "node scripts/smoke-materials.mjs",
     "test:viewport": "node scripts/smoke-viewport.mjs",
     "test:physics": "node scripts/smoke-physics.mjs",
     "test:records": "node scripts/smoke-records.mjs",

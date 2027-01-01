@@ -194,11 +194,36 @@ export function focusSlot(viewer) {
 // La seduta piu' vicina e piu' centrata nel mirino, con lo stesso cono delle
 // buste ma piu' larga: qui non si sceglie fra due dischi sullo stesso muro, si
 // dice "quella poltrona".
+// Si puo' guardare una poltrona attraverso un muro, ma non ci si puo' sedere.
+// Senza questa prova il suggerimento "ENTER: SIT DOWN" compariva nei corridoi
+// vuoti per una sedia nella stanza accanto: il raggio e' 3,2 m, e un corridoio
+// largo 3,2 m ha il muro a un metro e mezzo. Il controllo cammina dal giocatore
+// verso la seduta e si ferma al 75% della distanza, cosi' la seduta stessa, che
+// e' solida, non blocca il proprio posto.
+function reachable(viewer, seat) {
+  const dx = seat.x - viewer.x;
+  const dz = seat.z - viewer.z;
+  const length = Math.hypot(dx, dz);
+  // Ci si ferma settanta centimetri prima del centro della seduta: la poltrona
+  // e' solida, e un campione preso sulla sua sagoma direbbe "muro". Sessanta
+  // sarebbero pochi per una panca profonda, ottanta taglierebbero fuori il caso
+  // di chi le sta gia' addosso.
+  const stop = length - 0.7;
+  if (stop <= 0.2) return true;
+  const steps = Math.max(3, Math.ceil(stop / 0.25));
+  for (let step = 1; step <= steps; step += 1) {
+    const t = (step / steps) * stop;
+    if (!pointFree(viewer.x + (dx * t) / length, viewer.z + (dz * t) / length, 0.12)) return false;
+  }
+  return true;
+}
+
 export function focusSeat(viewer) {
   let best = null;
   SEATS.forEach((seat) => {
     const dot = lookAt(viewer, seat.x, seat.aimY, seat.z, SIT.reach);
     if (dot === null || dot < SIT.dot) return;
+    if (!reachable(viewer, seat)) return;
     if (!best || dot > best.dot) best = { ...seat, dot };
   });
   return best;

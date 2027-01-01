@@ -27,6 +27,7 @@ import {
   CANALS as STATION_CANALS, CANAL_CELLS as STATION_CANAL_CELLS, ZONES as STATION_ZONES,
   PROP_SIZES as STATION_SIZES,
   ABSURD_PROPS as STATION_ABSURD, STATUE_PROPS as STATION_STATUE, STATUE_SCALE,
+  roomRect as stationRoomRect,
   SHORE_EXIT_ID, SHORE, inShore, shoreFree, distanceToWater, GRID_H as STATION_GRID_H,
   fogDensityFor, fogAt, FOG_SIGHT, FOG_MIN_INDOOR,
   skylineBlocks, stationBounds, SKYLINE_COUNT, SKYLINE_MARGIN,
@@ -1542,6 +1543,18 @@ test('one absurd object per environment, each with its plaque', () => {
     // cartelli scritti da qualcun altro, non didascalie del gioco.
     assert(/^[A-Z0-9 .'\-]+$/.test(def.text), `tema ${theme}: targa non in maiuscolo: ${def.text}`);
     assert(mine[0].height <= 2.5, `tema ${theme}: oggetto alto ${mine[0].height} m, troppo per una stanza`);
+    // Appoggiato a una parete, non piantato in mezzo al corridoio: il cartello
+    // "RESIDENTS PARKING ONLY" con i birilli stava a meta' stanza, e in un
+    // corridoio non era assurdo, era sbagliato. La distanza si misura sulla
+    // sagoma, perche' un carrello da 2,7 m ha il centro a 1,35 m dal muro.
+    const room = rooms.find((entry) => entry.id === mine[0].room);
+    if (room) {
+      const rect = stationRoomRect(room);
+      const box = stationFootprint(mine[0]);
+      const air = Math.min(box.x0 - rect.x0, rect.x1 - box.x1, box.z0 - rect.z0, rect.z1 - box.z1);
+      assert(air >= -0.01, `tema ${theme}: l'oggetto esce dalla stanza di ${(-air).toFixed(2)} m`);
+      assert(air <= 0.6, `tema ${theme}: l'oggetto ha ${air.toFixed(2)} m d'aria dalla parete, e' in mezzo alla stanza`);
+    }
   });
   // La statua: una sola, due volte il gatto, in un esterno, e senza targa
   // generica ma con il nome sopra.

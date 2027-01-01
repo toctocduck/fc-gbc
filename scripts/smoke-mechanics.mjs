@@ -97,6 +97,56 @@ function near(actual, expected, tolerance, message) {
   near(viewer.x, afterX, 0.0001, 'alzarsi da in piedi ha spostato il corpo');
 }
 
+// ------------------------------------------------- una seduta dietro un muro
+// Il difetto visto negli screenshot: un corridoio vuoto con "ENTER: SIT DOWN"
+// per una poltrona nella stanza accanto. Il raggio e' 3,2 m e un corridoio ha
+// il muro a un metro e mezzo, quindi la seduta era nel cono e vicina: solo la
+// linea di vista puo' dire di no.
+//
+// Il giro e' su tutte le sedute e su ventiquattro posizioni attorno a ognuna,
+// non su un caso scelto a mano: quello che conta e' che *nessuna* posizione con
+// un ostacolo in mezzo possa usare la seduta, e che le posizioni libere la
+// usino ancora. La seconda meta' del controllo e' quella che tiene il filtro
+// onesto: senza, un `return false` in fondo a `reachable` passerebbe il test.
+{
+  const STEPS = 24;
+  const REACH = 2.2;
+  let blocked = 0;
+  let open = 0;
+  SEATS.forEach((seat) => {
+    for (let step = 0; step < STEPS; step += 1) {
+      const angle = (step / STEPS) * Math.PI * 2;
+      const ux = Math.cos(angle);
+      const uz = Math.sin(angle);
+      const px = seat.x + ux * REACH;
+      const pz = seat.z + uz * REACH;
+      if (!pointFree(px, pz, 0.12)) continue;
+      // Si guarda la seduta: in avanti e' (-sin yaw, -cos yaw), quindi lo yaw
+      // per puntare -u e' atan2(ux, uz). Sbagliarlo di 180 gradi renderebbe il
+      // test inutile, perche' si guarderebbe dall'altra parte.
+      const viewer = createViewer({ x: px, z: pz, yaw: Math.atan2(ux, uz) });
+      // L'ostacolo in mezzo, campionato come fa `reachable`: ci si ferma
+      // settanta centimetri prima del centro, che e' la seduta stessa ed e'
+      // solida.
+      let crossed = false;
+      const stop = REACH - 0.7;
+      for (let d = 0.15; d < stop; d += 0.12) {
+        if (!pointFree(px - ux * d, pz - uz * d, 0.12)) { crossed = true; break; }
+      }
+      const found = focusSeat(viewer);
+      const mine = Boolean(found) && Math.hypot(found.x - seat.x, found.z - seat.z) < 0.05;
+      if (crossed) {
+        blocked += 1;
+        ok(!mine, `con un ostacolo in mezzo si usa ancora la seduta ${seat.kind}, a ${REACH} m`);
+      } else if (mine) {
+        open += 1;
+      }
+    }
+  });
+  ok(blocked >= 20, `solo ${blocked} posizioni con un ostacolo in mezzo: il test non prova niente`);
+  ok(open >= 20, `solo ${open} sedute raggiungibili a ${REACH} m: il filtro dice di no a tutto`);
+}
+
 // ------------------------------------------------------------------- torcia
 equal(KEYS.torch.join(','), 'f,F', 'F accende la torcia');
 equal(KEYS.listen.join(','), 'c,C', 'C fa ascoltare');

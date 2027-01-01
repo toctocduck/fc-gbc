@@ -1827,18 +1827,33 @@ function buildProps(room) {
       const ez = inwardZ ? depth / 2 : halfW;
       return { x0: cx - ex, x1: cx + ex, z0: cz - ez, z1: cz + ez };
     });
+    // Le posizioni si ricavano dalla parete verso dentro, non da una griglia:
+    // la griglia misurava il centro, e un carrello da 2,7 m ha il centro a 1,35
+    // m dal muro quando lo tocca. Partendo dalla sagoma (misurata una volta
+    // sulla sagoma reale del modello, che non e' sempre larga e profonda come
+    // dichiara SIZES) ogni oggetto resta appoggiato alla parete, qualunque
+    // misura abbia, e la luce e' sempre la stessa.
+    const GAP = 0.3;
+    const probe = footprint({ ...base, x: room.center.x, z: room.center.z, yaw: 0 });
+    const ox0 = probe.x0 - room.center.x;
+    const ox1 = probe.x1 - room.center.x;
+    const oz0 = probe.z0 - room.center.z;
+    const oz1 = probe.z1 - room.center.z;
+    const STEP = 0.9;
     const spots = [];
-    for (let x = rect.x0 + 0.7; x <= rect.x1 - 0.7; x += 0.6) {
-      for (let z = rect.z0 + 0.7; z <= rect.z1 - 0.7; z += 0.6) {
-        const near = Math.min(x - rect.x0, rect.x1 - x, z - rect.z0, rect.z1 - z);
-        if (near > 2.4) continue;
-        if (mouths.some((area) => x > area.x0 - 0.4 && x < area.x1 + 0.4 && z > area.z0 - 0.4 && z < area.z1 + 0.4)) continue;
-        spots.push({ x, z, near });
-      }
+    const push = (x, z) => {
+      if (mouths.some((area) => x > area.x0 - 0.4 && x < area.x1 + 0.4 && z > area.z0 - 0.4 && z < area.z1 + 0.4)) return;
+      spots.push({ ...base, x, z, yaw: 0 });
+    };
+    for (let z = rect.z0 + GAP - oz0; z + oz1 <= rect.z1 - GAP; z += STEP) {
+      push(rect.x0 + GAP - ox0, z);
+      push(rect.x1 - GAP - ox1, z);
     }
-    spots.sort((a, b) => a.near - b.near || a.x - b.x || a.z - b.z);
-    for (const spot of spots) {
-      const candidate = { ...base, x: spot.x, z: spot.z, yaw: 0 };
+    for (let x = rect.x0 + GAP - ox0; x + ox1 <= rect.x1 - GAP; x += STEP) {
+      push(x, rect.z0 + GAP - oz0);
+      push(x, rect.z1 - GAP - oz1);
+    }
+    for (const candidate of spots) {
       const box = footprint(candidate);
       if (!insideRoom(box)) continue;
       if (!fits(box, !!size.inPit)) continue;

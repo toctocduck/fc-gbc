@@ -48,17 +48,6 @@
       "changes": "tenuta la sola formula dello spettro (densita' di energia, sigma a due lati, relazioni empiriche di picco e alpha) e riscritta a mano in js/station/sea.js con cinque onde sinusoidali sommate sulla CPU; rimossi FFT, WebGPU, TSL e il rendering della superficie, incompatibili con three 0.160 e con il canvas 320x240"
     },
     {
-      "id": "kenney-prototype-textures",
-      "name": "Kenney Prototype Textures 1.0",
-      "kind": "art",
-      "author": "Kenney (kenney.nl)",
-      "source": "https://kenney.nl/assets/prototype-textures",
-      "license": "CC0-1.0",
-      "file": null,
-      "modified": false,
-      "usedFor": "texture di muri e pavimenti di ogni ambiente, caricate a runtime da raw.githubusercontent.com (repo Calinou/kenney-prototype-textures) e tinte col colore del tema in js/station/remote.js; se non arrivano, restano le texture procedurali"
-    },
-    {
       "id": "kenney-furniture-kit",
       "name": "Kenney Furniture Kit",
       "kind": "art",

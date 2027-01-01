@@ -673,6 +673,38 @@ const whiteParlours = world.ROOMS.filter((room) => room.theme.id === 'salottobia
 if (blackParlours.length !== world.ARMS) problems.push(`salotti neri: ${blackParlours.length} per ${world.ARMS} bracci`);
 if (whiteParlours.length !== world.ARMS) problems.push(`salotti bianchi: ${whiteParlours.length} per ${world.ARMS} bracci`);
 
+// I muri: una faccia per lato esposto, e ognuna col materiale della stanza che
+// la guarda. Prima era un cubo per cella con una texture sola, e una delle due
+// stanze vedeva sempre il muro dell'altra: il negozio mostrava le piastrelle del
+// corridoio. Qui si ricostruisce, faccia per faccia, la stanza che sta di la' e
+// si controlla che il tema del materiale sia il suo. Si controlla anche che
+// nessuna faccia sia disegnata due volte: sarebbe uno z-fighting, e si vedrebbe
+// come un tremolio sul muro.
+{
+  const faces = [];
+  const seen = new Set();
+  const wallFaults = [];
+  scene.scene.children.forEach((node) => {
+    const list = node.userData && node.userData.wallFaces;
+    if (!list) return;
+    list.forEach((face) => {
+      faces.push(face);
+      const key = `${face.x},${face.y},${face.dx},${face.dz}`;
+      if (seen.has(key)) wallFaults.push(`faccia di muro disegnata due volte in ${key}`);
+      seen.add(key);
+      const room = world.roomAt((face.x + face.dx + 0.5) * CELL, (face.y + face.dz + 0.5) * CELL);
+      const theme = room ? room.theme.id : 'none';
+      if (theme !== node.userData.wallTheme) {
+        wallFaults.push(`faccia ${key}: materiale ${node.userData.wallTheme}, ma di la' c'e' ${theme}`);
+      }
+    });
+  });
+  if (faces.length < 1000) wallFaults.push(`solo ${faces.length} facce di muro: i muri non sono stati costruiti`);
+  wallFaults.slice(0, 3).forEach((line) => problems.push(`muri: ${line}`));
+  if (wallFaults.length > 3) problems.push(`muri: ${wallFaults.length} difetti in tutto`);
+  info.wallFaces = faces.length;
+}
+
 // Un pannello per ogni cella di muro, tranne quelle dove e' appesa una busta del
 // disco: li' il velluto si apre e la copertina resta in vista. E' la differenza
 // fra una stanza rossa e una stanza con quattro tende, e si conta.
@@ -860,4 +892,4 @@ if (problems.length) {
   problems.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${shoreInfo.props} shore props with ${shoreInfo.waves} waves starting at ${shoreInfo.group.z} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the shore, less motion ok, ${info.bridges} skyways (${info.bridgeRails} rail pieces over ${info.bridgePits} shafts, ${info.bridgeTrees} trees), ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows, ${moods.bulb} bulbs, ${moods.sky} skylights, ${moods.crack} cracks of light, ${curtains.length} curtain bands over ${world.SKIRTS.length} wall cells (${curtains.reduce((sum, mesh) => sum + mesh.count, 0)} panels) for ${blackParlours.length} black parlours, ${chairs.length} armchairs and ${bowls.length} basins in ${whiteParlours.length} white ones, ${budget.meshes} meshes with geometry (${budget.geometries} distinct, ${budget.materials} materials, ${budget.instanced} instanced), ${info.physics.active} shoveable bodies in the shop and the crate moved ${info.physics.moved} m when shoved`);
+console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings, ${info.wallFaces} wall faces), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${shoreInfo.props} shore props with ${shoreInfo.waves} waves starting at ${shoreInfo.group.z} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the shore, less motion ok, ${info.bridges} skyways (${info.bridgeRails} rail pieces over ${info.bridgePits} shafts, ${info.bridgeTrees} trees), ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows, ${moods.bulb} bulbs, ${moods.sky} skylights, ${moods.crack} cracks of light, ${curtains.length} curtain bands over ${world.SKIRTS.length} wall cells (${curtains.reduce((sum, mesh) => sum + mesh.count, 0)} panels) for ${blackParlours.length} black parlours, ${chairs.length} armchairs and ${bowls.length} basins in ${whiteParlours.length} white ones, ${budget.meshes} meshes with geometry (${budget.geometries} distinct, ${budget.materials} materials, ${budget.instanced} instanced), ${info.physics.active} shoveable bodies in the shop and the crate moved ${info.physics.moved} m when shoved`);

@@ -105,6 +105,7 @@ js/station/shore.js  the beach in local coordinates
 js/station/sea.js    JONSWAP spectrum, five waves, foam
 js/station/scene.js  three.js: everything you see
 js/station/decor.js  how a prop is built
+js/station/materials.js the walls, drawn in a canvas, one pattern per theme
 js/station/themes.js the families of environments
 js/station/sim.js    movement and the door in front of you
 js/station/hud.js    the DOM: room name, prompts, panels, toasts
@@ -123,12 +124,13 @@ credits.html         licences, references, and what was read but not used
 `npm run check` runs everything in Node, with no browser and no WebGL:
 
 ```
-npm test              smoke: 85 tests on the plan, the catalogue, the downloads, the state machine
+npm test              smoke: 86 tests on the plan, the catalogue, the downloads, the state machine
 npm run test:keys     23 checks on the key table
-npm run test:mechanics 419 checks on torch, playlist, iPod screen
+npm run test:mechanics 1361 checks on torch, playlist, iPod screen, sitting
 npm run test:help     62 checks on the command bar and the help panel
 npm run licences      every asset declared and allowed
 npm run test:station  a simulated player walks all three wings and the beach: 423 checks
+npm run test:materials 178 checks on the drawn walls: every theme, every pattern, no text
 npm run test:scene    the scene is built and drawn with a fake three.js
 ```
 
