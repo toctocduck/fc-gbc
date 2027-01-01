@@ -2682,6 +2682,40 @@ export const COLLECTION = (() => {
 })();
 
 // ----------------------------------------------------------------------- luci
+// ------------------------------------------------------------ il carattere della luce
+// Centosettanta stanze illuminate allo stesso modo sono un corridoio disegnato:
+// la lampadina appesa al centro dice "interno", e dopo la terza stanza non dice
+// piu' niente. Tre caratteri bastano a rompere la fila, e sono tre cose che
+// esistono davvero in un posto chiuso di notte:
+//
+// - `bulb`: la lampada appesa, quella di sempre, con il suo cono stretto;
+// - `sky`: un lucernario. Nessun apparecchio: il quadrato chiaro sul soffitto, la
+//   pozza sul pavimento, e la stanza illuminata dall'alto invece che dal mezzo;
+// - `crack`: uno spiraglio. Nessun apparecchio: una riga di luce alla base di una
+//   parete, e il resto della stanza al buio, cosi' si vede dove si sta andando
+//   solo quando ci si arriva.
+//
+// La scelta e' deterministica (l'hash dell'id della stanza), perche' la mappa
+// deve essere la stessa a ogni partita: la seconda volta che si passa di li' la
+// stanza deve essere quella di prima, altrimenti non e' un posto, e' un dado.
+export const LIGHT_MOODS = ['bulb', 'sky', 'crack'];
+
+export function lightMoodFor(room) {
+  if (room.outdoor) return 'sky';
+  // Il negozio e' la prima stanza e la sua luce e' quella che si impara; i
+  // salotti hanno gia' le tende che li distinguono; la cattedrale ha le vetrate,
+  // quindi la luce dal cielo e' l'unica che non la traveste.
+  if (room.theme.id === 'shop' || room.theme.id === 'ascolto') return 'bulb';
+  if (room.theme.curtain) return 'bulb';
+  if (room.theme.id === 'cattedrale') return 'sky';
+  let hash = 0;
+  for (let index = 0; index < room.id.length; index += 1) hash = (hash * 31 + room.id.charCodeAt(index)) % 1009;
+  const roll = hash % 11;
+  if (roll === 0) return 'sky';
+  if (roll === 1) return 'crack';
+  return 'bulb';
+}
+
 export const LIGHTS = ROOMS.flatMap((room) => {
   const area = (room.rect.x1 - room.rect.x0) * (room.rect.z1 - room.rect.z0);
 
@@ -2706,19 +2740,52 @@ export const LIGHTS = ROOMS.flatMap((room) => {
       intensity: room.theme.intensity,
       distance: room.theme.distance,
       room: room.id,
+      mood: 'sky',
+      outdoor: true,
     }));
   }
   // In una stanza alta la stessa lampada illumina meno: si compensa con
   // l'altezza, altrimenti i soffitti da sei metri restano neri in cima.
   const lift = Math.max(0, room.height - 3.2);
-  const base = {
-    y: room.height - 0.32,
-    ceil: room.height,
-    color: room.theme.light,
-    intensity: room.theme.intensity * (1 + lift * 0.24),
-    distance: room.theme.distance + lift * 1.7,
-    room: room.id,
-  };
+  const mood = lightMoodFor(room);
+  // Il lucernario e' piu' alto e piu' largo della lampada: una stanza illuminata
+  // dall'alto ha il centro chiaro e gli angoli che si perdono, che e' esattamente
+  // il contrario di una lampadina appesa a tre metri.
+  // Il lucernario non e' una lampada piu' forte: e' luce di cielo, quindi fredda
+  // e larga, e non deve schiarire i muri piu' di prima — quello che cambia e'
+  // dove sta la luce, non quanta ce n'e'. Con la tinta calda del tema la stanza
+  // veniva fuori come una scatola illuminata da sotto, che e' il contrario.
+  const base = mood === 'sky'
+    ? {
+      y: room.height - 0.05,
+      ceil: room.height,
+      color: 0xbdd2ff,
+      intensity: room.theme.intensity * (1 + lift * 0.24) * 0.8,
+      distance: (room.theme.distance + lift * 1.7) * 1.15,
+      room: room.id,
+      mood,
+    }
+    : mood === 'crack'
+      // Lo spiraglio sta in basso, contro il muro, e non arriva lontano: la
+      // stanza e' buia e la riga di luce e' l'unica cosa che si vede.
+      ? {
+        y: 0.25,
+        ceil: room.height,
+        color: room.theme.light,
+        intensity: room.theme.intensity * 0.35,
+        distance: Math.min(5, room.theme.distance * 0.4),
+        room: room.id,
+        mood,
+      }
+      : {
+        y: room.height - 0.32,
+        ceil: room.height,
+        color: room.theme.light,
+        intensity: room.theme.intensity * (1 + lift * 0.24),
+        distance: room.theme.distance + lift * 1.7,
+        room: room.id,
+        mood,
+      };
   if (area > 600) {
     return [
       { ...base, x: room.center.x - 7, z: room.center.z - 7 },

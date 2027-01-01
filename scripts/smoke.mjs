@@ -17,6 +17,7 @@ import { parsePlaylist, buildCatalog, parseInfo } from './catalog-from-m3u.mjs';
 import {
   SPAWN as STATION_SPAWN, ROOMS as STATION_ROOMS,
   PROPS as STATION_PROPS, DOORS as STATION_DOORS, validateStation,
+  LIGHTS as STATION_LIGHTS, LIGHT_MOODS as STATION_MOODS, lightMoodFor,
   isOpenCell as stationOpenCell, roomAt as stationRoomAt,
   STATS as STATION_STATS,
   ARMS as STATION_ARMS, ARM_STATS as STATION_ARMS_STATS, GRID_W as STATION_GRID_W,
@@ -737,6 +738,63 @@ test('proportions: low corridors, taller halls, courtyards with no ceiling', () 
   assert(STATION_STATS.metres > 1000, `percorso lungo abbastanza: ${STATION_STATS.metres} m`);
   assert(STATION_STATS.totalMetres > 3500, `tre bracci: ${STATION_STATS.totalMetres} m in tutto`);
   assert(STATION_STATS.props > 40, `arredi: ${STATION_STATS.props}`);
+});
+
+test('every room is lit its own way, and it is the same room every time', () => {
+  const indoor = STATION_ROOMS.filter((room) => !room.outdoor);
+  assert(indoor.length > 150, `stanze interne: ${indoor.length}`);
+
+  // Ogni stanza ha un carattere, e i caratteri sono quelli che il gioco sa
+  // disegnare: un nome che non esiste vorrebbe dire una stanza senza nulla.
+  const counts = { bulb: 0, sky: 0, crack: 0 };
+  indoor.forEach((room) => {
+    const mood = lightMoodFor(room);
+    assert(STATION_MOODS.includes(mood), `${room.id}: carattere sconosciuto ${mood}`);
+    counts[mood] += 1;
+    // Lo stesso posto a ogni caricamento: la mappa non tira i dadi.
+    assertEqual(lightMoodFor(room), mood, `${room.id}: il carattere cambia di chiamata in chiamata`);
+  });
+
+  // Le tre luci ci sono tutte, altrimenti tanto valeva lasciarle uguali.
+  assert(counts.bulb > 100, `lampadine: ${counts.bulb}`);
+  assert(counts.sky >= 8, `lucernari: ${counts.sky}`);
+  assert(counts.crack >= 6, `spiragli: ${counts.crack}`);
+
+  // Le stanze che hanno gia' un carattere loro non lo cambiano: il negozio e'
+  // quello che si impara, i salotti sono quelli delle tende, le navate hanno le
+  // vetrate e la luce dal cielo e' l'unica che non le traveste.
+  const byTheme = (id) => STATION_ROOMS.filter((room) => room.theme.id === id);
+  ['shop', 'ascolto'].forEach((id) => {
+    byTheme(id).forEach((room) => assertEqual(lightMoodFor(room), 'bulb', `${room.id} (${id}): non e' una lampadina`));
+  });
+  STATION_ROOMS.filter((room) => room.theme.curtain).forEach((room) => {
+    assertEqual(lightMoodFor(room), 'bulb', `${room.id}: i salotti con le tende non cambiano luce`);
+  });
+  assert(byTheme('cattedrale').length > 0, 'nessuna navata: il tema cattedrale non c e');
+  byTheme('cattedrale').forEach((room) => assertEqual(lightMoodFor(room), 'sky', `${room.id}: la navata non ha il lucernario`));
+
+  // E la luce segue il carattere: fredda e alta per il lucernario, bassa e corta
+  // per lo spiraglio. Se restassero tutte uguali, il carattere sarebbe solo un
+  // nome scritto in una tabella.
+  const lightsOf = (room) => STATION_LIGHTS.filter((item) => item.room === room.id);
+  indoor.forEach((room) => {
+    const lights = lightsOf(room);
+    assert(lights.length > 0, `${room.id}: nessuna luce`);
+    lights.forEach((light) => assertEqual(light.mood, lightMoodFor(room), `${room.id}: la luce non segue il carattere`));
+    if (lightMoodFor(room) === 'crack') {
+      lights.forEach((light) => {
+        assert(light.y < 1, `${room.id}: lo spiraglio sta a ${light.y} m, non in basso`);
+        assert(light.distance <= 7, `${room.id}: lo spiraglio arriva a ${light.distance} m, e' un lampione`);
+      });
+    }
+    if (lightMoodFor(room) === 'sky') {
+      lights.forEach((light) => {
+        assert(light.y > room.height - 0.5, `${room.id}: il lucernario sta a ${light.y} su ${room.height}`);
+        const [r, g, b] = [(light.color >> 16) & 0xff, (light.color >> 8) & 0xff, light.color & 0xff];
+        assert(b > r, `${room.id}: la luce del cielo non e' fredda (${light.color.toString(16)})`);
+      });
+    }
+  });
 });
 
 await testAsync('the whole discography fits in the catalogue', async () => {

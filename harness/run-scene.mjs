@@ -702,6 +702,30 @@ curtains.forEach((mesh) => {
   if (mesh.count >= panelsFor(mesh.userData.curtain) + 1) problems.push('tende: nessun varco per la copertina');
 });
 
+// I caratteri della luce: le stanze non sono piu' illuminate tutte allo stesso
+// modo, e le tre cose che li disegnano devono esserci con il conto giusto. Se
+// domani una modifica rimette la lampadina in tutte, i numeri lo dicono.
+const moods = info.moods || {};
+if (!(moods.bulb > 100)) problems.push(`lampadine: ${moods.bulb}`);
+if (!(moods.sky >= 8)) problems.push(`lucernari: ${moods.sky}`);
+if (!(moods.crack >= 6)) problems.push(`spiragli: ${moods.crack}`);
+const moodMeshes = [];
+const collectMood = (node) => {
+  if (node.userData && node.userData.mood) moodMeshes.push(node);
+  (node.children || []).forEach(collectMood);
+};
+scene.scene.children.forEach(collectMood);
+const skylights = moodMeshes.filter((mesh) => mesh.userData.mood === 'sky');
+const cracks = moodMeshes.filter((mesh) => mesh.userData.mood === 'crack');
+if (skylights.length !== 1) problems.push(`lucernari: ${skylights.length} gruppi, atteso uno`);
+else if (skylights[0].count !== moods.sky * 2) {
+  problems.push(`lucernari: ${skylights[0].count} macchie per ${moods.sky} stanze, attese due a testa`);
+}
+if (cracks.length !== 1) problems.push(`spiragli: ${cracks.length} gruppi, atteso uno`);
+else if (cracks[0].count !== moods.crack) {
+  problems.push(`spiragli: ${cracks[0].count} righe per ${moods.crack} stanze`);
+}
+
 const draped = [];
 const collectProps = (node) => {
   if (node.userData && node.userData.prop) draped.push(node);
@@ -836,4 +860,4 @@ if (problems.length) {
   problems.forEach((line) => console.error(`  x ${line}`));
   process.exit(1);
 }
-console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${shoreInfo.props} shore props with ${shoreInfo.waves} waves starting at ${shoreInfo.group.z} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the shore, less motion ok, ${info.bridges} skyways (${info.bridgeRails} rail pieces over ${info.bridgePits} shafts, ${info.bridgeTrees} trees), ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows, ${curtains.length} curtain bands over ${world.SKIRTS.length} wall cells (${curtains.reduce((sum, mesh) => sum + mesh.count, 0)} panels) for ${blackParlours.length} black parlours, ${chairs.length} armchairs and ${bowls.length} basins in ${whiteParlours.length} white ones, ${budget.meshes} meshes with geometry (${budget.geometries} distinct, ${budget.materials} materials, ${budget.instanced} instanced), ${info.physics.active} shoveable bodies in the shop and the crate moved ${info.physics.moved} m when shoved`);
+console.log(`harness: scene built and drawn over ${stats.rooms} rooms (${stats.outdoor} outdoors, ${info.parapets} parapets, ${info.ceilings} ceilings), ${stats.props} props, ${stats.lights} lights, ${panelPairs} two-sided panels, ${paintedPanes} painted panes, ${shoreInfo.props} shore props with ${shoreInfo.waves} waves starting at ${shoreInfo.group.z} m, ${plates.exits} door plates with only one honest, fog ${shopFog.toFixed(4)} inside, ${world.fogDensityFor(outdoors[0]).toFixed(3)} outside, ${back.toFixed(3)} walking back in, ${seaFog.toFixed(4)} on the shore, less motion ok, ${info.bridges} skyways (${info.bridgeRails} rail pieces over ${info.bridgePits} shafts, ${info.bridgeTrees} trees), ${info.naves} naves with ${info.naveArches} arches and ${info.roseWindows} rose windows, ${moods.bulb} bulbs, ${moods.sky} skylights, ${moods.crack} cracks of light, ${curtains.length} curtain bands over ${world.SKIRTS.length} wall cells (${curtains.reduce((sum, mesh) => sum + mesh.count, 0)} panels) for ${blackParlours.length} black parlours, ${chairs.length} armchairs and ${bowls.length} basins in ${whiteParlours.length} white ones, ${budget.meshes} meshes with geometry (${budget.geometries} distinct, ${budget.materials} materials, ${budget.instanced} instanced), ${info.physics.active} shoveable bodies in the shop and the crate moved ${info.physics.moved} m when shoved`);

@@ -911,6 +911,38 @@ a far wall gets: the darkest room's walls go from 3% to 21% sRGB, the white lodg
 fails if the darkest wall falls under 18%, if any theme saturates, or if the briskest room stops being the black
 lodge. The lamps stay what they were: the accent, not the source.
 
+### Three characters of light
+
+One pendant lamp per room, in all hundred and sixty-nine of them, is a drawn corridor: the bulb says *indoors* and
+after the third room it says nothing. `lightMoodFor()` in `world.js` gives every room a character, deterministically
+from its id (sine-free hash, `% 11`) so the map is the same on every load — a room that changes its light between
+visits is not a place, it is a dice roll:
+
+- **bulb**, 132 rooms: the pendant, the cord, the shade, the bulb, the tight cone it always had;
+- **sky**, 23 rooms: a skylight. No fixture at all: a soft cool disc on the ceiling, a wider warm disc on the floor,
+  and the light itself raised to the ceiling, cooled to `0xbdd2ff`, and *not* made stronger — a skylight changes
+  where the light is, not how bright the room is. The first version multiplied the intensity by 1.25 and the nave
+  came out as a lit box. The two discs are one `InstancedMesh` with two instances per room, built from one radial
+  gradient written into the vertices (a texture for a circle would be a file to download for nothing);
+- **crack**, 14 rooms: a line of light 3 cm high and 2.2 m wide at the foot of a wall, plus a short, low, dim point
+  light beside it. The wall it goes on is the one furthest from any door — a crack under a doorway is a welcome mat
+  made of light.
+
+The rooms with their own character keep it: the shop and the listening room stay bulbs (that is the light the game
+teaches), the curtained parlours stay bulbs (the velvet is their light), and the naves get skylights because they
+already have rose windows and light from above is the only light that does not dress them up.
+
+`scene.js` collects the rooms by mood and skips the fixture for the two that have none. `info().moods` counts them,
+`smoke.mjs` checks the distribution, the determinism, the per-theme exceptions, the cool tint of the sky and the
+height of the crack, and `harness/run-scene.mjs` checks the drawn geometry: one group of pools with `2 × sky`
+instances, one group of strips with `crack` instances.
+
+**A bug this found, which nobody had seen:** both the curtains and the first version of the crack were placed with
+`spot − normal × lift`, and the side vector points *from the wall into the room*, so the minus sign hung them on the
+outside face of the wall — seven centimetres the wrong side. Every panel existed, the count added up, the harness was
+happy, and from inside the parlour you were looking at bare plaster. The velvet looked right only from outside the
+room, which is where the probe happened to be standing. Both now add: `+ normal × lift`.
+
 ## Three voices, not one
 
 Every letter on the page used to be monospaced, because `--mono` was set on `body` and everything inherited it: the

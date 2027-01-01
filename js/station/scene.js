@@ -1388,7 +1388,10 @@ export function createScene(canvas, options = {}) {
     // 7,5 cm di piega servono almeno 10, se no il colmo sparisce nella parete e
     // della tenda resta la faccia concava, cioe' una fila di strisce.
     const depth = 0.075;
-    const lift = depth + 0.03;
+    // La staffa di legno a un metro da terra sporge di 5 cm: col colmo a 5 cm la
+    // tenda e la staffa si toccherebbero, e due facce sullo stesso piano litigano
+    // per il pixel. Il margine la scavalca.
+    const lift = depth + 0.05;
     const field = curtainField({ cell: CELL, height, folds, rows: 17, samples: 8, amplitude: depth, wander: 0.35, sway: 0.14, hollow: 0.1 });
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(field.positions, 3));
@@ -1417,10 +1420,14 @@ export function createScene(canvas, options = {}) {
     const curtainTint = new THREE.Color();
     spots.forEach((spot, index) => {
       // Lo spot del battiscopa e' gia' 3,5 cm dentro la stanza; il resto lo
-      // mette `lift`, che e' la piega piu' un margine.
+      // mette `lift`, che e' la piega piu' un margine, e va *verso l'interno*:
+      // il vettore del lato punta dalla parete dentro la stanza, quindi si somma.
+      // Con il segno meno la tenda finiva 7 cm dall'altra parte del muro, e dalla
+      // stanza si vedeva la parete nuda: nessun test lo diceva, perche' i pannelli
+      // c'erano tutti — solo dal lato sbagliato.
       const normal = { x: Math.sin(spot.yaw), z: Math.cos(spot.yaw) };
       curtainMatrix.makeRotationY(spot.yaw);
-      curtainMatrix.setPosition(spot.x - normal.x * lift, 0.06, spot.z - normal.z * lift);
+      curtainMatrix.setPosition(spot.x + normal.x * lift, 0.06, spot.z + normal.z * lift);
       mesh.setMatrixAt(index, curtainMatrix);
       // Nessun pannello ha lo stesso tono del vicino: una fila identica si legge
       // come una texture, e la stoffa appesa non lo e' mai.
@@ -1667,6 +1674,10 @@ export function createScene(canvas, options = {}) {
   // che fa capire quanto e' alto il soffitto, e costano una scatola a stanza.
   LIGHTS.forEach((item) => {
     if (item.outdoor) return;
+    // Un lucernario e uno spiraglio non hanno un apparecchio appeso: la stanza
+    // prende luce da un'apertura, e il filo con il paralume racconterebbe il
+    // contrario di quello che si vede.
+    if (item.mood && item.mood !== 'bulb') return;
     const drop = Math.max(0.3, (item.ceil || item.y + 1) - (item.y + 0.1));
     const cord = new THREE.Mesh(
       geo.cylinder(0.012, 0.012, drop, 4),
@@ -1689,6 +1700,127 @@ export function createScene(canvas, options = {}) {
     bulb.position.set(item.x, item.y + 0.1, item.z);
     scene.add(bulb);
   });
+
+  // ------------------------------------------ il lucernario e lo spiraglio
+  // Le stanze non sono illuminate tutte allo stesso modo: `world.js` decide il
+  // carattere di ognuna (`lightMoodFor`), e qui si disegna quello che il
+  // carattere promette.
+  //
+  // Un lucernario non e' un buco nel soffitto: e' un quadrato chiaro sul
+  // soffitto, una pozza sul pavimento, e una luce alta. Tagliare la soletta
+  // vorrebbe dire aprire la geometria dei soffitti per un'apertura che da sotto
+  // non si guarda di taglio, e costerebbe una mesh per stanza.
+  //
+  // Uno spiraglio e' una riga di luce alla base di una parete: costa un
+  // rettangolo, e in una stanza buia si vede da trenta metri.
+  //
+  // Tutte e due le cose stanno in una InstancedMesh per tipo, quindi tre disegni
+  // in tutto, non uno per stanza.
+  const roomOf = new Map(ROOMS.map((room) => [room.id, room]));
+  const roomsWithMood = (mood) => [...new Set(LIGHTS
+    .filter((item) => !item.outdoor && item.mood === mood)
+    .map((item) => item.room))]
+    .map((id) => roomOf.get(id))
+    .filter(Boolean);
+  const skyRooms = roomsWithMood('sky');
+  const crackRooms = roomsWithMood('crack');
+  const moodDummy = new THREE.Object3D();
+
+  if (skyRooms.length) {
+    // Il bagliore sul soffitto e la pozza sul pavimento sono la stessa forma: un
+    // cerchio chiaro al centro che si spegne sul bordo, in additivo. Due macchie
+    // per stanza, una in alto e una in basso, in una InstancedMesh sola.
+    const SEGMENTS = 24;
+    const disc = new THREE.BufferGeometry();
+    const discPositions = [0, 0, 0];
+    const discColors = [1, 1, 1];
+    for (let segment = 0; segment < SEGMENTS; segment += 1) {
+      const angle = (segment / SEGMENTS) * Math.PI * 2;
+      discPositions.push(Math.cos(angle), Math.sin(angle), 0);
+      discColors.push(0, 0, 0);
+    }
+    const discIndices = [];
+    for (let segment = 0; segment < SEGMENTS; segment += 1) {
+      discIndices.push(0, 1 + segment, 1 + ((segment + 1) % SEGMENTS));
+    }
+    disc.setAttribute('position', new THREE.Float32BufferAttribute(discPositions, 3));
+    disc.setAttribute('color', new THREE.Float32BufferAttribute(discColors, 3));
+    disc.setIndex(discIndices);
+    const pools = new THREE.InstancedMesh(
+      disc,
+      new THREE.MeshBasicMaterial({
+        vertexColors: true, transparent: true, opacity: 0.5,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      }),
+      skyRooms.length * 2,
+    );
+    const tint = new THREE.Color();
+    skyRooms.forEach((room, index) => {
+      const width = room.rect.x1 - room.rect.x0;
+      const depth = room.rect.z1 - room.rect.z0;
+      // Un lucernario e' un'apertura, non una plafoniera: oltre il metro e mezzo
+      // di lato diventa un pannello acceso e la stanza perde il carattere.
+      const side = Math.max(0.6, Math.min(1.7, Math.min(width, depth) * 0.17));
+      moodDummy.rotation.set(-Math.PI / 2, 0, 0);
+      // In alto: freddo, stretto, quasi bianco.
+      moodDummy.position.set(room.center.x, room.height - 0.05, room.center.z);
+      moodDummy.scale.set(side, side, 1);
+      moodDummy.updateMatrix();
+      pools.setMatrixAt(index * 2, moodDummy.matrix);
+      pools.setColorAt(index * 2, tint.setHex(0xdfeaff));
+      // In basso: piu' largo e piu' caldo, perche' e' luce che ha attraversato
+      // la stanza e ha preso il colore del pavimento.
+      moodDummy.position.set(room.center.x, 0.03, room.center.z);
+      moodDummy.scale.set(side * 2.6, side * 2.6, 1);
+      moodDummy.updateMatrix();
+      pools.setMatrixAt(index * 2 + 1, moodDummy.matrix);
+      pools.setColorAt(index * 2 + 1, tint.setHex(0xbfae93));
+    });
+    pools.instanceMatrix.needsUpdate = true;
+    if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
+    pools.userData = { mood: 'sky' };
+    scene.add(pools);
+  }
+
+  if (crackRooms.length) {
+    const strips = new THREE.InstancedMesh(
+      geo.plane(1, 1),
+      new THREE.MeshBasicMaterial({
+        color: 0xffe3b0, transparent: true, opacity: 0.9,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      }),
+      crackRooms.length,
+    );
+    const tint = new THREE.Color();
+    crackRooms.forEach((room, index) => {
+      // Il pezzo di parete piu' lontano da una porta: uno spiraglio dove passa
+      // la gente sarebbe un tappeto luminoso sull'uscio.
+      const skirts = SKIRTS.filter((skirt) => skirt.room === room.id);
+      let best = null;
+      skirts.forEach((skirt) => {
+        const nearestDoor = DOORS.reduce((best, door) => Math.min(best, Math.hypot(door.x - skirt.x, door.z - skirt.z)), Infinity);
+        if (!best || nearestDoor > best.nearestDoor) best = { skirt, nearestDoor };
+      });
+      if (!best) return;
+      const { skirt } = best;
+      const normal = { x: Math.sin(skirt.yaw), z: Math.cos(skirt.yaw) };
+      // Dentro la stanza, davanti alla parete: il vettore del lato punta verso
+      // l'interno, quindi si somma. Col segno meno la riga finiva nel muro.
+      moodDummy.position.set(skirt.x + normal.x * 0.09, 0.04, skirt.z + normal.z * 0.09);
+      moodDummy.rotation.set(0, skirt.yaw, 0);
+      moodDummy.scale.set(Math.min(2.2, CELL * 0.7), 0.03, 1);
+      moodDummy.updateMatrix();
+      strips.setMatrixAt(index, moodDummy.matrix);
+      // Ogni stanza ha la sua luce: lo spiraglio e' del colore della lampada che
+      // quella stanza avrebbe avuto, non di un giallo uguale per tutte.
+      tint.setHex(room.theme.light);
+      strips.setColorAt(index, tint);
+    });
+    strips.instanceMatrix.needsUpdate = true;
+    if (strips.instanceColor) strips.instanceColor.needsUpdate = true;
+    strips.userData = { mood: 'crack' };
+    scene.add(strips);
+  }
 
   // ------------------------------------------------------------------- l'iPod
   // Il lettore che si tiene in mano: sta davanti alla camera, in basso a destra,
@@ -2497,6 +2629,13 @@ export function createScene(canvas, options = {}) {
         cinema: Boolean(cinemaShot),
       },
       lights: lights.length,
+      // Quante stanze per carattere di luce: il banco di prova ci mette un
+      // numero, se domani una modifica riporta tutte le stanze alla lampadina.
+      moods: {
+        bulb: roomsWithMood('bulb').length,
+        sky: skyRooms.length,
+        crack: crackRooms.length,
+      },
       lightFixtures: LIGHTS.length,
       exits: EXITS.length,
       // L'acqua che passa sotto i muri: quanti canali, quante celle d'acqua e
